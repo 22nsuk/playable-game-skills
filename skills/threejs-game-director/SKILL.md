@@ -1,6 +1,6 @@
 ---
 name: threejs-game-director
-description: "Entrypoint for building, upgrading, and finishing Three.js browser games. Routes work across the nine sibling threejs-* skills for gameplay, graphics, AAA VFX, UI, 3D/image/audio generation, debugging, and release. Use for any request to build, upgrade, polish, or ship a Three.js game as a whole, from a small arcade prototype to a premium release."
+description: "Build, upgrade, or ship a whole Three.js browser game; not isolated fixes or single features."
 ---
 
 # Three.js Game Director
