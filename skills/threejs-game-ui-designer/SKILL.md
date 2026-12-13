@@ -1,6 +1,6 @@
 ---
 name: threejs-game-ui-designer
-description: "Design premium Three.js game UI: HUDs, menus, overlays, pause/win/lose screens, settings, icon controls, touch UI, typography, responsive layout, safe areas, text fit, and UI/world cohesion. Use for HUD and overlay layout or styling; not for 3D scene rendering, shaders, or VFX (threejs-aaa-graphics-builder, threejs-aaa-vfx-builder)."
+description: "Design Three.js game HUD, menus, and touch controls; not general web UI."
 ---
 
 # Three.js Game UI Designer

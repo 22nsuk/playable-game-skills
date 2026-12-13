@@ -1,6 +1,6 @@
 ---
 name: threejs-gameplay-systems
-description: "Build and iterate playable Three.js game systems: starter scaffold, architecture, design briefs, core loops (real-time, turn-based, puzzle, cozy/sandbox), level and encounter design, entities, input, camera, collision and physics, scoring, objectives, and kinesthetic game feel (hitstop, trauma shake, FOV punch, squash-stretch). Use for first playable slices, new Vite/TS/Three.js setups, mechanics, physics, and feel; not for custom 3D VFX shaders (threejs-aaa-vfx-builder) or art/lighting passes (threejs-aaa-graphics-builder)."
+description: "Build Three.js gameplay loops, levels, input, physics, and cameras; not HUD or scene art."
 ---
 
 # Three.js Gameplay Systems
