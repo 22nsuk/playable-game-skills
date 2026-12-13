@@ -1,6 +1,6 @@
 ---
 name: threejs-debug-profiler
-description: "Diagnose Three.js runtime, rendering, input, and performance bugs; not playtest sign-off."
+description: "Debug Three.js runtime, rendering, and input; profile FPS, GPU, and memory. Not release QA."
 ---
 
 # Three.js Debug Profiler

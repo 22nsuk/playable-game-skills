@@ -1,6 +1,6 @@
 ---
 name: threejs-3d-generator
-description: "Generate, texture, rig, or animate 3D assets for Three.js with Tripo; not procedural models."
+description: "Tripo 3D for Three.js: generate, texture, rig, animate, decimate, or convert; not procedural."
 ---
 
 # Three.js 3D Generator
