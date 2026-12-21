@@ -1,6 +1,6 @@
 # Three.js Game Skills
 
-Self-contained Codex, Claude Code, and Antigravity skills for building playable, polished Three.js browser games. Install the skills, then ask your agent to use `threejs-game-director`; the director routes gameplay, graphics, AAA VFX, UI, asset generation, audio, debugging, and release verification without requiring users to choose every specialist skill manually.
+Self-contained game development skills for Codex, Claude Code, and Antigravity. Start with [game-router](skills/game-router/SKILL.md) when the project, engine, runtime or scope needs selection. This pack includes a complete production workflow for Three.js browser games. For other engines and native targets, the router uses the project's own tools and any matching skills available to the agent.
 
 The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
 
@@ -74,7 +74,16 @@ A forced process termination such as `SIGKILL` can leave a hidden `.install.*` s
 
 ## Use The Skills
 
-After installing, open Codex, Claude Code, or Antigravity in an empty project folder, or in an existing Three.js browser game you want to improve. Then prompt the agent with the outcome you want and name the director skill:
+Open the target project or an empty folder. Name `game-router` in your prompt, use `$game-router` in Codex or `/game-router` in Claude Code. For example:
+
+```text
+Use game-router to fix input focus in orchard/, our Godot 4 game.
+Leave the Three.js demo in examples/ alone.
+```
+
+The router preserves the selected game and engine version. It distinguishes planning, focused changes, whole-game work and checks without repairs. If you delegate a new game's engine choice, it selects a suitable stack before continuing. Dedicated Godot and Unity production skills are not bundled.
+
+For a known Three.js browser game, you can start directly with the director:
 
 ```text
 Use threejs-game-director to build a premium futuristic tower defense game from scratch.
@@ -171,6 +180,7 @@ Provider notes:
 
 ## Best Entry Points
 
+- Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets. The following entries cover the Three.js workflow.
 - Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
 - Use `threejs-aaa-graphics-builder` when screenshots look basic or the game needs stronger models, materials, lighting, world detail, surface shaders, or render polish.
@@ -254,6 +264,7 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 
 ## Skill System
 
+- `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation.
 - `threejs-game-director`: main entrypoint for complete game builds: scope and quality bar, phase-gated specialist routing, bounded delegation, continuity notes, asset recovery, current-run evidence.
 - `threejs-gameplay-systems`: playable loop, architecture, game design and level design, mechanics, entities, controls, camera, physics selection, and game feel (hitstop, screenshake, easing, impact feedback).
 - `threejs-aaa-graphics-builder`: visual scorecard with calibration anchors, technical art budgets, PBR/surface shader cookbook, asset architecture, models, materials, lighting, render polish.
@@ -292,6 +303,22 @@ For filenames with spaces or Unicode characters, use inline code such as `../rou
 The validator checks bare names in inline code when their first hyphen-separated segment matches a family present in the pack. Names declared in the repository’s `package.json` or a skill’s `assets/*/package.json` may also appear as project names. An explicit `$name` always requires a matching skill. Fenced examples may contain arbitrary names, but explicit resource paths are checked there too.
 
 `npm run check:scripts` discovers Bash, Python and JavaScript helpers under `scripts/` and `skills/`. Packaging tests keep the original Three.js skills and their required resources covered as more skills are added.
+
+### Evaluating routing
+
+Run `npm run eval:routing` for the offline checks. The [case suite](evals/routing.json) pairs English and Korean requests with preclassified inputs and expected decisions. It covers ordinary requests (`should`), easily confused targets or scopes (`near-miss`), ordered specialists (`combo`) and unrelated requests (`none`). The evaluator runs the bundled CLI and compares the intent, route and ordered skill list exactly. `npm run test:helpers` and the Game routing workflow on pull requests and pushes to main also exercise the grader.
+
+To assess interpretation of the original prompts, export a blind batch, give only that JSON to an isolated agent without tools, then grade its JSON response:
+
+```bash
+npm run --silent eval:routing -- --prompts > requests.json
+# Save the agent's response as decisions.json outside the skill pack.
+npm run eval:routing -- --answers decisions.json
+```
+
+The response is an array of objects such as `{"id":"example","intent":"playtest","route":"project","skills":[]}`. Order within a skill list matters. Missing, duplicate, extra or mismatched decisions fail the run. Use `--answers -` to read from stdin. Keep batches and responses outside version control. Record the tested revision, model and settings when comparing runs.
+
+The offline check tests routing policy on supplied facts. The blind batch includes the actual skill instructions, so it measures application after loading. Neither checks automatic host selection, project inspection or gameplay. The evaluation commands never contact a model or a paid provider.
 
 ### Running checks
 
