@@ -19,8 +19,9 @@ Choose the smallest workflow that delivers the requested outcome. Carry it out u
 
 1. Follow the requested game, path, version and platform. Inspect its own launch instructions, manifest and active entry point. Preserve the existing engine and version unless migration is requested. In a port, distinguish source from destination. A nearby demo, transitive dependency or exported build alone is weak evidence.
 2. Look locally for evidence such as a Godot project.godot and scene, Unity ProjectSettings/ProjectVersion.txt and Assets, an Unreal .uproject, or a package.json with an active Three.js, Phaser or other game entry. Check the actual renderer and build target. Web export alone does not imply Three.js.
-3. For an unresolved target (**resolve**), inspect further. For a new game, choose a suitable stack within the user's constraints when delegated, then route again. Ask only if a material choice remains, such as two plausible games. Continue work independent of the choice.
-4. Route separate targets independently. Expo Web and a WebView's browser content can use web checks. The native shell and native builds require their own simulator or device evidence. Keep untested targets explicit.
+3. If the requested project is ambiguous, choose **resolve** before calling the CLI or loading any specialist. Two games can share both engine and runtime. Use the path, current context and local evidence to identify the intended game. If several still fit, ask which one to use. Resume routing once identified.
+4. For a new game, choose a suitable stack within the user's constraints when delegated, then route again. Continue work independent of unresolved choices.
+5. Route explicitly requested targets independently. Expo Web and a WebView's browser content can use web checks. The native shell and native builds require their own simulator or device evidence. Keep untested targets explicit.
 
 ## Choose a workflow
 
@@ -54,4 +55,4 @@ For a reproducible decision after interpreting the request, run the bundled help
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus ui qa
 ```
 
-Use one target per call. Pass the actual engine name (threejs for Three.js), runtime web or native, and only the relevant focus keys from the first word of each row. Omit unresolved facts. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.
+Use one identified project per call. Pass the actual engine name (threejs for Three.js), runtime web or native, and only the relevant focus keys from the first word of each row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.

@@ -30,7 +30,16 @@ class RoutingTests(unittest.TestCase):
         return result.stdout + result.stderr
 
     def test_packaged_policy(self):
-        self.evaluate()
+        output = self.evaluate()
+        self.assertIn("r31", output)
+        count = sum(case["input"] is not None for case in self.cases)
+        self.assertIn(f"Matched {count}/{count}", output)
+
+    def test_ambiguous_project_requires_resolution_in_agent_answers(self):
+        # The same engine, runtime and task apply to both games.
+        selected = next(a for a in self.answers if a["id"] == "r32")
+        premature = [dict(selected, id="r31") if a["id"] == "r31" else a for a in self.answers]
+        self.assertIn("FAIL r31", self.evaluate("--answers", "-", answers=premature, status=1))
 
     def test_blind_export_and_out_of_order_answers(self):
         batch = json.loads(self.evaluate("--prompts"))

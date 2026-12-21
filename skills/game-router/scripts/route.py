@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Recommend a workflow for one interpreted game request. No project I/O."""
+"""Recommend a workflow for one identified project. Resolve ambiguous project
+selection before calling this helper. It does not inspect the workspace."""
 
 import argparse
 import json

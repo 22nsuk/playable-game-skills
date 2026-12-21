@@ -306,7 +306,9 @@ The validator checks bare names in inline code when their first hyphen-separated
 
 ### Evaluating routing
 
-Run `npm run eval:routing` for the offline checks. The [case suite](evals/routing.json) pairs English and Korean requests with preclassified inputs and expected decisions. It covers ordinary requests (`should`), easily confused targets or scopes (`near-miss`), ordered specialists (`combo`) and unrelated requests (`none`). The evaluator runs the bundled CLI and compares the intent, route and ordered skill list exactly. `npm run test:helpers` and the Game routing workflow on pull requests and pushes to main also exercise the grader.
+Run `npm run eval:routing` for the offline checks. The [case suite](evals/routing.json) covers ordinary requests (`should`), easily confused targets or scopes (`near-miss`), ordered specialists (`combo`) and unrelated requests (`none`). The evaluator runs the bundled CLI on preclassified inputs and compares the intent, route and ordered skill list exactly. `npm run test:helpers` and the Game routing workflow on pull requests and pushes to main also exercise the grader.
+
+If several games fit the request, the agent must choose `resolve` before calling the CLI, even when they share an engine and runtime. Mark these cases with `"input": null`. The offline check lists them separately and the blind batch grades them. For an identified project with an unknown engine or runtime, omit only the unknown fields from the input object.
 
 To assess interpretation of the original prompts, export a blind batch, give only that JSON to an isolated agent without tools, then grade its JSON response:
 

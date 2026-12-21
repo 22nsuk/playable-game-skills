@@ -122,7 +122,7 @@
   {
     "id": "r21", "kind": "should",
     "prompt": "이 저장소에는 웹용 Three.js 게임과 Godot 게임이 따로 있어. 게임의 점프를 고쳐줘. 어느 게임인지는 아직 정하지 않았어.",
-    "input": {"intent": "edit"},
+    "input": null,
     "expected": {"intent": "edit", "route": "resolve", "skills": []}
   },
   {
@@ -178,5 +178,23 @@
     "prompt": "Keep the Unity game as it is. Create a separate browser edition in Three.js based on its mechanics.",
     "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
     "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+  },
+  {
+    "id": "r31", "kind": "near-miss",
+    "prompt": "저장소의 forest/와 desert/는 각각 점프가 가능한 Three.js 웹 게임이야. 점프를 고쳐줘.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r32", "kind": "should",
+    "prompt": "저장소의 forest/와 desert/는 각각 점프가 가능한 Three.js 웹 게임이야. forest/의 점프 높이만 조정해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r33", "kind": "should",
+    "prompt": "Adjust the jump height in forest/ only. I don't know which engine or platform it uses.",
+    "input": {"intent": "edit"},
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
   }
 ]

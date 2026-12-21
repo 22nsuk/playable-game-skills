@@ -34,6 +34,11 @@ def load_cases():
             raise ValueError(f"{key}: empty prompt")
         if not set(case["expected"]["skills"]) <= available:
             raise ValueError(f"{key}: expected skill is missing from the pack")
+        if case["input"] is None:
+            if case["expected"]["route"] != "resolve" or case["expected"]["skills"]:
+                raise ValueError(f"{key}: an ambiguous project must resolve before skill selection")
+        elif not isinstance(case["input"], dict):
+            raise ValueError(f"{key}: expected CLI facts or null for an ambiguous project")
     return cases
 
 
@@ -94,6 +99,13 @@ def main():
             decisions = by_id(json.loads(raw))
         else:
             print("Packaged routing policy (preclassified inputs)")
+            # The agent selects the project before the CLI can receive facts about it.
+            agent_only = [key for key, case in cases.items() if case["input"] is None]
+            if agent_only:
+                print("Agent-only project selection (not run): " + ", ".join(agent_only))
+                cases = {key: case for key, case in cases.items() if case["input"] is not None}
+            if not cases:
+                raise ValueError("no CLI cases to evaluate")
             decisions = {key: run_router(case["input"]) for key, case in cases.items()}
         return grade(cases, decisions)
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
