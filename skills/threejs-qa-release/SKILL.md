@@ -25,7 +25,7 @@ Resolve `<this-skill-dir>` and local references from the actual loaded skill fil
 
 Use the full QA pass when verifying a whole game build or release. For narrow edits or a scoped playtest, select checks covering the requested behavior, states, and target viewports. Reuse valid specialist evidence from the same code revision; the lead owns one consolidated pass. Repeat only after relevant changes, failures, or unresolved concerns. An explicit desktop-only scope does not require adding mobile gameplay.
 
-1. Install dependencies, run build and typecheck, start the dev or preview server.
+1. Install dependencies, run build and typecheck, then start the appropriate runtime. For release verification, use the built output as described in [Release pass](#release-pass), not the dev server.
 2. Open the browser target and capture console, page, and network errors.
 3. Confirm non-blank, visually varied canvas pixels.
 4. Capture active play on each target viewport (desktop and mobile by default), not just the title screen.
@@ -50,7 +50,9 @@ The metrics are the Measured Evidence for the visual scorecard in `threejs-aaa-g
 
 ## Release pass
 
-For requested build delivery or release preparation, inspect package scripts, Vite config, base path, and public assets → gate debug UI, logging, and test helpers → run the production build and preview it on a static server → check the built output on target viewports → review bundle and large assets → document the deploy command, host assumptions, and residual risks.
+For requested build delivery or release preparation, inspect the project's build scripts, output, and deployment configuration. Gate debug UI, logging, and test helpers, then build and use the project's production preview command or a compatible local runtime. Use a static file server only for fully static output. If the build includes a server bundle, run it with the client output and exercise applicable API or server-rendered paths; the output label alone does not establish that a build is static. Mark any required production path you could not exercise NOT RUN.
+
+Check the built output on target viewports, review bundles and large assets, and document deploy commands, host assumptions, and residual risks. See `references/release-checks.md` for the release checklist.
 
 ## Report
 
