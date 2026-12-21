@@ -60,7 +60,7 @@ The local installer copies `skills/` into the selected agent skills directory. I
 
 ## Use The Skills
 
-After installing, open Codex, Claude Code, or Antigravity in an empty project folder, or in an existing Three.js game you want to improve. Then prompt the agent with the outcome you want and name the director skill:
+After installing, open Codex, Claude Code, or Antigravity in an empty project folder, or in an existing Three.js browser game you want to improve. Then prompt the agent with the outcome you want and name the director skill:
 
 ```text
 Use threejs-game-director to build a premium futuristic tower defense game from scratch.
@@ -75,9 +75,9 @@ All runners share the same `SKILL.md` files and auto-discover the skills once in
 - **Codex** discovers global skills in `~/.agents/skills` through the public install above. Each skill's `agents/openai.yaml` supplies its display name and a short `$skill-name` kickoff prompt. Use `$threejs-game-director` or name it naturally. The checkout's local `--codex` installer also supports the legacy `~/.codex/skills` location; avoid installing duplicate copies in both roots.
 - **Antigravity** discovers global skills in `~/.gemini/config/skills` (via the public install above or `./install.sh --antigravity`) and workspace skills in `.agents/skills`. Name `threejs-game-director` in your prompt — it activates via progressive disclosure and loads sibling skills automatically.
 
-Choose the workflow by what you want done, not by the engine name alone: advice or planning does not start a build; a focused edit uses the relevant specialist; a playtest uses the existing game and reports observations without unsolicited fixes or release work. Use the applicable tools for an existing non-Three.js project rather than converting it.
+Choose the workflow by what you want done, not by the engine name alone: advice or planning does not start a build; a focused edit uses the relevant specialist; a playtest uses the existing game and reports observations without unsolicited fixes or release work. Check the requested game and runtime before choosing tools. Expo Web can use the browser workflow for its web target. In a WebView, browser evidence covers only the web game, not the native host. Use the project's own workflow for native targets and other engines; reuse only guidance that applies.
 
-For a requested new Three.js game or broad upgrade, the agent should:
+For a requested new Three.js browser game or broad upgrade, the agent should:
 
 - Load `threejs-game-director` first.
 - Load sibling skills phase-by-phase for gameplay systems, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D generation, image generation, and audio generation when the request calls for them.
@@ -157,18 +157,18 @@ Provider notes:
 
 ## Best Entry Points
 
-- Use `threejs-game-director` for complete games, major upgrades, premium polish, release-ready work, or anything broad.
+- Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
 - Use `threejs-aaa-graphics-builder` when screenshots look basic or the game needs stronger models, materials, lighting, world detail, surface shaders, or render polish.
 - Use `threejs-aaa-vfx-builder` for AAA combat, ability, spell, weapon, explosion, shield, trail, boost, or environmental VFX, depth-softened particles, custom VFX shaders, and optical impact post-passes.
 - Use `threejs-game-ui-designer` for HUDs, menus, overlays, responsive layout, safe areas, icons, touch controls, and text fit.
 - Use `threejs-debug-profiler` for black screens, runtime errors, loading issues, resize/mobile bugs, performance, draw calls, triangles, textures, and memory.
-- Use `threejs-qa-release` for production builds, browser verification, screenshots, canvas pixels, mobile checks, release risk reports, and static-hosting readiness.
+- Use `threejs-qa-release` for Three.js browser playtests, web builds, screenshots, canvas pixels, target-device browser checks, and web release readiness.
 - Use `threejs-3d-generator` for Tripo API text/image-to-3D models, texture, rigging, animation, conversion, and GLB/FBX game assets.
 - Use `threejs-image-generator` for native-tool or Gemini-generated concepts, image-to-3D inputs, textures, decals, skies, backgrounds, icons, logos, GUI art, and title/menu art.
 - Use `threejs-audio-generator` for ElevenLabs SFX, music, ambience, UI sounds, voice/TTS, voice conversion, cleanup, and Three.js audio integration.
 
-For a whole Three.js game build or broad upgrade, start with `threejs-game-director` and let it pull in the specialists.
+For a whole Three.js browser game build or broad upgrade, start with `threejs-game-director` and let it pull in the specialists.
 
 ## What Good Usage Looks Like
 

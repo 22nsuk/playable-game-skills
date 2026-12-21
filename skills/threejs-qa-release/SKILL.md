@@ -1,11 +1,15 @@
 ---
 name: threejs-qa-release
-description: "Playtest and verify Three.js builds, mobile input, canvas, and releases; not bug triage."
+description: "Playtest and verify Three.js browser games and web builds; not native QA or bug triage."
 ---
 
 # Three.js QA Release
 
 Verify the game as a player will encounter it. For playtest-only requests, use the existing game and report what you observed or could not run; do not fix it or prepare a release unless requested.
+
+## Target scope
+
+Use these checks for the requested Three.js web target, including Expo Web when applicable. For a WebView, browser evidence covers only the web game inside it, not the native host's lifecycle, device integration, or release. For an Expo/React Native native target, use the project's own device or simulator checks; do not substitute a web run. Mark inaccessible target checks NOT RUN.
 
 Resolve `<this-skill-dir>` and local references from the actual loaded skill file; resolve sibling skills beside it before using runner-discovered alternatives. Run the inspector from the game project with its npm dependencies installed, when the host exposes a compatible Node.js, browser, and accessible server. If a runner preview permits real interaction, use it for the checks it supports and identify any missing diagnostic or device coverage. If no compatible browser is accessible, deliver exact deferred commands and mark runtime checks NOT RUN; do not infer them from static analysis.
 

@@ -1,6 +1,6 @@
 ---
 name: threejs-game-director
-description: "Build, upgrade, or ship whole Three.js games; not advice, playtest-only, or focused edits."
+description: "Build, upgrade, or ship whole Three.js browser games; not advice, playtest-only, or focused edits."
 ---
 
 # Three.js Game Director
@@ -12,11 +12,11 @@ Own the end-to-end game outcome: a playable loop first, then the visual and inte
 Classify the requested outcome before choosing an engine, scaffold, or specialist:
 
 - **Advice or planning:** Return the recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
-- **New game or broad upgrade:** Use the full director workflow for a Three.js game. Scaffold only for a new project that needs it.
-- **Focused edit:** Use the relevant specialist and verify the affected behavior without widening the scope.
-- **Playtest only:** Exercise the requested behavior in the existing game. Use the QA specialist for Three.js and report observations or blockers; do not start repairs or release work.
+- **New game or broad upgrade:** Use the full director workflow for a Three.js browser game. Scaffold only for a new project that needs it.
+- **Focused edit:** Use only specialist guidance that fits the requested change and target. Verify the affected behavior without widening the scope.
+- **Playtest only:** Exercise the requested behavior in the existing game. Use `threejs-qa-release` for a Three.js browser target, or the project's own checks for other targets. Report observations or blockers; do not start repairs or release work.
 
-For existing projects, identify the requested game and preserve its engine and version unless the user asks to change them. An unrelated Three.js demo or dependency does not make a game a Three.js project. For other engines, use the applicable project workflow rather than this pack.
+For existing projects, identify the requested game and preserve its engine and version unless the user asks to change them. An unrelated Three.js demo or dependency does not make a game a Three.js project. Choose the workflow by the requested runtime, not just the engine name. For native targets or other engines, use the project's workflow and reuse only guidance that applies; do not scaffold or run browser checks as a substitute.
 
 The user's own words set the bar. "Make a small arcade game" is not a request for the full premium pipeline — build the good version of what was asked and stop. "Premium", "AAA", "polished", "high-fidelity", "showcase", "release-ready", or "less basic" *is* that request, and at that bar a first playable slice is not done. "Less basic" specifically means the current visual level was rejected; treat it as the premium bar.
 
@@ -49,7 +49,7 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | Asset: Audio | SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
 
 **Phase-gated loading (do not dump every skill into context upfront):**
-- **Complete games / broad upgrades:** Load `threejs-gameplay-systems` first to establish the design brief and playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
+- **Complete browser games / broad upgrades:** Load `threejs-gameplay-systems` first to establish the design brief and playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
 - **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
 - Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
 
