@@ -1,6 +1,6 @@
 ---
 name: threejs-game-director
-description: "Build, upgrade, or ship a whole Three.js browser game; not isolated fixes or single features."
+description: "Build, upgrade, or ship whole Three.js games; not advice, playtest-only, or focused edits."
 ---
 
 # Three.js Game Director
@@ -8,6 +8,15 @@ description: "Build, upgrade, or ship a whole Three.js browser game; not isolate
 Own the end-to-end game outcome: a playable loop first, then the visual and interface depth the request actually asked for, then browser evidence that it works.
 
 ## Scope
+
+Classify the requested outcome before choosing an engine, scaffold, or specialist:
+
+- **Advice or planning:** Return the recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
+- **New game or broad upgrade:** Use the full director workflow for a Three.js game. Scaffold only for a new project that needs it.
+- **Focused edit:** Use the relevant specialist and verify the affected behavior without widening the scope.
+- **Playtest only:** Exercise the requested behavior in the existing game. Use the QA specialist for Three.js and report observations or blockers; do not start repairs or release work.
+
+For existing projects, identify the requested game and preserve its engine and version unless the user asks to change them. An unrelated Three.js demo or dependency does not make a game a Three.js project. For other engines, use the applicable project workflow rather than this pack.
 
 The user's own words set the bar. "Make a small arcade game" is not a request for the full premium pipeline — build the good version of what was asked and stop. "Premium", "AAA", "polished", "high-fidelity", "showcase", "release-ready", or "less basic" *is* that request, and at that bar a first playable slice is not done. "Less basic" specifically means the current visual level was rejected; treat it as the premium bar.
 
@@ -56,7 +65,7 @@ Use background sessions or submit/status/download commands only if supported. Ot
 
 Read relevant adopted specs, design documents, planning notes or earlier decisions before the brief. Prefer the latest applicable user decision; do not re-ask settled choices. Treat proposals as proposals and explicitly deferred choices as open, not routine defaults. Ask about material conflicts or deferred choices before dependent work, and continue independent work. An approved design adopted for the current build can establish the requested quality bar and authorize in-scope local implementation and verification. It does not independently authorize external transfer, paid generation or other restricted actions; confirm current authority, scope and conditions, not merely a past approval.
 
-When the user wants to settle choices before the build starts, the ones that change a game most are the quality bar, target devices and input, the loop type and whether pressure or failure exists at all, camera and spatial format, art direction, and whether external asset generation and its cost are authorized. The rest can usually stand as labeled proposals in the design brief. When the user requests a decision-only phase, finish that phase before starting the build.
+When the user wants to settle choices before the build starts, the ones that change a game most are the quality bar, target devices and input, the loop type and whether pressure or failure exists at all, camera and spatial format, art direction, and whether external asset generation and its cost are authorized. The rest can usually stand as labeled proposals in the design brief. For a decision-only request, stop after delivering the decisions or plan. Build only when requested.
 
 A skill from outside this pack keeps the job the user gave it. A general interface-design skill applies its own criteria to the game's DOM surfaces while `threejs-game-ui-designer` keeps the game-specific constraints; that skill describes the split. Resolve incompatibilities against applicable higher-priority requirements, user scope, and component ownership. Use the stricter compatible requirement where both apply. For routine reversible choices use a stated assumption; if a remaining conflict materially changes the outcome, authority, or a required guarantee, ask before dependent work and continue independent work. Do not silently blend incompatible requirements.
 
