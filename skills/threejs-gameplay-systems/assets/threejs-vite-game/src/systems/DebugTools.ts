@@ -11,8 +11,7 @@ export class DebugTools {
   private gui: GUI | null = null;
 
   constructor(tuning: DebugTuning, onChange: () => void) {
-    const enabled = new URLSearchParams(window.location.search).has('debug');
-    if (!enabled) return;
+    if (!import.meta.env.DEV || !new URLSearchParams(window.location.search).has('debug')) return;
 
     this.gui = new GUI({ title: 'Game tuning' });
     this.gui.domElement.dataset.gameKeys = 'ui';

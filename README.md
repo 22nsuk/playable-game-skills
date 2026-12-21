@@ -21,22 +21,24 @@ Created by [Majid Manzarpour](https://x.com/majidmanzarpour).
 
 ## Install
 
+These commands install [this fork](https://github.com/22nsuk/threejs-game-skills). For a checkout-based installation, clone the same fork and run the local installer from that checkout.
+
 Install all skills for Codex:
 
 ```bash
-npx skills add majidmanzarpour/threejs-game-skills --skill '*' -a codex -g -y
+npx skills add 22nsuk/threejs-game-skills --skill '*' -a codex -g -y
 ```
 
 Install all skills for Claude Code:
 
 ```bash
-npx skills add majidmanzarpour/threejs-game-skills --skill '*' -a claude-code -g -y
+npx skills add 22nsuk/threejs-game-skills --skill '*' -a claude-code -g -y
 ```
 
 Install all skills for Antigravity:
 
 ```bash
-npx skills add majidmanzarpour/threejs-game-skills --skill '*' -a antigravity -g -y
+npx skills add 22nsuk/threejs-game-skills --skill '*' -a antigravity -g -y
 ```
 
 If your installed `skills` CLI does not support one of these targets, install from a cloned checkout instead: `./install.sh --codex` for Codex, `./install.sh --claude` for Claude Code, `./install.sh --antigravity` for Antigravity, or `./install.sh --all` for Codex and Claude.
@@ -58,7 +60,7 @@ The local installer copies `skills/` into the selected agent skills directory. I
 
 ## Use The Skills
 
-After installing, open Codex, Claude Code, or Antigravity in an empty project folder, or in an existing Three.js game you want to improve. Then prompt the agent with the outcome you want and name the director skill:
+After installing, open Codex, Claude Code, or Antigravity in an empty project folder, or in an existing Three.js browser game you want to improve. Then prompt the agent with the outcome you want and name the director skill:
 
 ```text
 Use threejs-game-director to build a premium futuristic tower defense game from scratch.
@@ -73,9 +75,11 @@ All runners share the same `SKILL.md` files and auto-discover the skills once in
 - **Codex** discovers global skills in `~/.agents/skills` through the public install above. Each skill's `agents/openai.yaml` supplies its display name and a short `$skill-name` kickoff prompt. Use `$threejs-game-director` or name it naturally. The checkout's local `--codex` installer also supports the legacy `~/.codex/skills` location; avoid installing duplicate copies in both roots.
 - **Antigravity** discovers global skills in `~/.gemini/config/skills` (via the public install above or `./install.sh --antigravity`) and workspace skills in `.agents/skills`. Name `threejs-game-director` in your prompt — it activates via progressive disclosure and loads sibling skills automatically.
 
-The agent should:
+Choose the workflow by what you want done, not by the engine name alone: advice or planning does not start a build; a focused edit uses the relevant specialist; a playtest uses the existing game and reports observations without unsolicited fixes or release work. Check the requested game and runtime before choosing tools. Expo Web can use the browser workflow for its web target. In a WebView, browser evidence covers only the web game, not the native host. Use the project's own workflow for native targets and other engines; reuse only guidance that applies.
 
-- Load `threejs-game-director` first for broad game work.
+For a requested new Three.js browser game or broad upgrade, the agent should:
+
+- Load `threejs-game-director` first.
 - Load sibling skills phase-by-phase for gameplay systems, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D generation, image generation, and audio generation when the request calls for them.
 - Use the bundled scaffold internally when starting from an empty folder.
 - Create or update the game code in your project.
@@ -153,18 +157,18 @@ Provider notes:
 
 ## Best Entry Points
 
-- Use `threejs-game-director` for complete games, major upgrades, premium polish, release-ready work, or anything broad.
+- Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
 - Use `threejs-aaa-graphics-builder` when screenshots look basic or the game needs stronger models, materials, lighting, world detail, surface shaders, or render polish.
 - Use `threejs-aaa-vfx-builder` for AAA combat, ability, spell, weapon, explosion, shield, trail, boost, or environmental VFX, depth-softened particles, custom VFX shaders, and optical impact post-passes.
 - Use `threejs-game-ui-designer` for HUDs, menus, overlays, responsive layout, safe areas, icons, touch controls, and text fit.
 - Use `threejs-debug-profiler` for black screens, runtime errors, loading issues, resize/mobile bugs, performance, draw calls, triangles, textures, and memory.
-- Use `threejs-qa-release` for production builds, browser verification, screenshots, canvas pixels, mobile checks, release risk reports, and static-hosting readiness.
+- Use `threejs-qa-release` for Three.js browser playtests, web builds, screenshots, canvas pixels, target-device browser checks, and web release readiness.
 - Use `threejs-3d-generator` for Tripo API text/image-to-3D models, texture, rigging, animation, conversion, and GLB/FBX game assets.
 - Use `threejs-image-generator` for native-tool or Gemini-generated concepts, image-to-3D inputs, textures, decals, skies, backgrounds, icons, logos, GUI art, and title/menu art.
 - Use `threejs-audio-generator` for ElevenLabs SFX, music, ambience, UI sounds, voice/TTS, voice conversion, cleanup, and Three.js audio integration.
 
-For most user-facing game requests, start with `threejs-game-director` and let it pull in the specialists.
+For a whole Three.js browser game build or broad upgrade, start with `threejs-game-director` and let it pull in the specialists.
 
 ## What Good Usage Looks Like
 
@@ -252,7 +256,7 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 Installed skills are self-contained. They do not depend on root docs, root scaffolds, root prompts, or root checklists.
 
 - `skills/`: the full public package. Each skill owns its required `SKILL.md`, `references/`, `scripts/`, and `assets/`.
-- `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold used by the skills when starting from an empty project. Ships deterministic test hooks (`__THREE_GAME_TEST_HOOKS__`), a seeded RNG, and `tests/` templates for smoke tests, visual-regression baselines, and bot playtests.
+- `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold for empty projects. Includes development-only test hooks, a seeded RNG, visual and bot test templates, and a production preview smoke test.
 - `skills/threejs-aaa-vfx-builder/assets/vfx-kit/`: drop-in strict-TypeScript VFX starter kit (deterministic timeline curves, procedural seamless 4-channel noise atlas & 2D curl flowmap, parametric VFX geometry, camera-facing lightning/trails, NaN-safe depth-softened shaders, and optical `ImpactPostPass`).
 - `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`: packaged browser/canvas inspection helper: pixel metrics and render-budget rows. `--manifest` captures every declared viewport/state in one browser and prints one summary line per capture; explicit `--state` captures require an awaited matching acknowledgment.
 - `skills/threejs-aaa-graphics-builder/assets/scorecard-anchors/`: calibration reference screenshots for the visual scorecard.
@@ -272,14 +276,18 @@ npm run validate:skills
 npm run test:helpers
 ```
 
-Maintainers can run packaged helpers directly when testing the skill package, but normal users should interact through agent prompts:
+Check a newly generated scaffold outside the skills directory:
 
 ```bash
 python3 skills/threejs-gameplay-systems/scripts/create_threejs_game.py ../my-threejs-game
-node skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs --url http://127.0.0.1:5188 --mobile
-node skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs --manifest artifacts/evidence.json --url http://127.0.0.1:5188 --seed 12345
-python3 skills/threejs-game-director/scripts/check_evidence.py ../my-threejs-game --manifest artifacts/evidence.json
+cd ../my-threejs-game
+npm ci
+npx playwright install --no-shell chromium
+npm run verify:visual
+npm run verify:release
 ```
+
+`verify:visual` exercises the development server on port 5188. `verify:release` builds the game, starts a fresh Vite preview on port 4188 and checks rendering and player input in desktop and mobile Chromium. It fails if the preview port is occupied. Inspect the per-project `canvas.json`, `canvas.png` and `after-pickup.png` in `test-results/` before the next Playwright run. Adapt the sample pickup check to the game's objective. Server-backed games also need their production runtime and API checks.
 
 The [manifest reference](skills/threejs-game-director/references/evidence-manifest.md) documents capture paths and the state-hook contract. The [workflow evaluation scenarios](skills/threejs-game-director/references/workflow-evaluations.md) compare observable behavior with fixed prompts, seeds, environments, and model settings. Helper tests use mocked provider responses without spending credits; passing them is not a claim of improved visual quality.
 

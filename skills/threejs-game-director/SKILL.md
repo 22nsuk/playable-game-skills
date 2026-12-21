@@ -1,6 +1,6 @@
 ---
 name: threejs-game-director
-description: "Build, upgrade, or ship a whole Three.js browser game; not isolated fixes or single features."
+description: "Build, upgrade, or ship whole Three.js browser games; not advice, playtest-only, or focused edits."
 ---
 
 # Three.js Game Director
@@ -8,6 +8,15 @@ description: "Build, upgrade, or ship a whole Three.js browser game; not isolate
 Own the end-to-end game outcome: a playable loop first, then the visual and interface depth the request actually asked for, then browser evidence that it works.
 
 ## Scope
+
+Classify the requested outcome before choosing an engine, scaffold, or specialist:
+
+- **Advice or planning:** Return the recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
+- **New game or broad upgrade:** Use the full director workflow for a Three.js browser game. Scaffold only for a new project that needs it.
+- **Focused edit:** Use only specialist guidance that fits the requested change and target. Verify the affected behavior without widening the scope.
+- **Playtest only:** Exercise the requested behavior in the existing game. Use `threejs-qa-release` for a Three.js browser target, or the project's own checks for other targets. Report observations or blockers; do not start repairs or release work.
+
+For existing projects, identify the requested game and preserve its engine and version unless the user asks to change them. An unrelated Three.js demo or dependency does not make a game a Three.js project. Choose the workflow by the requested runtime, not just the engine name. For native targets or other engines, use the project's workflow and reuse only guidance that applies; do not scaffold or run browser checks as a substitute.
 
 The user's own words set the bar. "Make a small arcade game" is not a request for the full premium pipeline — build the good version of what was asked and stop. "Premium", "AAA", "polished", "high-fidelity", "showcase", "release-ready", or "less basic" *is* that request, and at that bar a first playable slice is not done. "Less basic" specifically means the current visual level was rejected; treat it as the premium bar.
 
@@ -40,7 +49,7 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | Asset: Audio | SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
 
 **Phase-gated loading (do not dump every skill into context upfront):**
-- **Complete games / broad upgrades:** Load `threejs-gameplay-systems` first to establish the design brief and playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
+- **Complete browser games / broad upgrades:** Load `threejs-gameplay-systems` first to establish the design brief and playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
 - **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
 - Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
 
@@ -56,7 +65,7 @@ Use background sessions or submit/status/download commands only if supported. Ot
 
 Read relevant adopted specs, design documents, planning notes or earlier decisions before the brief. Prefer the latest applicable user decision; do not re-ask settled choices. Treat proposals as proposals and explicitly deferred choices as open, not routine defaults. Ask about material conflicts or deferred choices before dependent work, and continue independent work. An approved design adopted for the current build can establish the requested quality bar and authorize in-scope local implementation and verification. It does not independently authorize external transfer, paid generation or other restricted actions; confirm current authority, scope and conditions, not merely a past approval.
 
-When the user wants to settle choices before the build starts, the ones that change a game most are the quality bar, target devices and input, the loop type and whether pressure or failure exists at all, camera and spatial format, art direction, and whether external asset generation and its cost are authorized. The rest can usually stand as labeled proposals in the design brief. When the user requests a decision-only phase, finish that phase before starting the build.
+When the user wants to settle choices before the build starts, the ones that change a game most are the quality bar, target devices and input, the loop type and whether pressure or failure exists at all, camera and spatial format, art direction, and whether external asset generation and its cost are authorized. The rest can usually stand as labeled proposals in the design brief. For a decision-only request, stop after delivering the decisions or plan. Build only when requested.
 
 A skill from outside this pack keeps the job the user gave it. A general interface-design skill applies its own criteria to the game's DOM surfaces while `threejs-game-ui-designer` keeps the game-specific constraints; that skill describes the split. Resolve incompatibilities against applicable higher-priority requirements, user scope, and component ownership. Use the stricter compatible requirement where both apply. For routine reversible choices use a stated assumption; if a remaining conflict materially changes the outcome, authority, or a required guarantee, ask before dependent work and continue independent work. Do not silently blend incompatible requirements.
 
@@ -86,11 +95,13 @@ The lead consolidates specialist results into one check set appropriate to the c
 
 ```bash
 python3 <threejs-gameplay-systems-skill-dir>/scripts/create_threejs_game.py ./my-game
-node <threejs-qa-release-skill-dir>/scripts/inspect-threejs-canvas.mjs --manifest artifacts/evidence.json --url http://127.0.0.1:5188
-python3 <director-skill-dir>/scripts/check_evidence.py ./my-game --manifest artifacts/evidence.json
+cd ./my-game
+# After installing dependencies, starting the dev server and declaring the manifest:
+npm run inspect:canvas -- --manifest artifacts/evidence.json --url http://127.0.0.1:5188
+python3 <director-skill-dir>/scripts/check_evidence.py . --manifest artifacts/evidence.json
 ```
 
-Generated games carry their own `npm run inspect:canvas` and `npm run verify:visual`. Before capturing, read `references/evidence-manifest.md` and declare the expected viewport/state pairs for this pass. The checker verifies only that set and its run ID. Its result establishes artifact coverage, not aesthetic quality or gameplay correctness. When maintaining the pack itself, use `references/workflow-evaluations.md` for behavioral comparisons.
+The example targets the scaffold's development server. Run the inspector from the game directory. Use `npm run verify:visual` for development and `npm run verify:release` for a fresh production preview smoke test. Follow `threejs-qa-release` for the rest of the release checks. Before capturing, read `references/evidence-manifest.md` and declare the viewport/state pairs, run ID and expected URL for each pass. The checker establishes artifact coverage only. When maintaining the pack, use `references/workflow-evaluations.md` for behavioral comparisons.
 
 ## Final response
 

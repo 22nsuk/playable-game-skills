@@ -505,6 +505,14 @@ test('manifest mode rejects single-capture flags and reads declared captures', (
   assert.equal(captures[1].state, null);
 });
 
+test('a preview manifest rejects the development URL before any browser work', () => {
+  const targetUrl = 'http://127.0.0.1:4188/';
+  const manifest = { version: 1, runId: 'preview', targetUrl,
+    captures: [{ mode: 'desktop', state: null, report: 'artifacts/preview.json' }] };
+  assert.throws(() => readManifestCaptures(manifest, parseArgs([]).url), /targetUrl/);
+  assert.equal(readManifestCaptures(manifest, targetUrl)[0].targetUrl, targetUrl);
+});
+
 test('manifest captures are validated before any browser work', () => {
   const base = { version: 1, runId: 'pass-1' };
   assert.throws(() => readManifestCaptures({ ...base, captures: [] }), /nonempty captures/);

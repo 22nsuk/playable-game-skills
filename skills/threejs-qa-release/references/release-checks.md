@@ -28,12 +28,13 @@ Verify the actual declared loop and its applicable outcomes, including the next 
 
 ## Production release
 
-- Production build passes, and the production preview or static server is the thing actually tested.
-- Vite `base` and asset URLs match the target host; public assets load under the static-hosting assumption.
+- Test the production build using the project's preview command or compatible runtime, not the dev server. A static file server is sufficient only for fully static output.
+- For server-backed output, serve the client and run the built server bundle. Exercise required API and server-rendered paths where applicable. For example, Expo Web may export a server bundle even with `web.output: "static"` when API routes are enabled. Mark required but unexercised paths NOT RUN.
+- Verify the base path (such as Vite `base` where applicable), public assets, and any applicable API routing against the intended host configuration.
 - Debug GUI, diagnostics overlays, verbose logging, and test shortcuts are gated or removed from the player-facing build.
 - Bundle and large assets reviewed.
 - No API keys in client code, checked-in files, built assets, or browser-visible environment.
-- Deployment command or static artifact location and browser support assumptions documented.
+- Deployment command or artifact location, required runtime, and browser support assumptions documented.
 
 ## Performance evidence
 

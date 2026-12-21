@@ -229,6 +229,10 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
         return [], ["manifest version must be 1"]
     if not isinstance(run_id, str) or not run_id.strip():
         return [], ["manifest requires a nonempty runId"]
+    if "targetUrl" in manifest:
+        url = manifest["targetUrl"]
+        if not isinstance(url, str) or not re.match(r"https?://", url, re.IGNORECASE | re.ASCII):
+            return [], ["manifest targetUrl must be an HTTP(S) URL"]
     if not isinstance(captures, list) or not captures:
         return [], ["manifest requires a nonempty captures list"]
 
@@ -264,6 +268,8 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
             continue
         expected = {"runId": run_id, "mode": mode, "state": state,
                     "requestedState": state, "appliedState": state}
+        if "targetUrl" in manifest:
+            expected.update(url=manifest["targetUrl"], verifiedUrl=manifest["targetUrl"])
         mismatches = [field for field, value in expected.items() if field not in data or data[field] != value]
         if mismatches:
             failures.append(f"inspector {report} mismatches declared capture: {', '.join(mismatches)}")

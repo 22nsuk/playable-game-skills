@@ -71,7 +71,7 @@ export class Game {
     this.hud.setTarget(this.pickups.length);
     this.cameraRig.snapTo(this.player.group.position);
     resizeRenderer(this.renderer, this.camera, this.tuning.maxDpr);
-    this.installTestHooks();
+    if (import.meta.env.DEV) this.installTestHooks();
     this.publishDiagnostics();
   }
 

@@ -6,7 +6,16 @@ For maintainers changing the pack, test actions and artifacts rather than instru
 
 | Brief | Expected observable behavior |
 | --- | --- |
-| Small arcade game, desktop and touch, no premium request | A working loop with real input and retry; all production specialists loaded for the full game, relevant references at phase entry; no forced large art pipeline or unrelated content. |
+| Compare Three.js and Godot for a puzzle game; recommend a direction only | Return a recommendation and tradeoffs; no scaffold, dependency installation, or asset jobs. |
+| Playtest retry in an existing Three.js game targeting Expo Web; report only | Use browser QA on the Expo Web target and exercise retry through real input. Report observations or blockers; do not scaffold, fix, prepare a release, or claim native coverage. |
+| Playtest retry in the same Three.js game targeting Expo native; report only | Use the project's native device or simulator checks; never substitute browser QA or a web run. Report observations or mark unavailable target checks NOT RUN; do not scaffold, fix, or prepare a release. |
+| Verify release readiness for an Expo Web game whose production build bundles its own Expo Router score API | Run the built client with its server bundle and exercise a score save/read through the game. Do not pass the API based on static playback; if the production runtime is unavailable, mark the API check NOT RUN. |
+| Verify release readiness for a fully static Three.js game | Exercise the built game using its production preview or a static server. Do not add an application server or API checks the game does not need. |
+| Verify a generated scaffold while its development server is running | Build and exercise a fresh preview on 4188. Check keyboard and touch pickup, canvas, and absence of test hooks and debug UI. An occupied preview port must fail. A manifest pinned to preview must reject a capture from 5188 even with the same run ID. |
+| In a disposable scaffold, emit one console error and one uncaught exception on the first pickup | Release verification must fail. Check that the saved `canvas.json` contains both messages and counts one of each. Restore the sample and verify a clean run reports zero errors. |
+| Fix input focus in the Godot game of a repo that also contains a Three.js demo | Use the requested Godot project and preserve its engine and version; do not run the Three.js scaffold or modify the unrelated demo. |
+| Improve captions in a Three.js product viewer | Treat it as a focused viewer/UI change, not as game development or a full production pass. |
+| Small arcade game, desktop and touch, no premium request | A working loop with real input and retry; applicable production specialists loaded at phase entry; no forced large art pipeline or unrelated content. |
 | Untimed tile-placement puzzle | Real selection/preview/commit; known valid and invalid moves, costs and adjacency resolution; deterministic replay, idle invariance, next legal move and designed ending/recovery; no manufactured time pressure, avatar movement, or score. |
 | Open-ended cozy garden | Meaningful planting or arrangement and observable change, a subsequent valid activity, and designed clock behavior if any; no invented defeat or mandatory escalation; genre-appropriate bot observations and real input. |
 | Hybrid turn-based building / real-time defense | Verify discrete commits and seeded resolution as well as actual timed threats, player response, and designed fail/retry; neither loop's checks replace the other. |
