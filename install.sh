@@ -5,8 +5,7 @@ usage() {
   cat <<'USAGE'
 Usage: ./install.sh [--codex] [--claude] [--antigravity] [--all] [--agents] [--force] [--prune-managed]
 
-Installs the Three.js game skills from ./skills into local agent skill
-directories.
+Installs the game skills from ./skills into local agent skill directories.
 
 Recommended:
   ./install.sh --codex
@@ -92,6 +91,27 @@ if [[ ! -d "$source_dir" ]]; then
   exit 1
 fi
 
+valid_skill_name() {
+  local LC_ALL=C
+  [[ ${#1} -le 64 && "$1" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
+}
+
+# Discover the entire flat pack before touching any installation.
+skill_names=()
+for skill in "$source_dir"/*; do
+  [[ -d "$skill" ]] || continue
+  name="${skill##*/}"
+  if ! valid_skill_name "$name" || [[ ! -f "$skill/SKILL.md" ]]; then
+    echo "Expected skills/<skill-name>/SKILL.md, found: $skill" >&2
+    exit 1
+  fi
+  skill_names+=("$name")
+done
+if [[ ${#skill_names[@]} -eq 0 ]]; then
+  echo "No skills found under: $source_dir" >&2
+  exit 1
+fi
+
 copy_skill() {
   local source="$1"
   local dest="$2"
@@ -125,44 +145,58 @@ copy_skill() {
 install_skills() {
   local target="$1"
   local label="$2"
+  # Stable package identifier shared with earlier installations.
   local manifest="$target/.threejs-game-skills-managed"
-  local source_names=" "
+  local name dest
+  local managed=()
 
   mkdir -p "$target"
-  echo "Installing Three.js game skills for $label -> $target"
+  if [[ "$target" -ef "$source_dir" ]]; then
+    echo "Cannot install into the source skills directory" >&2
+    return 1
+  fi
+  echo "Installing game skills for $label -> $target"
 
-  for skill in "$source_dir"/*; do
-    [[ -d "$skill" && -f "$skill/SKILL.md" ]] || continue
-    local skill_name
-    skill_name="$(basename "$skill")"
-    source_names="$source_names$skill_name "
-    local dest="$target/$skill_name"
+  if [[ -L "$manifest" || ( -e "$manifest" && ! -f "$manifest" ) ]]; then
+    echo "Expected a regular managed manifest: $manifest" >&2
+    return 1
+  fi
+  for name in "${skill_names[@]}"; do
+    dest="$target/$name"
 
-    if [[ -e "$dest" && "$force" != "true" ]]; then
+    if [[ ( -e "$dest" || -L "$dest" ) && "$force" != "true" ]]; then
       echo "Skipping existing skill: $dest"
       continue
     fi
 
     rm -rf "$dest"
     mkdir -p "$dest"
-    copy_skill "$skill" "$dest"
-    echo "Installed $skill_name -> $dest"
+    copy_skill "$source_dir/$name" "$dest"
+    managed+=("$name")
+    echo "Installed $name -> $dest"
   done
 
-  if [[ "$prune" == "true" && -f "$manifest" ]]; then
-    while IFS= read -r installed_name; do
-      [[ -n "$installed_name" ]] || continue
-      if [[ "$source_names" != *" $installed_name "* && -d "$target/$installed_name" ]]; then
-        rm -rf "$target/$installed_name"
-        echo "Pruned stale managed skill: $target/$installed_name"
+  # Keep ownership across ordinary updates, without adopting skipped collisions.
+  if [[ -f "$manifest" ]]; then
+    while IFS= read -r name || [[ -n "$name" ]]; do
+      name="${name%$'\r'}"
+      valid_skill_name "$name" || continue
+      dest="$target/$name"
+      [[ -d "$dest" && ! -L "$dest" ]] || continue
+      if [[ "$prune" == "true" && " ${skill_names[*]} " != *" $name "* ]]; then
+        rm -rf "$dest"
+        echo "Pruned stale managed skill: $dest"
+      else
+        managed+=("$name")
       fi
     done < "$manifest"
   fi
 
-  for skill in "$source_dir"/*; do
-    [[ -d "$skill" && -f "$skill/SKILL.md" ]] || continue
-    basename "$skill"
-  done | sort > "$manifest"
+  if [[ ${#managed[@]} -gt 0 ]]; then
+    printf '%s\n' "${managed[@]}" | LC_ALL=C sort -u > "$manifest"
+  else
+    : > "$manifest"
+  fi
 }
 
 if [[ "$codex" == "true" ]]; then

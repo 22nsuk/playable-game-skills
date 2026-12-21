@@ -4,7 +4,7 @@ Self-contained Codex, Claude Code, and Antigravity skills for building playable,
 
 The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
 
-One shared pack of ten skills serves Codex, Claude Code, and Antigravity. The director preserves your scope and art direction, uses specialist guidance automatically, delegates independent work when the runner supports it, and scales verification to the change. Full games get a complete production pass; a small HUD fix stays a small HUD fix. No particular model or paid API key is required.
+One shared pack serves Codex, Claude Code, and Antigravity. The director preserves your scope and art direction, uses specialist guidance automatically, delegates independent work when the runner supports it, and scales verification to the change. Full games get a complete production pass; a small HUD fix stays a small HUD fix. No particular model or paid API key is required.
 
 Created by [Majid Manzarpour](https://x.com/majidmanzarpour).
 
@@ -52,7 +52,9 @@ For local development from a cloned checkout:
 ./install.sh --all
 ```
 
-The local installer copies `skills/` into the selected agent skills directory. It skips same-named skills unless you pass `--force`, and it never removes unrelated user skills unless `--prune-managed` is explicitly requested.
+The local installer copies each skill into the selected agent skills directory. It skips existing names unless you pass `--force`. Skipping a previously unmanaged skill leaves it unmanaged.
+
+Each target keeps the existing `.threejs-game-skills-managed` filename for compatibility. The file tracks installed names across updates, including skills removed from the source. Only `--prune-managed` deletes stale entries from disk. Review this list before pruning older installations, as earlier installers also recorded skipped names.
 
 ```bash
 ./install.sh --codex --force
@@ -266,6 +268,16 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 - `install.sh`: local installer for working on this checkout.
 
 ## Maintainer Checks
+
+### Adding a skill
+
+Place each skill directly in `skills/<name>/` with a matching `name` in `SKILL.md` and an `agents/openai.yaml`. Use lowercase letters and digits separated by single hyphens, up to 64 characters. No engine prefix or registration step is required. Keep one flat directory per skill so sibling paths resolve the same way after installation. An empty pack or a visible category folder without its own `SKILL.md` fails validation and installation.
+
+In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. The explicit path catches missing skills even when an unqualified path could refer to project files. The validator also checks bare names in inline code when their first hyphen-separated segment matches a family present in the pack. Fenced examples may contain arbitrary names, but explicit resource paths are checked there too.
+
+`npm run check:scripts` discovers Bash, Python and JavaScript helpers under `scripts/` and `skills/`. Packaging tests keep the original Three.js skills and their required resources covered as more skills are added.
+
+### Running checks
 
 Validate this workflow repository:
 

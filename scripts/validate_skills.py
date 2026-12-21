@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Self-contained validator for Three.js game skill folders.
+"""Self-contained validator for game skill folders.
 
 Checks SKILL.md frontmatter parity with skill-creator's quick_validate.py,
 verifies agents/openai.yaml metadata, validates local reference/script paths,
-and ensures sibling threejs-* skill references resolve inside the pack.
+and ensures sibling skill references resolve inside the pack.
 """
 
 from __future__ import annotations
@@ -23,16 +23,10 @@ MAX_DESCRIPTION_LENGTH = 1024
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "metadata"}
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
-# Identifiers starting with threejs- that are project/template names, not skill folders.
-NON_SKILL_THREEJS_TOKENS = {
-    "threejs-vite-game",
-    "threejs-game-skills",
-    "threejs-game",
-    "threejs-canvas",
-    "threejs-package",
-    "threejs-cli",
-    "threejs-audio",
-}
+SIBLING_PATH = re.compile(
+    r"(?<![\w./:-])(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
+    r"(SKILL\.md\b|(?:references|scripts|assets)/[A-Za-z0-9._/-]+)"
+)
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
@@ -134,23 +128,26 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
     # 3. Cross-skill paths and sibling skill names when validating within a skill pack
     if known_skills is not None:
         skills_root = skill_path.parent
-        for match in re.finditer(
-            r"\b(threejs-[a-z0-9-]+)/(references|scripts|assets)/([A-Za-z0-9._/-]+)", body
-        ):
-            sibling, kind, rest = match.group(1), match.group(2), match.group(3).rstrip("/.,);:")
+        for match in SIBLING_PATH.finditer(body):
+            qualifier, sibling, resource = match.groups()
             if sibling not in known_skills:
+                # Unqualified project paths such as src/assets/player.png
+                # need an explicit ../ or skills/ to denote an unknown sibling.
+                if not qualifier and "-" not in sibling and resource.startswith(("assets/", "scripts/")):
+                    continue
                 errors.append(f"Referenced unknown sibling skill: {sibling}")
                 continue
-            target = skills_root / sibling / kind / rest
-            if not target.exists():
-                errors.append(f"Referenced sibling resource does not exist: {sibling}/{kind}/{rest}")
+            resource = resource.rstrip("/.,);:")
+            target = skills_root / sibling / resource
+            if ".." in Path(resource).parts or not target.exists():
+                errors.append(f"Invalid or missing sibling resource: {sibling}/{resource}")
 
-        # Verify backticked sibling skill names in prose resolve to real skills
-        for match in re.finditer(r"`(threejs-[a-z0-9-]+)`", prose):
-            token = match.group(1)
-            if token in NON_SKILL_THREEJS_TOKENS or token == "threejs-*":
-                continue
-            if token not in known_skills:
+        # Existing prose uses bare names within a skill family. Use an explicit
+        # $name for unprefixed skills or references to a new family.
+        families = {name.split("-", 1)[0] for name in known_skills if "-" in name}
+        for explicit, token in re.findall(r"`(\$?)([a-z0-9][a-z0-9-]*)`", prose):
+            family, separator, _ = token.partition("-")
+            if (explicit or (separator and family in families)) and token not in known_skills:
                 errors.append(f"Unknown sibling skill name in SKILL.md: {token}")
 
     return errors
@@ -232,22 +229,22 @@ def main(argv: list[str]) -> int:
         return 1
 
     target = Path(argv[1]).resolve()
-    if not target.exists():
-        print(f"Path not found: {target}", file=sys.stderr)
+    if not target.is_dir():
+        print(f"Directory not found: {target}", file=sys.stderr)
         return 1
 
     if (target / "SKILL.md").is_file():
-        sibling_dirs = {
-            p.parent.name for p in target.parent.glob("*/SKILL.md")
-        } if target.parent.is_dir() else {target.name}
         skill_dirs = [target]
-        known_skills = sibling_dirs
+        known_skills = {p.parent.name for p in target.parent.glob("*/SKILL.md")
+                        if p.is_file() and not p.parent.name.startswith(".")}
     else:
-        skill_dirs = sorted(p.parent for p in target.glob("*/SKILL.md"))
+        # Every visible directory is a skill. A category directory would be
+        # skipped by flat installers, so diagnose it even in a nonempty pack.
+        skill_dirs = sorted(p for p in target.iterdir() if not p.name.startswith(".") and p.is_dir())
         if not skill_dirs:
             print(f"No skills found under: {target}", file=sys.stderr)
             return 1
-        known_skills = {p.name for p in skill_dirs}
+        known_skills = {p.name for p in skill_dirs if (p / "SKILL.md").is_file()}
 
     failed = 0
     for skill_dir in skill_dirs:
