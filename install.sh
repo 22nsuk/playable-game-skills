@@ -142,10 +142,28 @@ copy_skill() {
   fi
 }
 
-manifest_entries() {
-  if [[ $# -gt 0 ]]; then
-    printf '%s\n' "$@" | LC_ALL=C sort -u
+# The working list can be empty, including after pruning. Keep the same
+# line-oriented representation on disk and in staging, even on Bash 3.2.
+publish_manifest() {
+  local stage="$1" manifest="$2"
+  LC_ALL=C sort -u "$stage/names" > "$stage/manifest"
+  mv -f "$stage/manifest" "$manifest"
+}
+
+# Both normal completion and recovery require the marker that travelled with
+# the skill. A pending name alone must never grant ownership of a user folder.
+finish_install() {
+  local stage="$1" manifest="$2" pending="$3" dest="$4" mode="$5"
+  local marker="$dest/${pending##*/}"
+  if [[ -d "$dest" && ! -L "$dest" && -d "$marker" && ! -L "$marker" ]]; then
+    printf '%s\n' "${dest##*/}" >> "$stage/names"
+    publish_manifest "$stage" "$manifest"
+    rmdir "$marker"
+  elif [[ "$mode" != recover ]]; then
+    echo "Cannot verify installed skill: $dest" >&2
+    return 1
   fi
+  rmdir "$pending"
 }
 
 install_skills() (
@@ -153,8 +171,7 @@ install_skills() (
   local label="$2"
   # Stable package identifier shared with earlier installations.
   local manifest="$target/.threejs-game-skills-managed"
-  local name dest stage
-  local managed=() kept=()
+  local name dest stage pending entry
 
   mkdir -p "$target"
   if [[ "$target" -ef "$source_dir" ]]; then
@@ -167,19 +184,29 @@ install_skills() (
     echo "Expected a regular managed manifest: $manifest" >&2
     return 1
   fi
-  # Keep prior ownership even if a later copy fails. Never adopt skipped collisions.
+  stage="$(mktemp -d "$target/.install.XXXXXXXX")"
+  trap 'rm -rf "$stage"' EXIT
+  : > "$stage/names"
   if [[ -f "$manifest" ]]; then
     while IFS= read -r name || [[ -n "$name" ]]; do
       name="${name%$'\r'}"
       valid_skill_name "$name" || continue
       dest="$target/$name"
       [[ -d "$dest" && ! -L "$dest" ]] || continue
-      managed+=("$name")
+      printf '%s\n' "$name" >> "$stage/names"
     done < "$manifest"
   fi
 
-  stage="$(mktemp -d "$target/.install.XXXXXXXX")"
-  trap 'rm -rf "$stage"' EXIT
+  # Recover before checking for collisions, even for skills no longer shipped.
+  for pending in "$manifest".pending.*; do
+    [[ -d "$pending" && ! -L "$pending" ]] || continue
+    entry="${pending#"$manifest".pending.}"
+    [[ "$entry" =~ ^([a-z0-9-]+)\.[a-zA-Z0-9]{8}$ ]] || continue
+    name="${BASH_REMATCH[1]}"
+    valid_skill_name "$name" || continue
+    finish_install "$stage" "$manifest" "$pending" "$target/$name" recover
+  done
+
   for name in "${skill_names[@]}"; do
     dest="$target/$name"
 
@@ -191,28 +218,31 @@ install_skills() (
     # A partial copy at the final path would be skipped on the next run.
     mkdir "$stage/skill"
     copy_skill "$source_dir/$name" "$stage/skill"
-    managed+=("$name")
-    manifest_entries "${managed[@]}" > "$stage/manifest"
+    pending="$(mktemp -d "$manifest.pending.$name.XXXXXXXX")"
+    mkdir "$stage/skill/${pending##*/}"
     if [[ "$force" == "true" ]]; then
       rm -rf "$dest"
     fi
     mv "$stage/skill" "$dest"
-    mv -f "$stage/manifest" "$manifest"
+    finish_install "$stage" "$manifest" "$pending" "$dest" install
     echo "Installed $name -> $dest"
   done
 
   # Defer pruning until every requested copy has succeeded.
-  for name in "${managed[@]}"; do
-    if [[ "$prune" == "true" && " ${skill_names[*]} " != *" $name "* ]]; then
-      dest="$target/$name"
-      rm -rf "$dest"
-      echo "Pruned stale managed skill: $dest"
-    else
-      kept+=("$name")
-    fi
-  done
-  manifest_entries "${kept[@]}" > "$stage/manifest"
-  mv -f "$stage/manifest" "$manifest"
+  if [[ "$prune" == "true" ]]; then
+    : > "$stage/kept"
+    while IFS= read -r name; do
+      if [[ " ${skill_names[*]} " == *" $name "* ]]; then
+        printf '%s\n' "$name" >> "$stage/kept"
+      else
+        dest="$target/$name"
+        rm -rf "$dest"
+        echo "Pruned stale managed skill: $dest"
+      fi
+    done < "$stage/names"
+    mv "$stage/kept" "$stage/names"
+  fi
+  publish_manifest "$stage" "$manifest"
 )
 
 if [[ "$codex" == "true" ]]; then

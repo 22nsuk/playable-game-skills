@@ -114,6 +114,80 @@ my-game/references/controls.md
         self.install("--agents", "--prune-managed", success=False)
         self.assertFalse((self.root / "home").exists())
 
+    def test_all_skipped_does_not_stop_other_targets_or_claim_user_skills(self):
+        self.skill("router")
+        codex = self.root / "home/codex/skills"
+        (codex / "router").mkdir(parents=True)
+        (codex / "router/mine").touch()
+        self.assertNotIn("unbound variable", self.install("--all"))
+        manifest = codex / ".threejs-game-skills-managed"
+        self.assertEqual(b"", manifest.read_bytes())
+        self.assertTrue((self.root / "home/claude/router/SKILL.md").is_file())
+
+        # Pruning the last managed skill also yields an empty manifest.
+        (codex / "legacy").mkdir()
+        manifest.write_bytes(b"legacy\r\n")
+        self.assertNotIn("unbound variable", self.install("--all", "--prune-managed"))
+        self.assertFalse((codex / "legacy").exists())
+        self.assertTrue((codex / "router/mine").is_file())
+        self.assertEqual(b"", manifest.read_bytes())
+
+    def interrupt_skill_move(self, when):
+        output = self.command(BASH, "-c", """
+            export AGENTS_SKILLS_DIR="$PWD/home/agents"
+            mv() {
+                if [[ "${@: -1}" == "$AGENTS_SKILLS_DIR/alpha" ]]; then
+                    if [[ "$INTERRUPT" == after ]]; then
+                        command mv "$@" || return 1
+                    fi
+                    echo "interrupted at skill move" >&2
+                    exit 77
+                fi
+                command mv "$@"
+            }
+            export -f mv
+            INTERRUPT="$1" bash install.sh --agents
+        """, "test", when, success=False)
+        self.assertIn("interrupted at skill move", output)
+        return self.root / "home/agents"
+
+    def test_interrupted_move_is_recovered_without_replacing_the_skill(self):
+        self.skill("alpha")
+        target = self.interrupt_skill_move("after")
+        local = target / "alpha/SKILL.md"
+        local.write_bytes(b"local edit")
+        self.install("--agents")
+        self.assertEqual(b"local edit", local.read_bytes())
+        self.assertEqual(["alpha"], (target / ".threejs-game-skills-managed").read_text().splitlines())
+        self.assertEqual([], list(target.rglob("*.pending.*")))
+
+    def test_interrupted_move_is_recovered_even_if_source_disappears(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        target = self.interrupt_skill_move("after")
+        self.assertTrue((target / "alpha/SKILL.md").is_file())
+        shutil.rmtree(source)
+        self.install("--agents")
+        manifest = target / ".threejs-game-skills-managed"
+        self.assertEqual(["alpha", "beta"], manifest.read_text().splitlines())
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+        self.assertEqual(["beta"], manifest.read_text().splitlines())
+
+    def test_interrupted_move_never_claims_a_replacement(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        for when in ("before", "after"):
+            with self.subTest(when=when):
+                target = self.interrupt_skill_move(when)
+                if when == "after":
+                    shutil.rmtree(target / "alpha")
+                shutil.copytree(source, target / "alpha")
+                self.install("--agents")
+                self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
+                self.assertEqual([], list(target.rglob("*.pending.*")))
+                shutil.rmtree(target)
+
     def test_prune_keeps_skipped_collisions_and_honors_previous_installs(self):
         self.skill("router")
         owned = self.skill("godot-qa")
