@@ -153,6 +153,49 @@ class SkillPackTests(unittest.TestCase):
                 (router / kind).mkdir()
                 self.validate()
 
+    def test_sibling_paths_include_the_entire_filename(self):
+        router = self.skill("router")
+        assets = router / "assets"
+        assets.mkdir()
+        for name in ("얼음 골렘.png", "ice golem.png", "얼음.png", "golem (blue).png"):
+            (assets / name).touch()
+        self.skill("game-ui", """
+Use `../router/assets/ice golem.png` and `skills/router/assets/얼음 골렘.png`.
+See [ice](../router/assets/ice%20golem.png) and [blue](<../router/assets/golem (blue).png>).
+See [blue](../router/assets/golem%20(blue).png "Sprite") and [ice](../router/assets/얼음.png?v=1).
+Read [the skill](../router/SKILL.md#usage). Also see router/assets/얼음.png.
+../router/assets/ice golem.png
+[sprite](../router/assets/얼음 골렘.png)
+```
+skills/router/assets/golem (blue).png
+```
+""")
+        self.validate()
+        self.validate("skills/game-ui")
+
+    def test_existing_prefix_does_not_hide_a_missing_sibling_resource(self):
+        router = self.skill("router")
+        assets = router / "assets"
+        assets.mkdir()
+        (assets / "ice").touch()
+        for reference, resource in (
+            ("`../router/assets/없는.png`", "assets/없는.png"),
+            ("../router/assets/없는.png", "assets/없는.png"),
+            ("`../router/assets/ice giant.png`", "assets/ice giant.png"),
+            ("../router/assets/ice giant.png", "assets/ice giant.png"),
+            ("[ice](../router/assets/ice%20giant.png)", "assets/ice giant.png"),
+            ("[ice](../router/assets/ice giant.png)", "assets/ice giant.png"),
+            ("`../router/SKILL.md.bak`", "SKILL.md.bak"),
+            ("../router/SKILL.md.bak", "SKILL.md.bak"),
+            ("[backup](skills/router/SKILL.md.bak)", "SKILL.md.bak"),
+            ("[missing](../router/assets/ice%20(giant).png)", "assets/ice (giant).png"),
+            ("`router/assets/ice+blue.png`", "assets/ice+blue.png"),
+            ("[escape](../router/assets/%2e%2e/SKILL.md)", "assets/../SKILL.md"),
+        ):
+            with self.subTest(reference=reference):
+                self.skill("game-ui", reference)
+                self.assertIn(f"Invalid or missing sibling resource: router/{resource}", self.validate(success=False))
+
     def test_unqualified_project_paths_do_not_require_a_skill(self):
         self.skill("game-director", """
 Use `my-game/scripts/player.gd`, `mygame/scripts/player.gd` and `game-demo/assets/icon.png`.

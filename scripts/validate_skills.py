@@ -11,8 +11,10 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 try:
     import yaml  # type: ignore
@@ -24,9 +26,10 @@ MAX_DESCRIPTION_LENGTH = 1024
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "metadata"}
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
-SIBLING_PATH = re.compile(
+RESOURCE_DIRS = ("references", "scripts", "assets")
+SIBLING_PREFIX = re.compile(
     r"(?<![\w./:-])(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
-    r"(SKILL\.md\b|(?:references|scripts|assets)(?:/[A-Za-z0-9._/-]*)?(?![\w./-]))"
+    rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
 )
 
 
@@ -130,6 +133,44 @@ def project_names(skills_root: Path) -> set[str]:
     return names
 
 
+def link_destination(text: str) -> str:
+    """Find the closing link delimiter without cutting a filename at parentheses."""
+    depth = 0
+    for index, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            if not depth:
+                text = text[:index]
+                break
+            depth -= 1
+    return re.sub(r'''\s+["'].*["']$''', "", text.rstrip())
+
+
+def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
+    """Bound filenames by Markdown delimiters so spaces and Unicode survive."""
+    for line in markdown.splitlines():
+        matches = list(SIBLING_PREFIX.finditer(line))
+        for match in matches:
+            qualifier, sibling = match.groups()
+            before = line[:match.start()]
+            rest = line[match.end():]
+            if before.endswith(("`", '"', "'")) and before[-1] in rest:
+                resource = rest.partition(before[-1])[0]
+            elif before.endswith(("](", "](<")):
+                destination = rest.partition(">")[0] if before.endswith("<") else link_destination(rest)
+                resource = unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
+            else:
+                if not before.strip() and len(matches) == 1:
+                    resource = rest.rstrip()
+                else:
+                    resource = re.split(r"""[\s`"'<>\[\]()|]""", rest, maxsplit=1)[0]
+                resource = resource.partition("#")[0].rstrip(",;:")
+                if resource.endswith(".") and not resource.endswith("/.."):
+                    resource = resource[:-1]
+            yield qualifier, sibling, resource
+
+
 def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -> list[str]:
     errors: list[str] = []
     prose = strip_fenced_blocks(body)
@@ -149,18 +190,15 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
     # 3. Cross-skill paths and sibling skill names when validating within a skill pack
     if known_skills is not None:
         skills_root = skill_path.parent
-        for match in SIBLING_PATH.finditer(body):
-            qualifier, sibling, resource = match.groups()
+        for qualifier, sibling, resource in sibling_paths(body):
             if sibling not in known_skills:
                 # Unqualified paths may belong to a project, e.g. my-game/scripts/player.gd.
                 if qualifier:
                     errors.append(f"Referenced unknown sibling skill: {sibling}")
                 continue
-            traversal = ".." in Path(resource).parts
-            resource = resource.rstrip(".")
             target = skills_root / sibling / resource
-            directory = resource.endswith("/") or ("/" not in resource and resource != "SKILL.md")
-            if traversal or not (target.is_dir() if directory else target.exists()):
+            directory = resource.endswith("/") or resource in RESOURCE_DIRS
+            if ".." in Path(resource).parts or not (target.is_dir() if directory else target.exists()):
                 errors.append(f"Invalid or missing sibling resource: {sibling}/{resource}")
 
         # Existing prose uses bare names within a skill family. Use an explicit

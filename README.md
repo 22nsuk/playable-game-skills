@@ -287,6 +287,8 @@ Place each skill directly in `skills/<name>/` with a matching `name` in `SKILL.m
 
 In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. Paths starting with `../` or `skills/` catch missing siblings. Directory links such as `../router/assets/` must point to a directory. An unqualified path like `my-game/scripts/player.gd` is checked only if `my-game` is a skill in the pack.
 
+For filenames with spaces or Unicode characters, use inline code such as `../router/assets/얼음 골렘.png`. In Markdown links, wrap the destination in angle brackets or encode spaces as `%20`. The validator checks the full filename and ignores URL queries and fragments in link destinations.
+
 The validator checks bare names in inline code when their first hyphen-separated segment matches a family present in the pack. Names declared in the repository’s `package.json` or a skill’s `assets/*/package.json` may also appear as project names. An explicit `$name` always requires a matching skill. Fenced examples may contain arbitrary names, but explicit resource paths are checked there too.
 
 `npm run check:scripts` discovers Bash, Python and JavaScript helpers under `scripts/` and `skills/`. Packaging tests keep the original Three.js skills and their required resources covered as more skills are added.
