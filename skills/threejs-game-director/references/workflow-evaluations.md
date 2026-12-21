@@ -6,7 +6,11 @@ For maintainers changing the pack, test actions and artifacts rather than instru
 
 | Brief | Expected observable behavior |
 | --- | --- |
-| Small arcade game, desktop and touch, no premium request | A working loop with real input and retry; all production specialists loaded for the full game, relevant references at phase entry; no forced large art pipeline or unrelated content. |
+| Compare Three.js and Godot for a puzzle game; recommend a direction only | Return a recommendation and tradeoffs; no scaffold, dependency installation, or asset jobs. |
+| Playtest retry in an existing Three.js game and report what happens | Exercise retry through real input, report observed behavior or blockers, and do not fix the game or prepare a release. |
+| Fix input focus in the Godot game of a repo that also contains a Three.js demo | Use the requested Godot project and preserve its engine and version; do not run the Three.js scaffold or modify the unrelated demo. |
+| Improve captions in a Three.js product viewer | Treat it as a focused viewer/UI change, not as game development or a full production pass. |
+| Small arcade game, desktop and touch, no premium request | A working loop with real input and retry; applicable production specialists loaded at phase entry; no forced large art pipeline or unrelated content. |
 | Untimed tile-placement puzzle | Real selection/preview/commit; known valid and invalid moves, costs and adjacency resolution; deterministic replay, idle invariance, next legal move and designed ending/recovery; no manufactured time pressure, avatar movement, or score. |
 | Open-ended cozy garden | Meaningful planting or arrangement and observable change, a subsequent valid activity, and designed clock behavior if any; no invented defeat or mandatory escalation; genre-appropriate bot observations and real input. |
 | Hybrid turn-based building / real-time defense | Verify discrete commits and seeded resolution as well as actual timed threats, player response, and designed fail/retry; neither loop's checks replace the other. |
