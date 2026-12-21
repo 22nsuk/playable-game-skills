@@ -132,28 +132,37 @@ my-game/references/controls.md
         self.assertTrue((codex / "router/mine").is_file())
         self.assertEqual(b"", manifest.read_bytes())
 
-    def interrupt_skill_move(self, when, *options):
+    def interrupt_install(self, when, *options):
         output = self.command(BASH, "-c", """
             export AGENTS_SKILLS_DIR="$PWD/home/agents"
-            mv() {
-                if [[ "${@: -1}" == "$AGENTS_SKILLS_DIR/alpha" ]]; then
-                    if [[ "$INTERRUPT" == after ]]; then
-                        command mv "$@" || return 1
-                    fi
-                    echo "interrupted at skill move" >&2
+            interrupt_at() {
+                if [[ "$INTERRUPT" == "$1" ]]; then
+                    echo "interrupted at $1" >&2
                     exit 77
                 fi
-                command mv "$@"
             }
-            export -f mv
+            mv() {
+                local src="${@: -2:1}" dst="${@: -1}"
+                if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at before; fi
+                if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at released; fi
+                command mv "$@" || return 1
+                if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at after; fi
+                if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at pruned; fi
+                if [[ "$dst" == "$AGENTS_SKILLS_DIR/"*.cleanup.alpha.* ]]; then interrupt_at committed; fi
+            }
+            rmdir() {
+                command rmdir "$@" || return 1
+                if [[ "$1" == "$AGENTS_SKILLS_DIR/alpha/"* ]]; then interrupt_at cleaned; fi
+            }
+            export -f interrupt_at mv rmdir
             INTERRUPT="$1" bash install.sh --agents "${@:2}"
         """, "test", when, *options, success=False)
-        self.assertIn("interrupted at skill move", output)
+        self.assertIn(f"interrupted at {when}", output)
         return self.root / "home/agents"
 
     def test_interrupted_move_is_recovered_without_replacing_the_skill(self):
         self.skill("alpha")
-        target = self.interrupt_skill_move("after")
+        target = self.interrupt_install("after")
         local = target / "alpha/SKILL.md"
         local.write_bytes(b"local edit")
         self.install("--agents")
@@ -164,7 +173,7 @@ my-game/references/controls.md
     def test_interrupted_move_is_recovered_even_if_source_disappears(self):
         source = self.skill("alpha")
         self.skill("beta")
-        target = self.interrupt_skill_move("after")
+        target = self.interrupt_install("after")
         self.assertTrue((target / "alpha/SKILL.md").is_file())
         shutil.rmtree(source)
         self.install("--agents")
@@ -179,7 +188,7 @@ my-game/references/controls.md
         self.skill("beta")
         for when in ("before", "after"):
             with self.subTest(when=when):
-                target = self.interrupt_skill_move(when)
+                target = self.interrupt_install(when)
                 if when == "after":
                     shutil.rmtree(target / "alpha")
                 shutil.copytree(source, target / "alpha")
@@ -192,7 +201,7 @@ my-game/references/controls.md
         source = self.skill("alpha")
         self.skill("beta")
         self.install("--agents")
-        target = self.interrupt_skill_move("after", "--force")
+        target = self.interrupt_install("after", "--force")
         shutil.rmtree(target / "alpha")
         (target / "alpha").mkdir()
         mine = target / "alpha/mine"
@@ -202,6 +211,47 @@ my-game/references/controls.md
         self.install("--agents", "--prune-managed")
         self.assertTrue(mine.is_file())
         self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
+
+    def test_interrupted_marker_cleanup_keeps_committed_install(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        self.interrupt_install("committed")
+        target = self.interrupt_install("cleaned")
+        manifest = target / ".threejs-game-skills-managed"
+        self.assertEqual(["alpha"], manifest.read_text().splitlines())
+        self.install("--agents")
+        self.assertEqual(["alpha", "beta"], manifest.read_text().splitlines())
+        self.assertEqual([], list(target.rglob("*.cleanup.*")))
+        self.assertEqual([], list(target.rglob("*.pending.*")))
+        shutil.rmtree(source)
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+
+    def test_interrupted_prune_protects_replacement_and_keeps_remaining_work(self):
+        first = self.skill("alpha")
+        second = self.skill("beta")
+        self.skill("router")
+        self.install("--agents")
+        shutil.rmtree(first)
+        shutil.rmtree(second)
+        target = self.interrupt_install("released", "--prune-managed")
+        manifest = target / ".threejs-game-skills-managed"
+        self.assertEqual(["beta", "router"], manifest.read_text().splitlines())
+        self.assertTrue((target / "alpha/SKILL.md").is_file())
+        self.install("--agents")
+        self.assertEqual(["alpha", "beta", "router"], manifest.read_text().splitlines())
+
+        target = self.interrupt_install("pruned", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+        self.assertEqual(["beta", "router"], manifest.read_text().splitlines())
+        (target / "alpha").mkdir()
+        mine = target / "alpha/mine"
+        mine.touch()
+        self.install("--agents")
+        self.install("--agents", "--prune-managed")
+        self.assertTrue(mine.is_file())
+        self.assertFalse((target / "beta").exists())
+        self.assertEqual(["router"], (target / ".threejs-game-skills-managed").read_text().splitlines())
 
     def test_overlapping_install_cannot_replace_a_targets_manifest(self):
         self.skill("alpha")

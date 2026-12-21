@@ -58,9 +58,11 @@ The installer needs `flock` or Perl with `flock` support. It locks each target d
 
 Each target keeps its own `.threejs-game-skills-managed` file. An empty list is valid, including when all names were skipped. The installer records each completed skill before copying the next one. `--prune-managed` waits until all copies for that target succeed before removing stale skills. Review the list before pruning older installations, as earlier installers also recorded skipped names.
 
-If installation stops, rerun the installer for the same target. A pair of temporary `.threejs-game-skills-managed.pending.*` directories identifies a skill moved into place just before an interruption. The installer checks for matching markers in the target and the installed skill, records ownership, then removes the markers. If the markers disagree after an interrupted `--force` install, recovery removes the old name from the manifest so `--prune-managed` leaves the replacement folder alone. Recovery works even if the skill has since left the source pack.
+If installation or pruning stops, rerun the installer for the same target. During a move, matching `.threejs-game-skills-managed.pending.*` directories identify the managed folder. Recovery keeps that folder tracked even if the source pack has changed. A replacement without the matching marker stays unmanaged. During setup and final cleanup, a `.threejs-game-skills-managed.cleanup.*` directory tells recovery to remove temporary markers without changing the recorded decision.
 
-A forced process termination such as `SIGKILL` can leave a hidden `.install.*` staging directory. Later runs ignore these directories because another installation may still be using them.
+Pruning requires permission to create a temporary marker inside each stale skill. Before moving a skill out of its public path, the installer removes its name from the manifest. An interruption before the move leaves the marked folder recoverable. After the move, a new folder at the same path is protected. Run `--prune-managed` again to finish any remaining removals.
+
+A forced process termination such as `SIGKILL` can leave a hidden `.install.*` staging directory containing partial copies or retired folders. Later runs ignore these directories.
 
 ```bash
 ./install.sh --codex --force

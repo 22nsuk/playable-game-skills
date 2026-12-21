@@ -167,26 +167,53 @@ publish_manifest() {
   mv -f "$stage/manifest" "$manifest"
 }
 
-# Both normal completion and recovery require the marker that travelled with
-# the skill. A pending name alone must never grant ownership of a user folder.
-finish_install() {
-  local stage="$1" manifest="$2" pending="$3" dest="$4" mode="$5"
-  local marker="$dest/${pending##*/}"
-  if [[ -d "$dest" && ! -L "$dest" && -d "$marker" && ! -L "$marker" ]]; then
+# Remove all occurrences of a validated name before freeing its path. A later
+# install must never inherit authority to prune whatever occupies it next.
+forget_skill() {
+  local stage="$1" manifest="$2" name="$3"
+  sed "/^$name\$/d" "$stage/names" > "$stage/kept"
+  mv "$stage/kept" "$stage/names"
+  publish_manifest "$stage" "$manifest"
+}
+
+# Only a complete pair enters the pending phase. On restart, ownership then
+# follows the marked directory, whether it was moving into or out of the pack.
+begin_change() {
+  local manifest="$1" name="$2" dir="$3" cleanup pending
+  cleanup="$(mktemp -d "$manifest.cleanup.$name.XXXXXXXX")" || return 1
+  pending="$manifest.pending.$name.${cleanup##*.}"
+  mkdir "$dir/${pending##*/}" || return 1
+  mv "$cleanup" "$pending" || return 1
+  printf '%s\n' "$pending"
+}
+
+has_marker() {
+  local dest="$1" marker="$1/${2##*/}"
+  [[ -d "$dest" && ! -L "$dest" && -d "$marker" && ! -L "$marker" ]]
+}
+
+finish_change() {
+  local stage="$1" manifest="$2" pending="$3" dest="$4" phase="$5"
+  local cleanup="$manifest.cleanup.${pending#"$manifest.pending."}"
+  if [[ "$phase" == cleanup ]]; then
+    # The manifest is authoritative during setup and after commit.
+    if has_marker "$dest" "$pending"; then
+      rmdir "$dest/${pending##*/}"
+    fi
+  elif has_marker "$dest" "$pending"; then
     printf '%s\n' "${dest##*/}" >> "$stage/names"
     publish_manifest "$stage" "$manifest"
-    rmdir "$marker"
-  elif [[ "$mode" == recover ]]; then
-    # A previous install may already own this name. Persist the loss of
-    # ownership before discarding the only evidence of an interrupted replace.
-    sed "/^${dest##*/}\$/d" "$stage/names" > "$stage/kept"
-    mv "$stage/kept" "$stage/names"
-    publish_manifest "$stage" "$manifest"
+    mv "$pending" "$cleanup"
+    rmdir "$dest/${pending##*/}"
+  elif [[ "$phase" == pending ]]; then
+    forget_skill "$stage" "$manifest" "${dest##*/}"
+    rmdir "$pending"
+    return
   else
     echo "Cannot verify installed skill: $dest" >&2
     return 1
   fi
-  rmdir "$pending"
+  rmdir "$cleanup"
 }
 
 install_skills() (
@@ -194,7 +221,7 @@ install_skills() (
   local label="$2"
   # Stable package identifier shared with earlier installations.
   local manifest="$target/.threejs-game-skills-managed"
-  local name dest stage pending entry
+  local name dest stage pending entry record phase
 
   mkdir -p "$target"
   if [[ "$target" -ef "$source_dir" ]]; then
@@ -225,13 +252,15 @@ install_skills() (
   fi
 
   # Recover before checking for collisions, even for skills no longer shipped.
-  for pending in "$manifest".pending.*; do
-    [[ -d "$pending" && ! -L "$pending" ]] || continue
-    entry="${pending#"$manifest".pending.}"
+  for record in "$manifest".cleanup.* "$manifest".pending.*; do
+    [[ -d "$record" && ! -L "$record" ]] || continue
+    entry="${record#"$manifest."}"
+    phase="${entry%%.*}"
+    entry="${entry#*.}"
     [[ "$entry" =~ ^([a-z0-9-]+)\.[a-zA-Z0-9]{8}$ ]] || continue
     name="${BASH_REMATCH[1]}"
     valid_skill_name "$name" || continue
-    finish_install "$stage" "$manifest" "$pending" "$target/$name" recover
+    finish_change "$stage" "$manifest" "$manifest.pending.$entry" "$target/$name" "$phase"
   done
 
   for name in "${skill_names[@]}"; do
@@ -245,29 +274,32 @@ install_skills() (
     # A partial copy at the final path would be skipped on the next run.
     mkdir "$stage/skill"
     copy_skill "$source_dir/$name" "$stage/skill"
-    pending="$(mktemp -d "$manifest.pending.$name.XXXXXXXX")"
-    mkdir "$stage/skill/${pending##*/}"
-    if [[ "$force" == "true" ]]; then
-      rm -rf "$dest"
+    pending="$(begin_change "$manifest" "$name" "$stage/skill")"
+    if [[ "$force" == "true" && ( -e "$dest" || -L "$dest" ) ]]; then
+      mv "$dest" "$stage/removed-$name"
     fi
     mv "$stage/skill" "$dest"
-    finish_install "$stage" "$manifest" "$pending" "$dest" install
+    finish_change "$stage" "$manifest" "$pending" "$dest" install
     echo "Installed $name -> $dest"
   done
 
-  # Defer pruning until every requested copy has succeeded.
+  # Snapshot validated names before the per-skill updates change the working list.
   if [[ "$prune" == "true" ]]; then
-    : > "$stage/kept"
+    LC_ALL=C sort -u "$stage/names" > "$stage/candidates"
     while IFS= read -r name; do
-      if [[ " ${skill_names[*]} " == *" $name "* ]]; then
-        printf '%s\n' "$name" >> "$stage/kept"
-      else
-        dest="$target/$name"
-        rm -rf "$dest"
-        echo "Pruned stale managed skill: $dest"
+      [[ " ${skill_names[*]} " != *" $name "* ]] || continue
+      dest="$target/$name"
+      [[ -d "$dest" && ! -L "$dest" ]] || continue
+      pending="$(begin_change "$manifest" "$name" "$dest")"
+      forget_skill "$stage" "$manifest" "$name"
+      if ! has_marker "$dest" "$pending"; then
+        echo "Cannot verify skill for pruning: $dest" >&2
+        return 1
       fi
-    done < "$stage/names"
-    mv "$stage/kept" "$stage/names"
+      mv "$dest" "$stage/removed-$name"
+      rmdir "$pending"
+      echo "Pruned stale managed skill: $dest"
+    done < "$stage/candidates"
   fi
   publish_manifest "$stage" "$manifest"
 )
