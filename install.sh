@@ -117,6 +117,8 @@ copy_skill() {
   local dest="$2"
 
   if command -v rsync >/dev/null 2>&1; then
+    # A receiver can outlive a failed copy. It only writes to private staging
+    # and must not keep the target locked after the installer exits.
     rsync -a \
       --exclude '.DS_Store' \
       --exclude '__pycache__/' \
@@ -126,7 +128,7 @@ copy_skill() {
       --exclude 'test-results/' \
       --exclude 'playwright-report/' \
       --exclude 'coverage/' \
-      "$source"/ "$dest"/
+      "$source"/ "$dest"/ 9<&-
   else
     cp -R "$source"/. "$dest"/
     find "$dest" \( \
@@ -139,6 +141,21 @@ copy_skill() {
       -name 'playwright-report' -o \
       -name 'coverage' \
       \) -prune -exec rm -rf {} +
+  fi
+}
+
+# Hold the directory open in the per-target subshell. Locking the manifest
+# itself would stop protecting it as soon as publish_manifest replaces it.
+lock_target() {
+  exec 9<"$1" || return 1
+  if command -v flock >/dev/null 2>&1; then
+    flock -n 9
+  elif command -v perl >/dev/null 2>&1; then
+    # Git Bash and macOS commonly provide Perl without the flock command.
+    perl -MFcntl=:flock -e 'flock(STDIN, LOCK_EX | LOCK_NB) or die "flock: $!\n"' <&9
+  else
+    echo "Installation requires flock or Perl with flock support" >&2
+    return 1
   fi
 }
 
@@ -159,7 +176,13 @@ finish_install() {
     printf '%s\n' "${dest##*/}" >> "$stage/names"
     publish_manifest "$stage" "$manifest"
     rmdir "$marker"
-  elif [[ "$mode" != recover ]]; then
+  elif [[ "$mode" == recover ]]; then
+    # A previous install may already own this name. Persist the loss of
+    # ownership before discarding the only evidence of an interrupted replace.
+    sed "/^${dest##*/}\$/d" "$stage/names" > "$stage/kept"
+    mv "$stage/kept" "$stage/names"
+    publish_manifest "$stage" "$manifest"
+  else
     echo "Cannot verify installed skill: $dest" >&2
     return 1
   fi
@@ -176,6 +199,10 @@ install_skills() (
   mkdir -p "$target"
   if [[ "$target" -ef "$source_dir" ]]; then
     echo "Cannot install into the source skills directory" >&2
+    return 1
+  fi
+  if ! lock_target "$target"; then
+    echo "Cannot lock $target. Check for another installation and retry." >&2
     return 1
   fi
   echo "Installing game skills for $label -> $target"

@@ -132,7 +132,7 @@ my-game/references/controls.md
         self.assertTrue((codex / "router/mine").is_file())
         self.assertEqual(b"", manifest.read_bytes())
 
-    def interrupt_skill_move(self, when):
+    def interrupt_skill_move(self, when, *options):
         output = self.command(BASH, "-c", """
             export AGENTS_SKILLS_DIR="$PWD/home/agents"
             mv() {
@@ -146,8 +146,8 @@ my-game/references/controls.md
                 command mv "$@"
             }
             export -f mv
-            INTERRUPT="$1" bash install.sh --agents
-        """, "test", when, success=False)
+            INTERRUPT="$1" bash install.sh --agents "${@:2}"
+        """, "test", when, *options, success=False)
         self.assertIn("interrupted at skill move", output)
         return self.root / "home/agents"
 
@@ -187,6 +187,50 @@ my-game/references/controls.md
                 self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
                 self.assertEqual([], list(target.rglob("*.pending.*")))
                 shutil.rmtree(target)
+
+    def test_interrupted_force_drops_old_ownership_before_pruning(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        self.install("--agents")
+        target = self.interrupt_skill_move("after", "--force")
+        shutil.rmtree(target / "alpha")
+        (target / "alpha").mkdir()
+        mine = target / "alpha/mine"
+        mine.touch()
+        shutil.rmtree(source)
+
+        self.install("--agents", "--prune-managed")
+        self.assertTrue(mine.is_file())
+        self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
+
+    def test_overlapping_install_cannot_replace_a_targets_manifest(self):
+        self.skill("alpha")
+        target = self.root / "home/agents"
+        (target / "alpha").mkdir(parents=True)
+        mine = target / "alpha/mine"
+        mine.touch()
+
+        # Pause an all-skipped install at the final write. Run real installers
+        # against both the same directory and an independent one at this point.
+        output = self.command(BASH, "-c", """
+            export AGENTS_SKILLS_DIR="$PWD/home/agents" CODEX_HOME="$PWD/home/codex"
+            mv() {
+                if [[ "${@: -1}" == "$AGENTS_SKILLS_DIR/.threejs-game-skills-managed" ]]; then
+                    unset -f mv
+                    bash install.sh --codex || return 1
+                    if bash install.sh --agents --force; then echo "overlap succeeded"; fi
+                fi
+                command mv "$@"
+            }
+            export -f mv
+            bash install.sh --agents
+        """)
+        self.assertNotIn("overlap succeeded", output)
+        self.assertIn("Cannot lock", output)
+        self.assertTrue(mine.is_file())
+        self.assertTrue((self.root / "home/codex/skills/alpha/SKILL.md").is_file())
+        self.install("--agents", "--force")
+        self.assertEqual(["alpha"], (target / ".threejs-game-skills-managed").read_text().splitlines())
 
     def test_prune_keeps_skipped_collisions_and_honors_previous_installs(self):
         self.skill("router")

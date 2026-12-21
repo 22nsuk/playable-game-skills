@@ -54,9 +54,11 @@ For local development from a cloned checkout:
 
 The local installer copies each skill into the selected agent skills directory. It skips existing names unless you pass `--force`. Skipping a previously unmanaged skill leaves it unmanaged.
 
+The installer needs `flock` or Perl with `flock` support. It locks each target directory from the start of recovery through the final manifest update. If two runs overlap on the same target, the second exits with an error. Retry it after the first finishes. Installations into separate directories can proceed together.
+
 Each target keeps its own `.threejs-game-skills-managed` file. An empty list is valid, including when all names were skipped. The installer records each completed skill before copying the next one. `--prune-managed` waits until all copies for that target succeed before removing stale skills. Review the list before pruning older installations, as earlier installers also recorded skipped names.
 
-If installation stops, rerun the installer for the same target. A pair of temporary `.threejs-game-skills-managed.pending.*` directories identifies a skill moved into place just before an interruption. The installer checks for matching markers in the target and the installed skill, records ownership, then removes the markers. A replacement folder without the matching marker stays unmanaged. Recovery works even if the skill has since left the source pack.
+If installation stops, rerun the installer for the same target. A pair of temporary `.threejs-game-skills-managed.pending.*` directories identifies a skill moved into place just before an interruption. The installer checks for matching markers in the target and the installed skill, records ownership, then removes the markers. If the markers disagree after an interrupted `--force` install, recovery removes the old name from the manifest so `--prune-managed` leaves the replacement folder alone. Recovery works even if the skill has since left the source pack.
 
 A forced process termination such as `SIGKILL` can leave a hidden `.install.*` staging directory. Later runs ignore these directories because another installation may still be using them.
 
