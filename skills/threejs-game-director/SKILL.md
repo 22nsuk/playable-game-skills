@@ -11,7 +11,7 @@ Own the end-to-end game outcome: a playable loop first, then the visual and inte
 
 Classify the requested outcome before choosing an engine, scaffold, or specialist:
 
-- **Advice or planning:** Return the recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
+- **Advice or planning:** Use `game-design` for a requested gameplay or level design. Return the requested recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
 - **New game or broad upgrade:** Use the full director workflow for a Three.js browser game. Scaffold only for a new project that needs it.
 - **Focused edit:** Use only specialist guidance that fits the requested change and target. Verify the affected behavior without widening the scope.
 - **Playtest only:** Exercise the requested behavior in the existing game. Use `threejs-qa-release` for a Three.js browser target, or the project's own checks for other targets. Report observations or blockers; do not start repairs or release work.
@@ -38,7 +38,8 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 
 | Phase | Owns | Skill |
 | --- | --- | --- |
-| 1. Loop & feel | Design brief, core loop, levels, entities, input, camera, physics, hitstop/shake | `threejs-gameplay-systems` |
+| Design | Brief, rules, loop contract, level plan and acceptance criteria | `game-design` |
+| 1. Loop & feel | Playable loop, levels, entities, input, camera, physics, hitstop/shake | `threejs-gameplay-systems` |
 | 2. World & look | Hero/world models, PBR material kits, lighting, surface shaders, budgets, scorecard | `threejs-aaa-graphics-builder` |
 | 3. Signature VFX | Combat/ability/weapon/explosion/shield VFX, soft particles, trails, optical impact post | `threejs-aaa-vfx-builder` |
 | 4. Interface | HUD, menus, overlays, responsive and touch UI | `threejs-game-ui-designer` |
@@ -49,13 +50,13 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | Asset: Audio | SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
 
 **Phase-gated loading (do not dump every skill into context upfront):**
-- **Complete browser games / broad upgrades:** Load `threejs-gameplay-systems` first to establish the design brief and playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
+- **Complete browser games / broad upgrades:** For new games or substantial redesigns, use `game-design` to establish or update the design before implementation. Preserve existing rules for other upgrades. Use `threejs-gameplay-systems` to implement the playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
 - **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
 - Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
 
 ## Continuity and early quality
 
-Start broad builds with the gameplay design brief, core-loop contract, and level, encounter, or board plan. Define art direction, camera scale, and hero/readability targets early. Launch useful asset jobs while implementing the loop, then assess a representative playable scene with the real assets before multiplying levels, waves, or enemy variants. Inspect concepts and generated model previews before their dependent generation or rigging stages.
+Carry the same brief, core-loop contract and level, encounter or board plan through implementation and QA. Define art direction, camera scale, and hero/readability targets early. Launch useful asset jobs while implementing the loop, then assess a representative playable scene with the real assets before multiplying levels, waves, or enemy variants. Inspect concepts and generated model previews before their dependent generation or rigging stages.
 
 For substantial tasks maintain `artifacts/game-progress.md`: relevant intent, constraints and decisions with source/version, labeled proposals/assumptions and open items with the work they block, completed work, pending jobs with task IDs/checkpoint paths, defects and next actions. Preserve exact numbers, units, negations and conditions without copying entire conversations, unrelated private material or credentials. Re-read it after an interruption. A correction updates affected work; a status question does not replace the build objective. Preserve completed assets and mark obsolete pending outputs instead of accidentally spending again.
 

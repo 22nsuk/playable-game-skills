@@ -1,0 +1,36 @@
+---
+name: game-design
+description: "Design or critique playable game rules, core loops, progression, balance, levels, boards and encounters for any engine. Use for a design deliverable or the design phase of a build. Leave engine choice, implementation fixes and playtest execution to their own workflows."
+---
+
+# Game Design
+
+Turn the player experience into decisions, consequences and a way to check them. Use the user's language and requested format.
+
+## Scope and decisions
+
+- For design only, return the requested plan or critique. Write a document if requested. Stop before implementation, scaffolding, asset jobs or playtesting. A design can be made without choosing an engine.
+- During an authorized build, give the implementation owner the rules, observable feedback and acceptance criteria below. Continue the build under the existing project workflow. Leave input APIs, simulation, rendering and evidence collection to that workflow.
+- Reuse the current brief, rules and adopted decisions. Preserve the latest applicable constraints, numbers, negations and explicit non-goals. Label new proposals and keep deferred decisions open. Ask only about material conflicts or unresolved choices that block dependent work.
+- For a critique or one changed mechanic, isolate the affected choice, explain the consequence, propose the smallest useful change and say how to test it. Preserve unrelated systems. For a port, preserve the source loop and flag any input or presentation adaptations.
+
+## Design first
+
+For a new game or substantial redesign, create or update these three short sections together. Scale them to the request. Use [genre patterns](references/genre-design.md) for the relevant loop, layout, pacing and verification questions.
+
+1. **Design brief.** Name the player promise and intended feeling, primary and secondary verbs, meaningful trade-offs or creative possibilities, constraints, and what changes over a session. State the decision cadence in seconds, turns, actions or player-chosen milestones. Identify the target controls, feedback, progression and non-goals.
+2. **Core loop contract.** From a known state, the player uses a verb toward a goal or experience. Specify when the action is legal, what commits once, what changes, how the player notices, and which meaningful choice follows. Include endings and recovery only when designed. Explain how a rejected or cancelled action differs from success.
+3. **Level, encounter or board plan.** Sketch the starting state, viewpoints, readable landmarks or affordances, first choice and its consequence. Show how space or available information changes the decision. Describe how later layouts, waves, combinations or optional milestones build on it. Identify what can vary and what must stay readable.
+
+## Make the loop testable
+
+Map each important rule to a starting state, actual player input, expected state or world change, visible or audible cue, and next action. State a check that would disprove the design assumption. Separate planned checks from observed results.
+
+- **Real-time pressure.** Establish the first meaningful response, threat, reward and recovery windows. For pressure-driven games, test pressure in the first playable minute, a reason to take a risk, and the designed failure and retry paths.
+- **Discrete decisions.** Specify preview, legality, cost and resolution order. Include invalid input, duplicate commits, idle behavior and continuation. Use the discrete-action checks in the genre reference where applicable.
+- **Open-ended play.** Demonstrate a lasting or meaningful change and another available activity. Respect the game's own clock. Avoid invented timers, scores, defeat or escalation.
+- **Hybrids.** Check each cadence and the transition between them. Specify what persists, what pauses and when control returns.
+
+Design feedback around the primary verb. Give immediate acknowledgement, make anticipation and commitment distinguishable, align contact with its cues, and keep the next decision readable during recovery. Preserve essential signals with reduced motion or muted audio. Identify a tuning variable and the player behavior that would justify changing it.
+
+**Example proposal.** On an untimed garden board, preview a bridge across a stream. A valid placement spends one of two planks and opens a planting site on the far bank. Highlight the new site so the player can plant there next. Cancelling or clicking occupied water leaves both planks and reachability unchanged. If both banks were already reachable, the bridge offered no route choice. Revise the layout before adding more pieces.

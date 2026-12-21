@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Recommend a workflow for one identified project. Resolve ambiguous project
-selection before calling this helper. It does not inspect the workspace."""
+"""Recommend a workflow without inspecting the workspace. Resolve ambiguous project
+selection first. Standalone design needs no engine or runtime."""
 
 import argparse
 import json
@@ -22,8 +22,10 @@ SPECIALISTS = {
 def recommend(intent, engine, runtime, focus):
     if intent in ("none", "advice"):
         return intent, []
+    if intent == "design":
+        return "design", ["game-design"]
     if runtime == "native" or engine not in ("unknown", "threejs", "three.js"):
-        return "project", []
+        return "project", ["game-design"] if intent == "build" else []
     if engine == "unknown" or runtime == "unknown":
         return "resolve", []
     if intent in ("build", "upgrade"):
@@ -38,7 +40,7 @@ def recommend(intent, engine, runtime, focus):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intent", required=True,
-                        choices=("none", "advice", "build", "upgrade", "edit", "playtest", "verify"))
+                        choices=("none", "advice", "design", "build", "upgrade", "edit", "playtest", "verify"))
     parser.add_argument("--engine", default="unknown", type=lambda value: value.strip().lower() or "unknown",
                         help="Use threejs for Three.js, or the project's engine name.")
     parser.add_argument("--runtime", default="unknown", choices=("web", "native", "unknown"))

@@ -83,6 +83,15 @@ Leave the Three.js demo in examples/ alone.
 
 The router preserves the selected game and engine version. It distinguishes planning, focused changes, whole-game work and checks without repairs. If you delegate a new game's engine choice, it selects a suitable stack before continuing. Dedicated Godot and Unity production skills are not bundled.
 
+For rules, balance or level design, you can use [game-design](skills/game-design/SKILL.md) before choosing an engine. It works on its own. For example:
+
+```text
+Use game-design to plan an untimed island puzzle. Show the first board,
+one legal move, a rejected move and the next choice. Design only.
+```
+
+For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. When upgrading an existing installation, refresh the router, director, gameplay and QA skills together with the new design skill. The local installer skips existing folders by default. Review local changes before using `--force`.
+
 For a known Three.js browser game, you can start directly with the director:
 
 ```text
@@ -103,6 +112,7 @@ Choose the workflow by what you want done, not by the engine name alone: advice 
 For a requested new Three.js browser game or broad upgrade, the agent should:
 
 - Load `threejs-game-director` first.
+- Use `game-design` for new games and substantial redesigns. Reuse an adopted design when one exists.
 - Load sibling skills phase-by-phase for gameplay systems, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D generation, image generation, and audio generation when the request calls for them.
 - Use the bundled scaffold internally when starting from an empty folder.
 - Create or update the game code in your project.
@@ -180,7 +190,8 @@ Provider notes:
 
 ## Best Entry Points
 
-- Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets. The following entries cover the Three.js workflow.
+- Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets.
+- Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine. The following entries cover the Three.js workflow.
 - Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
 - Use `threejs-aaa-graphics-builder` when screenshots look basic or the game needs stronger models, materials, lighting, world detail, surface shaders, or render polish.
@@ -266,7 +277,8 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 
 - `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation.
 - `threejs-game-director`: main entrypoint for complete game builds: scope and quality bar, phase-gated specialist routing, bounded delegation, continuity notes, asset recovery, current-run evidence.
-- `threejs-gameplay-systems`: playable loop, architecture, game design and level design, mechanics, entities, controls, camera, physics selection, and game feel (hitstop, screenshake, easing, impact feedback).
+- `game-design` owns the shared design brief, core loop contract, level plan, genre patterns and playtest criteria.
+- `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.
 - `threejs-aaa-graphics-builder`: visual scorecard with calibration anchors, technical art budgets, PBR/surface shader cookbook, asset architecture, models, materials, lighting, render polish.
 - `threejs-aaa-vfx-builder`: real-time AAA game VFX: 5-beat choreography, anti-circle 3D topology diversity, 2-pass HDR `DepthTexture` soft particles & contact rims, procedural noise/flowmap atlases, dynamic trails/lightning, bone-anchored cast/muzzle anticipation, and optical impact post-passes.
 - `threejs-game-ui-designer`: HUDs, menus, overlays, responsive UI, icons, safe areas, UI states.
@@ -281,6 +293,7 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 Installed skills are self-contained. They do not depend on root docs, root scaffolds, root prompts, or root checklists.
 
 - `skills/`: the full public package. Each skill owns its required `SKILL.md`, `references/`, `scripts/`, and `assets/`.
+- [Genre design patterns](skills/game-design/references/genre-design.md) cover real-time, discrete, open-ended and hybrid play. The former gameplay reference points here for older links.
 - `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold for empty projects. Includes development-only test hooks, a seeded RNG, visual and bot test templates, and a production preview smoke test.
 - `skills/threejs-aaa-vfx-builder/assets/vfx-kit/`: drop-in strict-TypeScript VFX starter kit (deterministic timeline curves, procedural seamless 4-channel noise atlas & 2D curl flowmap, parametric VFX geometry, camera-facing lightning/trails, NaN-safe depth-softened shaders, and optical `ImpactPostPass`).
 - `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`: packaged browser/canvas inspection helper: pixel metrics and render-budget rows. `--manifest` captures every declared viewport/state in one browser and prints one summary line per capture; explicit `--state` captures require an awaited matching acknowledgment.

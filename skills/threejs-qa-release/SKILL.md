@@ -29,7 +29,7 @@ Use the full QA pass when verifying a whole game build or release. For narrow ed
 2. Open the browser target and capture console, page, and network errors.
 3. Confirm non-blank, visually varied canvas pixels.
 4. Capture active play on each target viewport (desktop and mobile by default), not just the title screen.
-5. Exercise the main input and declared core-loop outcomes. Verify applicable completion, fail/retry, undo or continued play, and the changed behavior. For discrete-action games, apply the state/interaction checks in `threejs-gameplay-systems/references/genre-design.md`; screenshots and test hooks alone cannot substitute for actual input.
+5. Exercise the main input and declared core-loop outcomes. Verify applicable completion, fail/retry, undo or continued play, and the changed behavior. Exercise the supported pointer, keyboard or touch controls on the target viewports. For discrete-action games, apply the state/interaction checks in `game-design/references/genre-design.md`; screenshots and test hooks alone cannot substitute for actual input.
 6. Check HUD text fit, safe areas, touch targets, responsive layout and applicable access/comfort conditions from `references/release-checks.md`. Include those checks in narrow UI, input, or VFX changes when affected; reuse valid specialist evidence.
 7. When audio changed: user-gesture unlock, SFX triggers, ambience loop start and stop, pause and restart cleanup, mute and volume, decode errors.
 8. Decide on a visual test harness. For premium, release-ready, UI-heavy, or generated-asset work a harness is usually worth it; say so either way.

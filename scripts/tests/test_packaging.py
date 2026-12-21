@@ -31,10 +31,14 @@ class PackagingTests(unittest.TestCase):
         names = {entry.parent.name for entry in SKILLS.glob("*/SKILL.md")}
         self.assertLessEqual(REQUIRED_THREEJS_SKILLS, names)
         self.assertIn("game-router", names)
+        self.assertIn("game-design", names)
         for name in sorted(names):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
         for relative in (
+            "game-design/references/genre-design.md",
+            "threejs-gameplay-systems/references/genre-design.md",
+            "threejs-gameplay-systems/references/game-feel.md",
             "threejs-gameplay-systems/assets/threejs-vite-game/package.json",
             "threejs-gameplay-systems/scripts/create_threejs_game.py",
             "threejs-aaa-vfx-builder/references/vfx-architecture.md",
@@ -67,6 +71,16 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(0, process.returncode, process.stdout + process.stderr)
         expected = {f"OK   {entry.parent.name}" for entry in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(expected, set(process.stdout.splitlines()))
+
+    def test_game_design_validates_without_engine_siblings(self):
+        with tempfile.TemporaryDirectory(prefix="design-only-") as directory:
+            installed = Path(directory) / "game-design"
+            shutil.copytree(SKILLS / "game-design", installed)
+            result = subprocess.run(
+                [sys.executable, "-B", "-S", str(ROOT / "scripts/validate_skills.py"), str(installed)],
+                cwd=directory, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_installed_scaffold_creator_is_self_contained(self):
         with tempfile.TemporaryDirectory(prefix="threejs-package-") as directory:
