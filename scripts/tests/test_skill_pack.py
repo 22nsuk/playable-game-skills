@@ -68,11 +68,22 @@ class SkillPackTests(unittest.TestCase):
                 if path.is_file():
                     self.assertEqual(path.read_bytes(), (installed / path.relative_to(self.skills)).read_bytes())
 
+    def test_unqualified_project_paths_do_not_require_a_skill(self):
+        self.skill("game-director", """
+Use `my-game/scripts/player.gd`, `mygame/scripts/player.gd` and `game-demo/assets/icon.png`.
+```
+my-game/references/controls.md
+```
+""")
+        self.validate()
+        self.validate("skills/game-director")
+
     def test_invalid_sibling_references(self):
         self.skill("router")
         self.skill("godot-qa")
-        for reference in ("game-missing/references/checks.md", "../missing/SKILL.md",
+        for reference in ("../game-missing/references/checks.md", "../missing/SKILL.md",
                           "../missing/assets/icon.png", "skills/missing/scripts/check.py",
+                          "../my-game/scripts/player.gd", "godot-qa/scripts/player.gd",
                           "godot-qa/assets/missing.glb", "skills/router/scripts/missing.py",
                           "router/references/missing.md", "`$missing`", "`godot-missing`", "`game-missing`"):
             with self.subTest(reference=reference):
@@ -130,6 +141,60 @@ class SkillPackTests(unittest.TestCase):
         self.assertTrue((local / "SKILL.md").is_file())
         self.assertFalse((local / "mine").exists())
         self.assertEqual(["game-ui", "router"], manifest.read_text().splitlines())
+
+    def fail_gamma_copy(self, *options):
+        # Simulate a copy error after some files have reached the destination.
+        output = self.command(BASH, "-c", """
+            rsync() {
+                local src="${@: -2:1}" dst="${@: -1}"
+                cp -R "$src". "$dst" || return 1
+                if [[ "$src" == */gamma/ ]]; then
+                    echo "simulated copy failure" >&2
+                    return 1
+                fi
+            }
+            export -f rsync
+            AGENTS_SKILLS_DIR="$PWD/home/agents" bash install.sh --agents """ + shlex.join(options), success=False)
+        self.assertIn("simulated copy failure", output)
+        self.assertEqual([], list((self.root / "home/agents").glob(".install.*")))
+
+    def test_partial_install_tracks_completed_copies_and_retries_failed_skill(self):
+        first = self.skill("alpha")
+        skipped = self.skill("beta")
+        self.skill("gamma")
+        target = self.root / "home/agents"
+        (target / "beta").mkdir(parents=True)
+        (target / "beta/mine").touch()
+        (target / "legacy").mkdir()
+        manifest = target / ".threejs-game-skills-managed"
+        manifest.write_bytes(b"legacy")
+
+        self.fail_gamma_copy("--prune-managed")
+        self.assertTrue((target / "alpha/SKILL.md").is_file())
+        self.assertEqual(["alpha", "legacy"], manifest.read_text().splitlines())
+        self.assertFalse((target / "gamma").exists())
+
+        self.install("--agents")
+        self.assertTrue((target / "gamma/SKILL.md").is_file())
+        self.assertEqual(["alpha", "gamma", "legacy"], manifest.read_text().splitlines())
+        shutil.rmtree(first)
+        shutil.rmtree(skipped)
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+        self.assertFalse((target / "legacy").exists())
+        self.assertTrue((target / "beta/mine").is_file())
+        self.assertEqual(["gamma"], manifest.read_text().splitlines())
+
+    def test_failed_forced_copy_preserves_existing_files(self):
+        self.skill("alpha")
+        self.skill("gamma")
+        target = self.root / "home/agents"
+        (target / "gamma").mkdir(parents=True)
+        (target / "gamma/mine").touch()
+        self.fail_gamma_copy("--force")
+        self.assertTrue((target / "gamma/mine").is_file())
+        self.assertFalse((target / "gamma/SKILL.md").exists())
+        self.assertEqual(["alpha"], (target / ".threejs-game-skills-managed").read_text().splitlines())
 
     def test_new_helper_syntax_is_checked_automatically(self):
         folder = self.skill("router") / "scripts"

@@ -54,7 +54,7 @@ For local development from a cloned checkout:
 
 The local installer copies each skill into the selected agent skills directory. It skips existing names unless you pass `--force`. Skipping a previously unmanaged skill leaves it unmanaged.
 
-Each target keeps the existing `.threejs-game-skills-managed` filename for compatibility. The file tracks installed names across updates, including skills removed from the source. Only `--prune-managed` deletes stale entries from disk. Review this list before pruning older installations, as earlier installers also recorded skipped names.
+Each target keeps the existing `.threejs-game-skills-managed` filename for compatibility. The installer records each completed skill before copying the next one. If a copy fails, rerun the same command to retry it. Completed skills stay tracked, and `--prune-managed` waits until all copies succeed before removing stale skills. Review the list before pruning older installations, as earlier installers also recorded skipped names.
 
 ```bash
 ./install.sh --codex --force
@@ -273,7 +273,7 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 
 Place each skill directly in `skills/<name>/` with a matching `name` in `SKILL.md` and an `agents/openai.yaml`. Use lowercase letters and digits separated by single hyphens, up to 64 characters. No engine prefix or registration step is required. Keep one flat directory per skill so sibling paths resolve the same way after installation. An empty pack or a visible category folder without its own `SKILL.md` fails validation and installation.
 
-In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. The explicit path catches missing skills even when an unqualified path could refer to project files. The validator also checks bare names in inline code when their first hyphen-separated segment matches a family present in the pack. Fenced examples may contain arbitrary names, but explicit resource paths are checked there too.
+In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. Paths starting with `../` or `skills/` catch missing siblings. An unqualified path like `my-game/scripts/player.gd` is checked only if `my-game` is a skill in the pack. The validator also checks bare names in inline code when their first hyphen-separated segment matches a family present in the pack. Fenced examples may contain arbitrary names, but explicit resource paths are checked there too.
 
 `npm run check:scripts` discovers Bash, Python and JavaScript helpers under `scripts/` and `skills/`. Packaging tests keep the original Three.js skills and their required resources covered as more skills are added.
 

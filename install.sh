@@ -142,13 +142,19 @@ copy_skill() {
   fi
 }
 
-install_skills() {
+manifest_entries() {
+  if [[ $# -gt 0 ]]; then
+    printf '%s\n' "$@" | LC_ALL=C sort -u
+  fi
+}
+
+install_skills() (
   local target="$1"
   local label="$2"
   # Stable package identifier shared with earlier installations.
   local manifest="$target/.threejs-game-skills-managed"
-  local name dest
-  local managed=()
+  local name dest stage
+  local managed=() kept=()
 
   mkdir -p "$target"
   if [[ "$target" -ef "$source_dir" ]]; then
@@ -161,6 +167,19 @@ install_skills() {
     echo "Expected a regular managed manifest: $manifest" >&2
     return 1
   fi
+  # Keep prior ownership even if a later copy fails. Never adopt skipped collisions.
+  if [[ -f "$manifest" ]]; then
+    while IFS= read -r name || [[ -n "$name" ]]; do
+      name="${name%$'\r'}"
+      valid_skill_name "$name" || continue
+      dest="$target/$name"
+      [[ -d "$dest" && ! -L "$dest" ]] || continue
+      managed+=("$name")
+    done < "$manifest"
+  fi
+
+  stage="$(mktemp -d "$target/.install.XXXXXXXX")"
+  trap 'rm -rf "$stage"' EXIT
   for name in "${skill_names[@]}"; do
     dest="$target/$name"
 
@@ -169,35 +188,32 @@ install_skills() {
       continue
     fi
 
-    rm -rf "$dest"
-    mkdir -p "$dest"
-    copy_skill "$source_dir/$name" "$dest"
+    # A partial copy at the final path would be skipped on the next run.
+    mkdir "$stage/skill"
+    copy_skill "$source_dir/$name" "$stage/skill"
     managed+=("$name")
+    manifest_entries "${managed[@]}" > "$stage/manifest"
+    if [[ "$force" == "true" ]]; then
+      rm -rf "$dest"
+    fi
+    mv "$stage/skill" "$dest"
+    mv -f "$stage/manifest" "$manifest"
     echo "Installed $name -> $dest"
   done
 
-  # Keep ownership across ordinary updates, without adopting skipped collisions.
-  if [[ -f "$manifest" ]]; then
-    while IFS= read -r name || [[ -n "$name" ]]; do
-      name="${name%$'\r'}"
-      valid_skill_name "$name" || continue
+  # Defer pruning until every requested copy has succeeded.
+  for name in "${managed[@]}"; do
+    if [[ "$prune" == "true" && " ${skill_names[*]} " != *" $name "* ]]; then
       dest="$target/$name"
-      [[ -d "$dest" && ! -L "$dest" ]] || continue
-      if [[ "$prune" == "true" && " ${skill_names[*]} " != *" $name "* ]]; then
-        rm -rf "$dest"
-        echo "Pruned stale managed skill: $dest"
-      else
-        managed+=("$name")
-      fi
-    done < "$manifest"
-  fi
-
-  if [[ ${#managed[@]} -gt 0 ]]; then
-    printf '%s\n' "${managed[@]}" | LC_ALL=C sort -u > "$manifest"
-  else
-    : > "$manifest"
-  fi
-}
+      rm -rf "$dest"
+      echo "Pruned stale managed skill: $dest"
+    else
+      kept+=("$name")
+    fi
+  done
+  manifest_entries "${kept[@]}" > "$stage/manifest"
+  mv -f "$stage/manifest" "$manifest"
+)
 
 if [[ "$codex" == "true" ]]; then
   install_skills "${CODEX_HOME:-$HOME/.codex}/skills" "Codex"

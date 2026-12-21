@@ -131,11 +131,9 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
         for match in SIBLING_PATH.finditer(body):
             qualifier, sibling, resource = match.groups()
             if sibling not in known_skills:
-                # Unqualified project paths such as src/assets/player.png
-                # need an explicit ../ or skills/ to denote an unknown sibling.
-                if not qualifier and "-" not in sibling and resource.startswith(("assets/", "scripts/")):
-                    continue
-                errors.append(f"Referenced unknown sibling skill: {sibling}")
+                # Unqualified paths may belong to a project, e.g. my-game/scripts/player.gd.
+                if qualifier:
+                    errors.append(f"Referenced unknown sibling skill: {sibling}")
                 continue
             resource = resource.rstrip("/.,);:")
             target = skills_root / sibling / resource
