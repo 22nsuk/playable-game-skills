@@ -5,7 +5,7 @@ description: "Playtest and verify Three.js builds, mobile input, canvas, and rel
 
 # Three.js QA Release
 
-Prove the game works the way a player will meet it, then prepare a shippable build with its known risks.
+Verify the game as a player will encounter it. For playtest-only requests, use the existing game and report what you observed or could not run; do not fix it or prepare a release unless requested.
 
 Resolve `<this-skill-dir>` and local references from the actual loaded skill file; resolve sibling skills beside it before using runner-discovered alternatives. Run the inspector from the game project with its npm dependencies installed, when the host exposes a compatible Node.js, browser, and accessible server. If a runner preview permits real interaction, use it for the checks it supports and identify any missing diagnostic or device coverage. If no compatible browser is accessible, deliver exact deferred commands and mark runtime checks NOT RUN; do not infer them from static analysis.
 
@@ -19,7 +19,7 @@ Resolve `<this-skill-dir>` and local references from the actual loaded skill fil
 
 ## QA pass
 
-For a complete game use the full pass below. For narrow edits select checks covering the affected behavior, states, and target viewports. Reuse valid specialist evidence from the same code revision; the lead owns one consolidated pass. Repeat only after relevant changes, failures, or unresolved concerns. An explicit desktop-only scope does not require adding mobile gameplay.
+Use the full QA pass when verifying a whole game build or release. For narrow edits or a scoped playtest, select checks covering the requested behavior, states, and target viewports. Reuse valid specialist evidence from the same code revision; the lead owns one consolidated pass. Repeat only after relevant changes, failures, or unresolved concerns. An explicit desktop-only scope does not require adding mobile gameplay.
 
 1. Install dependencies, run build and typecheck, start the dev or preview server.
 2. Open the browser target and capture console, page, and network errors.
@@ -46,7 +46,7 @@ The metrics are the Measured Evidence for the visual scorecard in `threejs-aaa-g
 
 ## Release pass
 
-Inspect package scripts, Vite config, base path, and public assets → gate debug UI, logging, and test helpers → run the production build and preview it on a static server → check the built output on target viewports → review bundle and large assets → document the deploy command, host assumptions, and residual risks.
+For requested build delivery or release preparation, inspect package scripts, Vite config, base path, and public assets → gate debug UI, logging, and test helpers → run the production build and preview it on a static server → check the built output on target viewports → review bundle and large assets → document the deploy command, host assumptions, and residual risks.
 
 ## Report
 
