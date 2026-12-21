@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import string
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -27,6 +28,21 @@ ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
 RESOURCE_DIRS = ("references", "scripts", "assets")
+LINK_START = re.compile(
+    r"""
+    (?: \]\(                                  # inline link or image
+      | (?P<definition>
+          ^[ \t>]*(?:(?:[-+*]|\d+[.)])[ \t]+)?  # optional quote or list marker
+          \[(?:\\.|[^\[\]\\])+\]:
+        )
+    )
+    [ \t]*(?:\n[ \t]*)?(?P<angle><)?
+    """,
+    re.MULTILINE | re.VERBOSE,
+)
+# A parenthesized title ends the link, unlike the parentheses in "golem (blue).png".
+INLINE_TITLE = re.compile(r"""["']|\((?:\\.|[^()\\\n])*\)[ \t]*(?=\)|\n|\Z)""")
+MARKDOWN_ESCAPE = re.compile(rf"\\([{re.escape(string.punctuation)}])")
 SIBLING_PREFIX = re.compile(
     r"(?<![\w./:-])(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
     rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
@@ -133,22 +149,55 @@ def project_names(skills_root: Path) -> set[str]:
     return names
 
 
-def link_destination(text: str) -> str:
-    """Find the closing link delimiter without cutting a filename at parentheses."""
-    depth = 0
-    for index, char in enumerate(text):
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            if not depth:
-                text = text[:index]
-                break
-            depth -= 1
-    return re.sub(r'''\s+["'].*["']$''', "", text.rstrip())
+def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
+    """Locate destination spans in inline links and reference definitions."""
+    end = 0
+    for opener in LINK_START.finditer(markdown):
+        if opener.start() < end:
+            continue
+        start = end = opener.end()
+        depth = 0
+        while end < len(markdown) and markdown[end] != "\n":
+            char = markdown[end]
+            if MARKDOWN_ESCAPE.match(markdown, end):
+                end += 2
+                continue
+            if opener["angle"]:
+                if char == ">":
+                    break
+            elif char in " \t":
+                # Keep accepting unencoded spaces in legacy inline filenames.
+                if opener["definition"] or INLINE_TITLE.match(markdown, end + 1):
+                    break
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                if not depth:
+                    break
+                depth -= 1
+            end += 1
+        if not opener["angle"]:
+            while end > start and markdown[end - 1] in " \t":
+                end -= 1
+        if end > start:
+            yield start, end
 
 
 def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
-    """Bound filenames by Markdown delimiters so spaces and Unicode survive."""
+    """Parse each destination once, keeping URL decoding out of literal paths."""
+    cursor = 0
+    for start, end in link_destinations(markdown):
+        yield from literal_sibling_paths(markdown[cursor:start])
+        cursor = end
+        destination = MARKDOWN_ESCAPE.sub(r"\1", markdown[start:end])
+        path = unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
+        match = SIBLING_PREFIX.match(path)
+        if match:
+            yield match[1], match[2], path[match.end():]
+    yield from literal_sibling_paths(markdown[cursor:])
+
+
+def literal_sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
     for line in markdown.splitlines():
         matches = list(SIBLING_PREFIX.finditer(line))
         for match in matches:
@@ -157,9 +206,6 @@ def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
             rest = line[match.end():]
             if before.endswith(("`", '"', "'")) and before[-1] in rest:
                 resource = rest.partition(before[-1])[0]
-            elif before.endswith(("](", "](<")):
-                destination = rest.partition(">")[0] if before.endswith("<") else link_destination(rest)
-                resource = unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
             else:
                 if not before.strip() and len(matches) == 1:
                     resource = rest.rstrip()

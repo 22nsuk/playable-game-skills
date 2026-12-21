@@ -163,6 +163,8 @@ class SkillPackTests(unittest.TestCase):
 Use `../router/assets/ice golem.png` and `skills/router/assets/얼음 골렘.png`.
 See [ice](../router/assets/ice%20golem.png) and [blue](<../router/assets/golem (blue).png>).
 See [blue](../router/assets/golem%20(blue).png "Sprite") and [ice](../router/assets/얼음.png?v=1).
+See [blue](../router/assets/golem (blue).png) and [ice]( ../router/assets/ice%20golem.png (Sprite)).
+See [blue](../router/assets/golem%20\\(blue\\).png) and [ice]( ../router/assets/ice%20golem.png ).
 Read [the skill](../router/SKILL.md#usage). Also see router/assets/얼음.png.
 ../router/assets/ice golem.png
 [sprite](../router/assets/얼음 골렘.png)
@@ -172,6 +174,31 @@ skills/router/assets/golem (blue).png
 """)
         self.validate()
         self.validate("skills/game-ui")
+
+    def test_markdown_destinations_resolve_the_same_file_in_both_link_styles(self):
+        assets = self.skill("router") / "assets"
+        assets.mkdir()
+        sprite = assets / "ice giant.png"
+        links = (
+            "[ice]( ../router/assets/ice%20giant.png )",
+            '![ice](\n  <../router/assets/ice giant.png?v=1#top> "Sprite")',
+            "[ice][sprite]\n\n[sprite]: <../router/assets/ice giant.png>",
+            "[ice][sprite]\n\n> [sprite]: <../router/assets/ice giant.png>",
+            "![sprite][]\n\n[sprite]:\n  ../router/assets/ice%20giant.png (Sprite)",
+            "[ice](\t../router/assets/ice%20giant.png?x=1#sprite 'Title') and `../router/SKILL.md`",
+        )
+        sprite.touch()
+        for link in links:
+            with self.subTest(link=link, exists=True):
+                self.skill("game-ui", link)
+                self.validate()
+        sprite.unlink()
+        (assets / "ice").touch()
+        for link in links:
+            with self.subTest(link=link, exists=False):
+                self.skill("game-ui", link)
+                error = "Invalid or missing sibling resource: router/assets/ice giant.png"
+                self.assertIn(error, self.validate("skills/game-ui", success=False))
 
     def test_existing_prefix_does_not_hide_a_missing_sibling_resource(self):
         router = self.skill("router")
@@ -191,6 +218,9 @@ skills/router/assets/golem (blue).png
             ("[missing](../router/assets/ice%20(giant).png)", "assets/ice (giant).png"),
             ("`router/assets/ice+blue.png`", "assets/ice+blue.png"),
             ("[escape](../router/assets/%2e%2e/SKILL.md)", "assets/../SKILL.md"),
+            ("[escape]: <../router/assets/%2e%2e/SKILL.md>", "assets/../SKILL.md"),
+            ("[ok]( ../router/assets/ice ) and `../router/assets/ice giant.png`", "assets/ice giant.png"),
+            ("See items[0]: `../router/assets/ice giant.png`", "assets/ice giant.png"),
         ):
             with self.subTest(reference=reference):
                 self.skill("game-ui", reference)
