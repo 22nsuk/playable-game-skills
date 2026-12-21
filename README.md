@@ -21,22 +21,24 @@ Created by [Majid Manzarpour](https://x.com/majidmanzarpour).
 
 ## Install
 
+These commands install [this fork](https://github.com/22nsuk/threejs-game-skills). For a checkout-based installation, clone the same fork and run the local installer from that checkout.
+
 Install all skills for Codex:
 
 ```bash
-npx skills add majidmanzarpour/threejs-game-skills --skill '*' -a codex -g -y
+npx skills add 22nsuk/threejs-game-skills --skill '*' -a codex -g -y
 ```
 
 Install all skills for Claude Code:
 
 ```bash
-npx skills add majidmanzarpour/threejs-game-skills --skill '*' -a claude-code -g -y
+npx skills add 22nsuk/threejs-game-skills --skill '*' -a claude-code -g -y
 ```
 
 Install all skills for Antigravity:
 
 ```bash
-npx skills add majidmanzarpour/threejs-game-skills --skill '*' -a antigravity -g -y
+npx skills add 22nsuk/threejs-game-skills --skill '*' -a antigravity -g -y
 ```
 
 If your installed `skills` CLI does not support one of these targets, install from a cloned checkout instead: `./install.sh --codex` for Codex, `./install.sh --claude` for Claude Code, `./install.sh --antigravity` for Antigravity, or `./install.sh --all` for Codex and Claude.
@@ -73,9 +75,11 @@ All runners share the same `SKILL.md` files and auto-discover the skills once in
 - **Codex** discovers global skills in `~/.agents/skills` through the public install above. Each skill's `agents/openai.yaml` supplies its display name and a short `$skill-name` kickoff prompt. Use `$threejs-game-director` or name it naturally. The checkout's local `--codex` installer also supports the legacy `~/.codex/skills` location; avoid installing duplicate copies in both roots.
 - **Antigravity** discovers global skills in `~/.gemini/config/skills` (via the public install above or `./install.sh --antigravity`) and workspace skills in `.agents/skills`. Name `threejs-game-director` in your prompt — it activates via progressive disclosure and loads sibling skills automatically.
 
-The agent should:
+Choose the workflow by what you want done, not by the engine name alone: advice or planning does not start a build; a focused edit uses the relevant specialist; a playtest uses the existing game and reports observations without unsolicited fixes or release work. Use the applicable tools for an existing non-Three.js project rather than converting it.
 
-- Load `threejs-game-director` first for broad game work.
+For a requested new Three.js game or broad upgrade, the agent should:
+
+- Load `threejs-game-director` first.
 - Load sibling skills phase-by-phase for gameplay systems, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D generation, image generation, and audio generation when the request calls for them.
 - Use the bundled scaffold internally when starting from an empty folder.
 - Create or update the game code in your project.
@@ -164,7 +168,7 @@ Provider notes:
 - Use `threejs-image-generator` for native-tool or Gemini-generated concepts, image-to-3D inputs, textures, decals, skies, backgrounds, icons, logos, GUI art, and title/menu art.
 - Use `threejs-audio-generator` for ElevenLabs SFX, music, ambience, UI sounds, voice/TTS, voice conversion, cleanup, and Three.js audio integration.
 
-For most user-facing game requests, start with `threejs-game-director` and let it pull in the specialists.
+For a whole Three.js game build or broad upgrade, start with `threejs-game-director` and let it pull in the specialists.
 
 ## What Good Usage Looks Like
 
