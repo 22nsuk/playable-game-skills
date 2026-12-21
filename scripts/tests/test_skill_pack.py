@@ -94,6 +94,65 @@ class SkillPackTests(unittest.TestCase):
         self.assertFalse((target / "alpha").exists())
         self.assertEqual([], list(target.glob(".install.*")))
 
+    @unittest.skipUnless(os.name == "posix", "requires POSIX directory permissions")
+    def test_all_targets_clean_up_read_only_retired_directories(self):
+        source = self.skill("alpha", "old")
+        self.skill("beta")
+        self.install("--all")
+        codex = self.root / "home/codex/skills"
+        claude = self.root / "home/claude"
+        external = self.root / "external"
+        external.mkdir()
+        external.chmod(0o555)
+        self.addCleanup(external.chmod, 0o755)
+
+        for operation in ("--force", "--prune-managed"):
+            with self.subTest(operation=operation):
+                old = codex / "alpha/agents"
+                (old / "link").symlink_to(external, target_is_directory=True)
+                old.chmod(0o555)
+                if operation == "--force":
+                    self.skill("alpha", "new")
+                else:
+                    shutil.rmtree(source)
+                self.install("--all", operation)
+                self.assertEqual(0o555, external.stat().st_mode & 0o777)
+                for target in (codex, claude):
+                    self.assertEqual([], list(target.glob(".install.*")))
+                    manifest = target / ".threejs-game-skills-managed"
+                    if operation == "--force":
+                        self.assertEqual(["alpha", "beta"], manifest.read_text().splitlines())
+                        self.assertEqual((source / "SKILL.md").read_bytes(), (target / "alpha/SKILL.md").read_bytes())
+                    else:
+                        self.assertEqual(["beta"], manifest.read_text().splitlines())
+                        self.assertFalse((target / "alpha").exists())
+
+    def test_package_and_template_names_are_not_implicit_skills(self):
+        (self.root / "package.json").write_text('{"name":"threejs-game-skills"}', encoding="utf-8")
+        gameplay = self.skill("threejs-gameplay-systems")
+        template = gameplay / "assets/threejs-vite-game"
+        template.mkdir(parents=True)
+        (template / "package.json").write_text('{"name":"threejs-vite-game"}', encoding="utf-8")
+        self.skill("threejs-director", "Use `threejs-vite-game` from `threejs-game-skills`.")
+        self.validate()
+        self.validate("skills/threejs-director")
+        for name in ("threejs-game-skills", "threejs-vite-game"):
+            with self.subTest(name=name):
+                self.skill("threejs-director", f"Use `${name}`.")
+                self.assertIn("Unknown sibling", self.validate(success=False))
+
+    def test_resource_directory_links_require_actual_directories(self):
+        router = self.skill("router")
+        for kind in ("assets", "scripts", "references"):
+            with self.subTest(kind=kind):
+                self.skill("game-ui", f"[Resources](../router/{kind}/)")
+                self.assertIn("sibling", self.validate(success=False))
+                (router / kind).touch()
+                self.assertIn("sibling", self.validate(success=False))
+                (router / kind).unlink()
+                (router / kind).mkdir()
+                self.validate()
+
     def test_unqualified_project_paths_do_not_require_a_skill(self):
         self.skill("game-director", """
 Use `my-game/scripts/player.gd`, `mygame/scripts/player.gd` and `game-demo/assets/icon.png`.
@@ -108,6 +167,7 @@ my-game/references/controls.md
         self.skill("router")
         self.skill("godot-qa")
         for reference in ("../game-missing/references/checks.md", "../missing/SKILL.md",
+                          "../missing/assets/", "skills/missing/scripts/", "../missing/references/",
                           "../missing/assets/icon.png", "skills/missing/scripts/check.py",
                           "../my-game/scripts/player.gd", "godot-qa/scripts/player.gd",
                           "godot-qa/assets/missing.glb", "skills/router/scripts/missing.py",

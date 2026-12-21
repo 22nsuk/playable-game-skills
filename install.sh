@@ -112,6 +112,12 @@ if [[ ${#skill_names[@]} -eq 0 ]]; then
   exit 1
 fi
 
+# Only walk private staging trees. Fix inaccessible directories before
+# descending, without following links or changing regular files.
+prepare_stage_dirs() {
+  find "$1" -type d ! -perm -700 -exec chmod u+rwx {} \;
+}
+
 copy_skill() {
   local source="$1"
   local dest="$2"
@@ -135,9 +141,7 @@ copy_skill() {
     filter_after_copy=true
   fi
 
-  # Both copy paths can preserve read-only directories. Only the private
-  # copies need owner write access for markers and eventual removal.
-  find "$dest" -type d ! -perm -200 -exec chmod u+w {} +
+  prepare_stage_dirs "$dest"
   if [[ "$filter_after_copy" == true ]]; then
     find "$dest" \( \
       -name '.DS_Store' -o \
@@ -250,7 +254,8 @@ install_skills() (
     return 1
   fi
   stage="$(mktemp -d "$target/.install.XXXXXXXX")"
-  trap 'rm -rf "$stage"' EXIT
+  # Replaced, pruned and partially copied trees can also be read-only.
+  trap 'prepare_stage_dirs "$stage"; rm -rf "$stage"' EXIT
   : > "$stage/names"
   if [[ -f "$manifest" ]]; then
     while IFS= read -r name || [[ -n "$name" ]]; do

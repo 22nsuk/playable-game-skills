@@ -8,6 +8,7 @@ and ensures sibling skill references resolve inside the pack.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_
 
 SIBLING_PATH = re.compile(
     r"(?<![\w./:-])(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
-    r"(SKILL\.md\b|(?:references|scripts|assets)/[A-Za-z0-9._/-]+)"
+    r"(SKILL\.md\b|(?:references|scripts|assets)(?:/[A-Za-z0-9._/-]*)?(?![\w./-]))"
 )
 
 
@@ -109,6 +110,26 @@ def validate_openai_yaml(skill_path: Path) -> list[str]:
     return errors
 
 
+def project_names(skills_root: Path) -> set[str]:
+    """Package identifiers are also used in prose alongside sibling names."""
+    manifests = {
+        Path(__file__).resolve().parents[1] / "package.json",
+        skills_root.parent / "package.json",
+        *skills_root.glob("*/assets/*/package.json"),
+    }
+    names = set()
+    for manifest in manifests:
+        if not manifest.is_file():
+            continue
+        try:
+            package = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue  # Optional metadata cannot exempt a name we couldn't read.
+        if isinstance(package, dict) and isinstance(package.get("name"), str):
+            names.add(package["name"])
+    return names
+
+
 def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -> list[str]:
     errors: list[str] = []
     prose = strip_fenced_blocks(body)
@@ -135,18 +156,29 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
                 if qualifier:
                     errors.append(f"Referenced unknown sibling skill: {sibling}")
                 continue
-            resource = resource.rstrip("/.,);:")
+            traversal = ".." in Path(resource).parts
+            resource = resource.rstrip(".")
             target = skills_root / sibling / resource
-            if ".." in Path(resource).parts or not target.exists():
+            directory = resource.endswith("/") or ("/" not in resource and resource != "SKILL.md")
+            if traversal or not (target.is_dir() if directory else target.exists()):
                 errors.append(f"Invalid or missing sibling resource: {sibling}/{resource}")
 
         # Existing prose uses bare names within a skill family. Use an explicit
         # $name for unprefixed skills or references to a new family.
         families = {name.split("-", 1)[0] for name in known_skills if "-" in name}
+        projects = None
         for explicit, token in re.findall(r"`(\$?)([a-z0-9][a-z0-9-]*)`", prose):
+            if token in known_skills:
+                continue
             family, separator, _ = token.partition("-")
-            if (explicit or (separator and family in families)) and token not in known_skills:
-                errors.append(f"Unknown sibling skill name in SKILL.md: {token}")
+            if not explicit:
+                if not separator or family not in families:
+                    continue
+                if projects is None:
+                    projects = project_names(skills_root)
+                if token in projects:
+                    continue
+            errors.append(f"Unknown sibling skill name in SKILL.md: {token}")
 
     return errors
 
