@@ -1,0 +1,58 @@
+---
+name: game-router
+description: "Route game development, planning, and playtesting when the engine, project, runtime, or scope needs selection. Use for mixed repositories and games outside Three.js. Direct specialist requests can go straight to that skill. Excludes ordinary websites and non-game viewers."
+---
+
+# Game Router
+
+Choose the smallest workflow that delivers the requested outcome. Carry it out unless the user asked only for a route. Reconsider the decision when the user changes the target or scope.
+
+## Classify the request
+
+- **none** — For a non-game task, continue with ordinary tools or the relevant non-game skill. A WebGL viewer, a scoreboard website or a game-themed illustration alone does not establish a game task.
+- **advice** — For comparisons, design, planning or explanation only, answer at that level. Leave files, installations and asset jobs alone.
+- **playtest** — Exercise the requested behavior with real input in the existing game and report observations or blockers. **verify** covers a requested build or release check. Neither authorizes repairs, scaffolding or deployment.
+- **edit** — Keep focused changes narrow, even in a premium project. Include relevant checks. A request to reproduce and fix a bug includes the fix.
+- **build** or **upgrade** — Classify by the destination project. Creating a game or a separate port is a build, even with an existing source game. Broad changes to an existing target, including in-place migration and preparing the whole game to ship, are upgrades. Keep the requested quality bar and prior decisions.
+
+## Identify the target before choosing tools
+
+1. Follow the requested game, path, version and platform. Inspect its own launch instructions, manifest and active entry point. Preserve the existing engine and version unless migration is requested. In a port, distinguish source from destination. A nearby demo, transitive dependency or exported build alone is weak evidence.
+2. Look locally for evidence such as a Godot project.godot and scene, Unity ProjectSettings/ProjectVersion.txt and Assets, an Unreal .uproject, or a package.json with an active Three.js, Phaser or other game entry. Check the actual renderer and build target. Web export alone does not imply Three.js.
+3. If the requested project is ambiguous, choose **resolve** before calling the CLI or loading any specialist. Two games can share both engine and runtime. Use the path, current context and local evidence to identify the intended game. If several still fit, ask which one to use. Resume routing once identified.
+4. For a new game, choose a suitable stack within the user's constraints when delegated, then route again. Continue work independent of unresolved choices.
+5. Route explicitly requested targets independently. Expo Web and a WebView's browser content can use web checks. The native shell and native builds require their own simulator or device evidence. Keep untested targets explicit.
+
+## Choose a workflow
+
+For **none** and **advice** stop routing after classification. For other tasks, use the **project** workflow for native targets and engines without a matching adapter. Follow the project's own tools or an available matching skill. For a new game use the chosen engine's conventions. Verify the affected behavior on the target runtime. Keep a playtest report-only even here. Never substitute a Three.js scaffold or browser run for missing support. If the choice between project and browser workflows is still open, **resolve** first.
+
+For a confirmed **Three.js web game** use these routes. A directly requested, applicable specialist can be used without a routing round trip.
+
+| Intent | Route | Load first |
+| --- | --- | --- |
+| build, upgrade | director | `threejs-game-director` for phase-by-phase delivery |
+| playtest, verify | qa | `threejs-qa-release` within the requested scope |
+| edit | focused | Only the applicable specialists below, in task order |
+
+| Focus | Skill |
+| --- | --- |
+| gameplay, physics, input or camera | `threejs-gameplay-systems` |
+| graphics, materials or lighting | `threejs-aaa-graphics-builder` |
+| vfx, combat or impact effects | `threejs-aaa-vfx-builder` |
+| ui, HUD or menus | `threejs-game-ui-designer` |
+| debug, runtime faults or profiling | `threejs-debug-profiler` |
+| model generation or rigging | `threejs-3d-generator` |
+| image generation or editing | `threejs-image-generator` |
+| audio generation or integration | `threejs-audio-generator` |
+| qa explicitly requested alongside an edit | `threejs-qa-release` |
+
+Use **project** for edits outside these specialties. Resolve each chosen sibling relative to this skill's directory, then through the host's available skills. If unavailable, say so and continue applicable project work. A route grants no additional authority for paid generation, uploads, publishing or overwrites.
+
+For a reproducible decision after interpreting the request, run the bundled helper from this skill directory. It reads normalized facts, prints a recommendation and makes no project changes. Use the tables directly when Python is unavailable.
+
+```sh
+python3 scripts/route.py --intent edit --engine threejs --runtime web --focus ui qa
+```
+
+Use one identified project per call. Pass the actual engine name (threejs for Three.js), runtime web or native, and only the relevant focus keys from the first word of each row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.

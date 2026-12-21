@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Recommend a workflow for one identified project. Resolve ambiguous project
+selection before calling this helper. It does not inspect the workspace."""
+
+import argparse
+import json
+
+
+SPECIALISTS = {
+    "gameplay": "threejs-gameplay-systems",
+    "graphics": "threejs-aaa-graphics-builder",
+    "vfx": "threejs-aaa-vfx-builder",
+    "ui": "threejs-game-ui-designer",
+    "debug": "threejs-debug-profiler",
+    "model": "threejs-3d-generator",
+    "image": "threejs-image-generator",
+    "audio": "threejs-audio-generator",
+    "qa": "threejs-qa-release",
+}
+
+
+def recommend(intent, engine, runtime, focus):
+    if intent in ("none", "advice"):
+        return intent, []
+    if runtime == "native" or engine not in ("unknown", "threejs", "three.js"):
+        return "project", []
+    if engine == "unknown" or runtime == "unknown":
+        return "resolve", []
+    if intent in ("build", "upgrade"):
+        return "director", ["threejs-game-director"]
+    if intent in ("playtest", "verify"):
+        return "qa", [SPECIALISTS["qa"]]
+    if focus:
+        return "focused", [SPECIALISTS[key] for key in dict.fromkeys(focus)]
+    return "project", []
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--intent", required=True,
+                        choices=("none", "advice", "build", "upgrade", "edit", "playtest", "verify"))
+    parser.add_argument("--engine", default="unknown", type=lambda value: value.strip().lower() or "unknown",
+                        help="Use threejs for Three.js, or the project's engine name.")
+    parser.add_argument("--runtime", default="unknown", choices=("web", "native", "unknown"))
+    parser.add_argument("--focus", nargs="+", choices=SPECIALISTS, default=[],
+                        help="Specialties for a focused edit in task order.")
+    args = parser.parse_args()
+    if args.focus and args.intent != "edit":
+        parser.error("--focus applies only to edit")
+    route, skills = recommend(args.intent, args.engine, args.runtime, args.focus)
+    print(json.dumps({"intent": args.intent, "route": route, "skills": skills}))
+
+
+if __name__ == "__main__":
+    main()

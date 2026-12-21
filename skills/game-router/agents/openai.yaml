@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Router"
+  short_description: "Match game tasks to the right project and runtime"
+  default_prompt: "Use $game-router to identify my game, preserve its engine and target, and follow the workflow that fits my request."

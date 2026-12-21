@@ -1,0 +1,200 @@
+[
+  {
+    "id": "r01", "kind": "should",
+    "prompt": "Build a small Three.js puzzle game for desktop browsers with keyboard controls.",
+    "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+  },
+  {
+    "id": "r02", "kind": "near-miss",
+    "prompt": "Godot 4.3과 Three.js 중 퍼즐 게임에 어느 쪽이 좋을지 비교만 해줘. 구현은 보류해.",
+    "input": {"intent": "advice"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r03", "kind": "near-miss",
+    "prompt": "Playtest retry in the Three.js game on Expo native for Android. Report only.",
+    "input": {"intent": "playtest", "engine": "threejs", "runtime": "native"},
+    "expected": {"intent": "playtest", "route": "project", "skills": []}
+  },
+  {
+    "id": "r04", "kind": "should",
+    "prompt": "Three.js 게임의 Expo Web 버전에서 재시작만 플레이테스트해 줘. 수정은 하지 마.",
+    "input": {"intent": "playtest", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["threejs-qa-release"]}
+  },
+  {
+    "id": "r05", "kind": "combo",
+    "prompt": "In our Three.js web game, adjust the HUD safe area, then run a browser regression check for it.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["ui", "qa"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-game-ui-designer", "threejs-qa-release"]}
+  },
+  {
+    "id": "r06", "kind": "none",
+    "prompt": "Three.js 제품 뷰어의 가격표가 잘려. CSS만 고쳐 줘.",
+    "input": {"intent": "none", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "none", "route": "none", "skills": []}
+  },
+  {
+    "id": "r07", "kind": "should",
+    "prompt": "This repo has demo/package.json with three and orchard/project.godot with Godot 4. Fix input focus in orchard only.",
+    "input": {"intent": "edit", "engine": "godot"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r08", "kind": "should",
+    "prompt": "기존 Three.js 브라우저 레이싱 게임 전체를 출시 가능한 수준으로 완성해 줘.",
+    "input": {"intent": "upgrade", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "upgrade", "route": "director", "skills": ["threejs-game-director"]}
+  },
+  {
+    "id": "r09", "kind": "near-miss",
+    "prompt": "Verify the production build of our Three.js browser game. List blockers without changing the game.",
+    "input": {"intent": "verify", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["threejs-qa-release"]}
+  },
+  {
+    "id": "r10", "kind": "should",
+    "prompt": "웹 게임을 새로 만들어 줘. 장르는 타일 퍼즐이고 엔진은 알아서 골라.",
+    "input": {"intent": "build", "engine": "unknown", "runtime": "web"},
+    "expected": {"intent": "build", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r11", "kind": "combo",
+    "prompt": "Fix the player camera first, then improve torch lighting in our Three.js browser game.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay", "graphics"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems", "threejs-aaa-graphics-builder"]}
+  },
+  {
+    "id": "r12", "kind": "near-miss",
+    "prompt": "프리미엄 Three.js 웹 게임에서 HUD 글자 간격만 조정해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["ui"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-game-ui-designer"]}
+  },
+  {
+    "id": "r13", "kind": "should",
+    "prompt": "Add shield-hit sparks and a fading trail to the Three.js browser game. Keep the scene art.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["vfx"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-aaa-vfx-builder"]}
+  },
+  {
+    "id": "r14", "kind": "none",
+    "prompt": "Write release notes for a game streaming subscription website.",
+    "input": {"intent": "none"},
+    "expected": {"intent": "none", "route": "none", "skills": []}
+  },
+  {
+    "id": "r15", "kind": "should",
+    "prompt": "Three.js 웹 게임에서 전투 중 검은 화면이 뜨는 원인을 찾아 고쳐 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["debug"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-debug-profiler"]}
+  },
+  {
+    "id": "r16", "kind": "near-miss",
+    "prompt": "We use Babylon.js for the game and three for a separate inspector. Test the browser game's shop without fixing anything.",
+    "input": {"intent": "playtest", "engine": "babylon", "runtime": "web"},
+    "expected": {"intent": "playtest", "route": "project", "skills": []}
+  },
+  {
+    "id": "r17", "kind": "should",
+    "prompt": "Unity 2022 프로젝트의 모바일 게임 인벤토리 메뉴를 고쳐줘. 엔진 버전은 유지해.",
+    "input": {"intent": "edit", "engine": "unity", "runtime": "native"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r18", "kind": "combo",
+    "prompt": "For a Three.js browser game, create an enemy concept image, then generate a rigged model from it. Route only.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["image", "model"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-image-generator", "threejs-3d-generator"]}
+  },
+  {
+    "id": "r19", "kind": "should",
+    "prompt": "Three.js 브라우저 게임의 효과음 재생만 구현해줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["audio"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-audio-generator"]}
+  },
+  {
+    "id": "r20", "kind": "near-miss",
+    "prompt": "Plan three levels for this Three.js web game. No code or asset generation.",
+    "input": {"intent": "advice", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r21", "kind": "should",
+    "prompt": "이 저장소에는 웹용 Three.js 게임과 Godot 게임이 따로 있어. 게임의 점프를 고쳐줘. 어느 게임인지는 아직 정하지 않았어.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r22", "kind": "near-miss",
+    "prompt": "Test the native iOS host's back navigation around a Three.js game in a WebView.",
+    "input": {"intent": "playtest", "engine": "threejs", "runtime": "native"},
+    "expected": {"intent": "playtest", "route": "project", "skills": []}
+  },
+  {
+    "id": "r23", "kind": "should",
+    "prompt": "$game-router 브라우저의 Phaser 게임에 드래그 입력을 추가해 줘.",
+    "input": {"intent": "edit", "engine": "phaser", "runtime": "web"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r24", "kind": "near-miss",
+    "prompt": "The Three.js game ships on Expo Web and native. Verify its release build. Target hasn't been selected yet.",
+    "input": {"intent": "verify", "engine": "threejs"},
+    "expected": {"intent": "verify", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r25", "kind": "none",
+    "prompt": "게임 이론 수업에서 내시 균형이 뭔지 설명해 줘.",
+    "input": {"intent": "none"},
+    "expected": {"intent": "none", "route": "none", "skills": []}
+  },
+  {
+    "id": "r26", "kind": "should",
+    "prompt": "Port this Three.js browser game to Godot 4 for Windows. Keep the web source intact.",
+    "input": {"intent": "build", "engine": "godot", "runtime": "native"},
+    "expected": {"intent": "build", "route": "project", "skills": []}
+  },
+  {
+    "id": "r27", "kind": "should",
+    "prompt": "이전 요청은 웹 게임 전체 개선이었어. 지금은 Three.js 브라우저 게임의 충돌 판정만 수정해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r28", "kind": "near-miss",
+    "prompt": "Update only the copyright notice in the credits file of my Three.js web game.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r29", "kind": "should",
+    "prompt": "기존 Godot 3 게임 프로젝트를 그 자리에서 Godot 4로 올리고 전체 게임이 다시 실행되게 해 줘.",
+    "input": {"intent": "upgrade", "engine": "godot"},
+    "expected": {"intent": "upgrade", "route": "project", "skills": []}
+  },
+  {
+    "id": "r30", "kind": "should",
+    "prompt": "Keep the Unity game as it is. Create a separate browser edition in Three.js based on its mechanics.",
+    "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+  },
+  {
+    "id": "r31", "kind": "near-miss",
+    "prompt": "저장소의 forest/와 desert/는 각각 점프가 가능한 Three.js 웹 게임이야. 점프를 고쳐줘.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r32", "kind": "should",
+    "prompt": "저장소의 forest/와 desert/는 각각 점프가 가능한 Three.js 웹 게임이야. forest/의 점프 높이만 조정해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r33", "kind": "should",
+    "prompt": "Adjust the jump height in forest/ only. I don't know which engine or platform it uses.",
+    "input": {"intent": "edit"},
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  }
+]

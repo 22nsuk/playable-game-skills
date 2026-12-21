@@ -1,6 +1,8 @@
 # Agent Instructions
 
-This repo contains agent workflow assets for Three.js browser-game development. For broad requests to build, upgrade, polish, or finish a Three.js game, start from `skills/threejs-game-director/SKILL.md` — it routes work across the specialist skills (gameplay, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D/image/audio generation). The user should not have to name every specialist skill.
+For game tasks where the engine, target project, runtime or scope needs selection, start from `skills/game-router/SKILL.md`. Keep the requested project and engine version. Use the project's own workflow for native targets and other engines. The default stack and browser evidence below apply to Three.js web games.
+
+For broad requests to build, upgrade, polish, or finish a Three.js browser game, start from `skills/threejs-game-director/SKILL.md`. It routes work across the specialist skills. A focused request can go directly to the relevant specialist.
 
 The same skill pack serves Codex, Claude Code, and Antigravity. Keep skills in `skills/<name>/` with matching frontmatter and `agents/openai.yaml`. Installation and validation discover skills independently of engine and prefix. The user's requested scope, art style, constraints, and prior decisions take precedence over skill defaults. Use the runner's available tools.
 

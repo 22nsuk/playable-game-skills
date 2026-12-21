@@ -30,6 +30,7 @@ class PackagingTests(unittest.TestCase):
     def test_package_includes_existing_skills_and_required_resources(self):
         names = {entry.parent.name for entry in SKILLS.glob("*/SKILL.md")}
         self.assertLessEqual(REQUIRED_THREEJS_SKILLS, names)
+        self.assertIn("game-router", names)
         for name in sorted(names):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
@@ -92,6 +93,7 @@ class PackagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="threejs-cli-") as directory:
             temp = Path(directory)
             for name, executable, relative in (
+                ("game-router", sys.executable, "scripts/route.py"),
                 ("threejs-game-director", sys.executable, "scripts/check_evidence.py"),
                 ("threejs-3d-generator", sys.executable, "scripts/threejs_3d_asset.py"),
                 ("threejs-audio-generator", sys.executable, "scripts/threejs_audio_asset.py"),
