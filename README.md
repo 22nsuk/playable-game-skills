@@ -256,7 +256,7 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 Installed skills are self-contained. They do not depend on root docs, root scaffolds, root prompts, or root checklists.
 
 - `skills/`: the full public package. Each skill owns its required `SKILL.md`, `references/`, `scripts/`, and `assets/`.
-- `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold used by the skills when starting from an empty project. Ships deterministic test hooks (`__THREE_GAME_TEST_HOOKS__`), a seeded RNG, and `tests/` templates for smoke tests, visual-regression baselines, and bot playtests.
+- `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold for empty projects. Includes development-only test hooks, a seeded RNG, visual and bot test templates, and a production preview smoke test.
 - `skills/threejs-aaa-vfx-builder/assets/vfx-kit/`: drop-in strict-TypeScript VFX starter kit (deterministic timeline curves, procedural seamless 4-channel noise atlas & 2D curl flowmap, parametric VFX geometry, camera-facing lightning/trails, NaN-safe depth-softened shaders, and optical `ImpactPostPass`).
 - `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`: packaged browser/canvas inspection helper: pixel metrics and render-budget rows. `--manifest` captures every declared viewport/state in one browser and prints one summary line per capture; explicit `--state` captures require an awaited matching acknowledgment.
 - `skills/threejs-aaa-graphics-builder/assets/scorecard-anchors/`: calibration reference screenshots for the visual scorecard.
@@ -276,14 +276,18 @@ npm run validate:skills
 npm run test:helpers
 ```
 
-Maintainers can run packaged helpers directly when testing the skill package, but normal users should interact through agent prompts:
+Check a newly generated scaffold outside the skills directory:
 
 ```bash
 python3 skills/threejs-gameplay-systems/scripts/create_threejs_game.py ../my-threejs-game
-node skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs --url http://127.0.0.1:5188 --mobile
-node skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs --manifest artifacts/evidence.json --url http://127.0.0.1:5188 --seed 12345
-python3 skills/threejs-game-director/scripts/check_evidence.py ../my-threejs-game --manifest artifacts/evidence.json
+cd ../my-threejs-game
+npm ci
+npx playwright install --no-shell chromium
+npm run verify:visual
+npm run verify:release
 ```
+
+`verify:visual` exercises the development server on port 5188. `verify:release` builds the game, starts a fresh Vite preview on port 4188 and checks rendering and player input in desktop and mobile Chromium. It fails if the preview port is occupied. Inspect the per-project `canvas.json`, `canvas.png` and `after-pickup.png` in `test-results/` before the next Playwright run. Adapt the sample pickup check to the game's objective. Server-backed games also need their production runtime and API checks.
 
 The [manifest reference](skills/threejs-game-director/references/evidence-manifest.md) documents capture paths and the state-hook contract. The [workflow evaluation scenarios](skills/threejs-game-director/references/workflow-evaluations.md) compare observable behavior with fixed prompts, seeds, environments, and model settings. Helper tests use mocked provider responses without spending credits; passing them is not a claim of improved visual quality.
 

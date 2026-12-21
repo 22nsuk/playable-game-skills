@@ -5,7 +5,7 @@ Automated playtests drive the game through scripted real input and measure wheth
 ## Prerequisites
 
 - `window.__THREE_GAME_DIAGNOSTICS__` (or equivalent read-only test observation) publishing the state needed by the declared checks. For the arena template this is frame, score, completion, and player position; for discrete games expose the relevant board/turn/resources, accepted/rejected action outcomes, and available next actions. Do not add fictional scores or avatar coordinates.
-- `window.__THREE_GAME_TEST_HOOKS__` with at least `seed()` and `setState()` so runs are reproducible (scaffold games ship both; the contract is in the director's `references/evidence-manifest.md`).
+- `window.__THREE_GAME_TEST_HOOKS__` with at least `seed()` and `setState()` for reproducible runs. The scaffold exposes both in development only. Separately exercise the production build through player controls. See the director's `references/evidence-manifest.md`.
 - All gameplay randomness routed through the seeded RNG — otherwise bot metrics are noise.
 
 ## Setup

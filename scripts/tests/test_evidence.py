@@ -67,6 +67,15 @@ class EvidenceTests(unittest.TestCase):
     def test_stale_declared_report_fails(self):
         self.assertTrue(self.verify([self.capture(run_id="yesterday")])[1])
 
+    def test_pinned_preview_requires_matching_requested_and_verified_urls(self):
+        preview = "http://127.0.0.1:4188/"
+        dev = "http://127.0.0.1:5188/"
+        self.assertEqual([], self.verify([self.capture(url=preview, verifiedUrl=preview)], targetUrl=preview)[1])
+        for fields in ({"url": dev, "verifiedUrl": dev}, {"url": preview}, {"url": preview, "verifiedUrl": dev}):
+            with self.subTest(fields=fields):
+                self.assertTrue(self.verify([self.capture(**fields)], targetUrl=preview)[1])
+        self.assertTrue(self.verify([self.capture()], targetUrl=None)[1])
+
     def test_legacy_report_cannot_establish_acknowledged_capture(self):
         capture = self.capture()
         path = self.project / capture["report"]

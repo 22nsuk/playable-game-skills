@@ -12,6 +12,7 @@ Write `artifacts/evidence.json` in the game project:
 {
   "version": 1,
   "runId": "pass-1",
+  "targetUrl": "http://127.0.0.1:5188",
   "captures": [
     {
       "mode": "desktop",
@@ -32,13 +33,17 @@ Write `artifacts/evidence.json` in the game project:
 
 ## Capture and Check
 
-From the project with its server running:
+From the project with its development server running:
 
 ```bash
 node <threejs-qa-release-skill-dir>/scripts/inspect-threejs-canvas.mjs \
   --manifest artifacts/evidence.json --url http://127.0.0.1:5188 --seed 42
 python3 <director-skill-dir>/scripts/check_evidence.py . --manifest artifacts/evidence.json
 ```
+
+Set `targetUrl` to the exact `--url` string. The inspector checks the browser's URL after capture and records `verifiedUrl` on a match. The checker requires both URL fields to match the declaration. Older manifests without `targetUrl` still work but cannot establish which server was checked. A URL alone cannot establish what build the server served.
+
+For separate production captures, run `npm run build` and `npm run preview` in the scaffold, use a fresh run ID and paths, and set both URLs to `http://127.0.0.1:4188/`. Use `state: null` and omit `--seed` on the player build. Run `npm run verify:release` separately with the preview port free to check real input. Keep hook-driven captures and bot runs on the development server.
 
 The inspector writes each report to its declared path, with the screenshot beside it (same name, `.png`), and prints one summary line per capture. Screenshots are saved at CSS pixel size, so a mobile capture is 390 px wide rather than device resolution.
 

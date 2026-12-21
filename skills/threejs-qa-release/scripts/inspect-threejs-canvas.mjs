@@ -96,12 +96,15 @@ export function settleWait(wait, state) {
   return wait ?? (state ? 0 : 750);
 }
 
-export function readManifestCaptures(manifest) {
+export function readManifestCaptures(manifest, url) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error('manifest must be a JSON object');
   }
   if (typeof manifest.runId !== 'string' || !manifest.runId.trim()) throw new Error('manifest requires a runId');
   validateIdentifier(manifest.runId, 'manifest runId');
+  if ('targetUrl' in manifest && (!manifest.targetUrl || manifest.targetUrl !== url)) {
+    throw new Error('manifest targetUrl must match --url exactly');
+  }
   if (!Array.isArray(manifest.captures) || manifest.captures.length === 0) {
     throw new Error('manifest requires a nonempty captures list');
   }
@@ -115,6 +118,7 @@ export function readManifestCaptures(manifest) {
       throw new Error(`capture ${index} report must be a .json path`);
     }
     return { mobile: mode === 'mobile', state, runId: manifest.runId, reportPath: report,
+      ...(manifest.targetUrl && { targetUrl: manifest.targetUrl }),
       screenshotPath: report.replace(/\.json$/, '.png') };
   });
 }
@@ -503,6 +507,11 @@ export async function inspectPage(page, args) {
     const screenshotPath = args.screenshotPath ?? path.join(args.out, `${baseName}.png`);
     report.result = await captureCanvas(page, mode, screenshotPath);
     report.screenshotPath = screenshotPath;
+    // Avoid persisting unexpected redirect URLs, which can contain credentials.
+    if (args.targetUrl) {
+      if (page.url() !== new URL(args.targetUrl).href) throw new Error('Capture left the declared targetUrl');
+      report.verifiedUrl = args.targetUrl;
+    }
 
     if (report.gpu.softwareRendered) {
       console.error(
@@ -564,7 +573,7 @@ async function main() {
   }
   const mode = args.mobile ? 'mobile' : 'desktop';
   const captures = args.manifest
-    ? readManifestCaptures(JSON.parse(await readFile(args.manifest, 'utf8')))
+    ? readManifestCaptures(JSON.parse(await readFile(args.manifest, 'utf8')), args.url)
     : [{ mobile: args.mobile, state: args.state, runId: args.runId,
       reportPath: path.join(args.out, `${args.state ? `${mode}-${args.state}` : mode}.json`) }];
 

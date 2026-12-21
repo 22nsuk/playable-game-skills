@@ -40,6 +40,8 @@ Screenshots alone do not cover gameplay changes.
 
 ## Canvas inspector
 
+This example uses the scaffold's development server. Keep named states, seeds and hook-driven bot tests on a build with test hooks. Pin each manifest's `targetUrl` to its exact `--url` and keep separate run IDs and paths for development and release.
+
 ```bash
 node <this-skill-dir>/scripts/inspect-threejs-canvas.mjs --manifest artifacts/evidence.json --url http://127.0.0.1:5188 --seed 42
 ```
@@ -49,6 +51,8 @@ Declare the pass's viewport/state pairs in `artifacts/evidence.json` first, with
 The metrics are the Measured Evidence for the visual scorecard in `threejs-aaa-graphics-builder/references/visual-scorecard.md`. Over-budget rows need a documented tradeoff, and blank-canvas or error conditions exit non-zero.
 
 ## Release pass
+
+For the bundled scaffold, run `npm run verify:release` with port 4188 free. It builds, starts a fresh preview, and runs `tests/release.mjs` against that preview. Check the Playwright result and its `test-results/` canvas reports and screenshots. Adapt the keyboard and touch pickup assertion to the actual game. The smoke test covers one interaction. Exercise the remaining release paths through player controls. Keep `npm run verify:visual` results (development port 5188) separate.
 
 For requested build delivery or release preparation, inspect the project's build scripts, output, and deployment configuration. Gate debug UI, logging, and test helpers, then build and use the project's production preview command or a compatible local runtime. Use a static file server only for fully static output. If the build includes a server bundle, run it with the client output and exercise applicable API or server-rendered paths; the output label alone does not establish that a build is static. Mark any required production path you could not exercise NOT RUN.
 
