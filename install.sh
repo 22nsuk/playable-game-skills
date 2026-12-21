@@ -115,6 +115,7 @@ fi
 copy_skill() {
   local source="$1"
   local dest="$2"
+  local filter_after_copy=false
 
   if command -v rsync >/dev/null 2>&1; then
     # A receiver can outlive a failed copy. It only writes to private staging
@@ -131,6 +132,13 @@ copy_skill() {
       "$source"/ "$dest"/ 9<&-
   else
     cp -R "$source"/. "$dest"/
+    filter_after_copy=true
+  fi
+
+  # Both copy paths can preserve read-only directories. Only the private
+  # copies need owner write access for markers and eventual removal.
+  find "$dest" -type d ! -perm -200 -exec chmod u+w {} +
+  if [[ "$filter_after_copy" == true ]]; then
     find "$dest" \( \
       -name '.DS_Store' -o \
       -name '__pycache__' -o \
@@ -176,13 +184,16 @@ forget_skill() {
   publish_manifest "$stage" "$manifest"
 }
 
-# Only a complete pair enters the pending phase. On restart, ownership then
-# follows the marked directory, whether it was moving into or out of the pack.
+# Mark every managed candidate before enabling recovery. During replacement,
+# either the original or the staged copy may be at the public path on restart.
 begin_change() {
-  local manifest="$1" name="$2" dir="$3" cleanup pending
+  local manifest="$1" name="$2" dir cleanup pending
+  shift 2
   cleanup="$(mktemp -d "$manifest.cleanup.$name.XXXXXXXX")" || return 1
   pending="$manifest.pending.$name.${cleanup##*.}"
-  mkdir "$dir/${pending##*/}" || return 1
+  for dir in "$@"; do
+    mkdir "$dir/${pending##*/}" || return 1
+  done
   mv "$cleanup" "$pending" || return 1
   printf '%s\n' "$pending"
 }
@@ -274,7 +285,11 @@ install_skills() (
     # A partial copy at the final path would be skipped on the next run.
     mkdir "$stage/skill"
     copy_skill "$source_dir/$name" "$stage/skill"
-    pending="$(begin_change "$manifest" "$name" "$stage/skill")"
+    if [[ -d "$dest" && ! -L "$dest" ]] && grep -Fxq "$name" "$stage/names"; then
+      pending="$(begin_change "$manifest" "$name" "$stage/skill" "$dest")"
+    else
+      pending="$(begin_change "$manifest" "$name" "$stage/skill")"
+    fi
     if [[ "$force" == "true" && ( -e "$dest" || -L "$dest" ) ]]; then
       mv "$dest" "$stage/removed-$name"
     fi

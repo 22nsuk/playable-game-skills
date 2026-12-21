@@ -1,5 +1,6 @@
 """Exercise the public pack commands in an isolated mixed-engine checkout."""
 
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -67,6 +68,31 @@ class SkillPackTests(unittest.TestCase):
             for path in self.skills.rglob("*"):
                 if path.is_file():
                     self.assertEqual(path.read_bytes(), (installed / path.relative_to(self.skills)).read_bytes())
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX directory permissions")
+    def test_read_only_source_supports_install_replace_and_prune(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        target = self.root / "home/agents"
+        folders = (source, source / "agents")
+        try:
+            (source / "SKILL.md").chmod(0o444)
+            for folder in folders:
+                folder.chmod(0o555)
+            for options in ((), ("--force",)):
+                self.install("--agents", *options)
+                for folder in folders:
+                    self.assertEqual(0o555, folder.stat().st_mode & 0o777)
+                    installed = target / folder.relative_to(self.skills)
+                    self.assertTrue(installed.stat().st_mode & 0o200)
+                self.assertEqual(0, (target / "alpha/SKILL.md").stat().st_mode & 0o222)
+        finally:
+            for folder in folders:
+                folder.chmod(0o755)
+        shutil.rmtree(source)
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+        self.assertEqual([], list(target.glob(".install.*")))
 
     def test_unqualified_project_paths_do_not_require_a_skill(self):
         self.skill("game-director", """
@@ -197,20 +223,45 @@ my-game/references/controls.md
                 self.assertEqual([], list(target.rglob("*.pending.*")))
                 shutil.rmtree(target)
 
-    def test_interrupted_force_drops_old_ownership_before_pruning(self):
-        source = self.skill("alpha")
+    def test_interrupted_force_keeps_the_original_managed_folder(self):
+        source = self.skill("alpha", "old")
         self.skill("beta")
         self.install("--agents")
-        target = self.interrupt_install("after", "--force")
-        shutil.rmtree(target / "alpha")
-        (target / "alpha").mkdir()
-        mine = target / "alpha/mine"
-        mine.touch()
+        self.skill("alpha", "new")
+        target = self.interrupt_install("released", "--force")
+        self.install("--agents")
+        self.assertIn("old", (target / "alpha/SKILL.md").read_text())
+        self.assertEqual(["alpha", "beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
         shutil.rmtree(source)
-
         self.install("--agents", "--prune-managed")
-        self.assertTrue(mine.is_file())
-        self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
+        self.assertFalse((target / "alpha").exists())
+
+    def test_interrupted_force_never_adopts_an_unmanaged_folder(self):
+        self.skill("alpha")
+        target = self.root / "home/agents"
+        (target / "alpha").mkdir(parents=True)
+        (target / "alpha/mine").touch()
+        self.interrupt_install("released", "--force")
+        self.install("--agents")
+        self.assertTrue((target / "alpha/mine").is_file())
+        self.assertEqual(b"", (target / ".threejs-game-skills-managed").read_bytes())
+
+    def test_interrupted_force_drops_old_ownership_before_pruning(self):
+        self.skill("beta")
+        for when in ("released", "after"):
+            with self.subTest(when=when):
+                source = self.skill("alpha")
+                self.install("--agents")
+                target = self.interrupt_install(when, "--force")
+                shutil.rmtree(target / "alpha")
+                shutil.copytree(source, target / "alpha")
+                mine = target / "alpha/mine"
+                mine.touch()
+                shutil.rmtree(source)
+                self.install("--agents", "--prune-managed")
+                self.assertTrue(mine.is_file())
+                self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
+                shutil.rmtree(target)
 
     def test_interrupted_marker_cleanup_keeps_committed_install(self):
         source = self.skill("alpha")

@@ -54,11 +54,15 @@ For local development from a cloned checkout:
 
 The local installer copies each skill into the selected agent skills directory. It skips existing names unless you pass `--force`. Skipping a previously unmanaged skill leaves it unmanaged.
 
+Read-only source directories are supported. The installer gives the owner write access to copied directories so it can create recovery markers and remove retired copies. It leaves the source untouched and does not add write access to copied files.
+
 The installer needs `flock` or Perl with `flock` support. It locks each target directory from the start of recovery through the final manifest update. If two runs overlap on the same target, the second exits with an error. Retry it after the first finishes. Installations into separate directories can proceed together.
 
 Each target keeps its own `.threejs-game-skills-managed` file. An empty list is valid, including when all names were skipped. The installer records each completed skill before copying the next one. `--prune-managed` waits until all copies for that target succeed before removing stale skills. Review the list before pruning older installations, as earlier installers also recorded skipped names.
 
 If installation or pruning stops, rerun the installer for the same target. During a move, matching `.threejs-game-skills-managed.pending.*` directories identify the managed folder. Recovery keeps that folder tracked even if the source pack has changed. A replacement without the matching marker stays unmanaged. During setup and final cleanup, a `.threejs-game-skills-managed.cleanup.*` directory tells recovery to remove temporary markers without changing the recorded decision.
+
+When `--force` replaces a managed skill, the installer marks both the existing folder and the staged copy before moving either one. It needs permission to create the marker in the existing folder. If the first move fails, the original folder remains tracked on retry. An unmanaged folder never receives a marker.
 
 Pruning requires permission to create a temporary marker inside each stale skill. Before moving a skill out of its public path, the installer removes its name from the manifest. An interruption before the move leaves the marked folder recoverable. After the move, a new folder at the same path is protected. Run `--prune-managed` again to finish any remaining removals.
 
