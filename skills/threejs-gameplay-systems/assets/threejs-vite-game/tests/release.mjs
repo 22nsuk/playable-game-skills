@@ -9,12 +9,23 @@ test('production preview renders and responds to player input', async ({ page, b
   const report = await inspectPage(page, {
     url, targetUrl: url, mobile: isMobile, screenshotPath: info.outputPath('canvas.png'),
   });
-  await writeFile(info.outputPath('canvas.json'), JSON.stringify({ ...report, buildType: 'production' }, null, 2));
-  expect(report.result, JSON.stringify(report.result)).toMatchObject({ ok: true });
-  expect(report.verifiedUrl).toBe(url);
-  expect(await page.evaluate(() => !!window.__THREE_GAME_TEST_HOOKS__)).toBe(false);
-  await expect(page.locator('.lil-gui')).toHaveCount(0);
+  try {
+    expect(report.result, JSON.stringify(report.result)).toMatchObject({ ok: true });
+    expect(report.verifiedUrl).toBe(url);
+    expect(await page.evaluate(() => !!window.__THREE_GAME_TEST_HOOKS__)).toBe(false);
+    await expect(page.locator('.lil-gui')).toHaveCount(0);
 
+    await collectRelay(page, isMobile);
+    await page.screenshot({ path: info.outputPath('after-pickup.png') });
+    expect(report.consoleErrors).toEqual([]);
+    expect(report.pageErrors).toEqual([]);
+  } finally {
+    // The inspector's listeners keep updating the report during gameplay.
+    await writeFile(info.outputPath('canvas.json'), JSON.stringify({ ...report, buildType: 'production' }, null, 2));
+  }
+});
+
+async function collectRelay(page, isMobile) {
   const score = page.locator('#score-value');
   await expect(score).toHaveText('0');
   // Move diagonally towards the relay at (4.5, 3.8).
@@ -40,7 +51,4 @@ test('production preview renders and responds to player input', async ({ page, b
       await page.keyboard.up('KeyS');
     }
   }
-  await page.screenshot({ path: info.outputPath('after-pickup.png') });
-  expect(report.consoleErrors).toEqual([]);
-  expect(report.pageErrors).toEqual([]);
-});
+}

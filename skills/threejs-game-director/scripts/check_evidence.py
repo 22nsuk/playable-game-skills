@@ -231,7 +231,7 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
         return [], ["manifest requires a nonempty runId"]
     if "targetUrl" in manifest:
         url = manifest["targetUrl"]
-        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+        if not isinstance(url, str) or not re.match(r"https?://", url, re.IGNORECASE | re.ASCII):
             return [], ["manifest targetUrl must be an HTTP(S) URL"]
     if not isinstance(captures, list) or not captures:
         return [], ["manifest requires a nonempty captures list"]
