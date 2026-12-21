@@ -4,7 +4,7 @@ Self-contained Codex, Claude Code, and Antigravity skills for building playable,
 
 The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
 
-One shared pack of ten skills serves Codex, Claude Code, and Antigravity. The director preserves your scope and art direction, uses specialist guidance automatically, delegates independent work when the runner supports it, and scales verification to the change. Full games get a complete production pass; a small HUD fix stays a small HUD fix. No particular model or paid API key is required.
+One shared pack serves Codex, Claude Code, and Antigravity. The director preserves your scope and art direction, uses specialist guidance automatically, delegates independent work when the runner supports it, and scales verification to the change. Full games get a complete production pass; a small HUD fix stays a small HUD fix. No particular model or paid API key is required.
 
 Created by [Majid Manzarpour](https://x.com/majidmanzarpour).
 
@@ -52,7 +52,21 @@ For local development from a cloned checkout:
 ./install.sh --all
 ```
 
-The local installer copies `skills/` into the selected agent skills directory. It skips same-named skills unless you pass `--force`, and it never removes unrelated user skills unless `--prune-managed` is explicitly requested.
+The local installer copies each skill into the selected agent skills directory. It skips existing names unless you pass `--force`. Skipping a previously unmanaged skill leaves it unmanaged.
+
+Read-only source directories are supported. The installer gives the owner access to staged directories so it can create recovery markers and remove retired copies, including older installations with read-only subdirectories. It leaves source permissions, regular files and symlink targets unchanged.
+
+The installer needs `flock` or Perl with `flock` support. It locks each target directory from the start of recovery through the final manifest update. If two runs overlap on the same target, the second exits with an error. Retry it after the first finishes. Installations into separate directories can proceed together.
+
+Each target keeps its own `.threejs-game-skills-managed` file. An empty list is valid, including when all names were skipped. The installer records each completed skill before copying the next one. `--prune-managed` waits until all copies for that target succeed before removing stale skills. Review the list before pruning older installations, as earlier installers also recorded skipped names.
+
+If installation or pruning stops, rerun the installer for the same target. During a move, matching `.threejs-game-skills-managed.pending.*` directories identify the managed folder. Recovery keeps that folder tracked even if the source pack has changed. A replacement without the matching marker stays unmanaged. During setup and final cleanup, a `.threejs-game-skills-managed.cleanup.*` directory tells recovery to remove temporary markers without changing the recorded decision.
+
+When `--force` replaces a managed skill, the installer marks both the existing folder and the staged copy before moving either one. It needs permission to create the marker in the existing folder. If the first move fails, the original folder remains tracked on retry. An unmanaged folder never receives a marker.
+
+Pruning requires permission to create a temporary marker inside each stale skill. Before moving a skill out of its public path, the installer removes its name from the manifest. An interruption before the move leaves the marked folder recoverable. After the move, a new folder at the same path is protected. Run `--prune-managed` again to finish any remaining removals.
+
+A forced process termination such as `SIGKILL` can leave a hidden `.install.*` staging directory containing partial copies or retired folders. Later runs ignore these directories.
 
 ```bash
 ./install.sh --codex --force
@@ -266,6 +280,20 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 - `install.sh`: local installer for working on this checkout.
 
 ## Maintainer Checks
+
+### Adding a skill
+
+Place each skill directly in `skills/<name>/` with a matching `name` in `SKILL.md` and an `agents/openai.yaml`. Use lowercase letters and digits separated by single hyphens, up to 64 characters. No engine prefix or registration step is required. Keep one flat directory per skill so sibling paths resolve the same way after installation. An empty pack or a visible category folder without its own `SKILL.md` fails validation and installation.
+
+In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. Paths starting with `../` or `skills/` catch missing siblings. Directory links such as `../router/assets/` must point to a directory. An unqualified path like `my-game/scripts/player.gd` is checked only if `my-game` is a skill in the pack.
+
+For filenames with spaces or Unicode characters, use inline code such as `../router/assets/얼음 골렘.png`. In Markdown, use angle brackets or encode spaces as `%20` in both inline links and reference definitions. For example, `[ice]( ../router/assets/ice%20giant.png )` and `[ice]: <../router/assets/ice giant.png>` target the same file. The validator checks the full filename and ignores URL queries and fragments in link destinations.
+
+The validator checks bare names in inline code when their first hyphen-separated segment matches a family present in the pack. Names declared in the repository’s `package.json` or a skill’s `assets/*/package.json` may also appear as project names. An explicit `$name` always requires a matching skill. Fenced examples may contain arbitrary names, but explicit resource paths are checked there too.
+
+`npm run check:scripts` discovers Bash, Python and JavaScript helpers under `scripts/` and `skills/`. Packaging tests keep the original Three.js skills and their required resources covered as more skills are added.
+
+### Running checks
 
 Validate this workflow repository:
 

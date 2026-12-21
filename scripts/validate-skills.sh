@@ -15,8 +15,12 @@ python3 "$script_dir/validate_skills.py" "$source_dir"
 # Also run Codex's quick_validate.py when installed locally for strict schema parity.
 codex_validator="${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py"
 if [[ -f "$codex_validator" ]]; then
-  for skill in "$source_dir"/*; do
-    [[ -d "$skill" && -f "$skill/SKILL.md" ]] || continue
-    python3 "$codex_validator" "$skill"
-  done
+  if [[ -f "$source_dir/SKILL.md" ]]; then
+    python3 "$codex_validator" "$source_dir"
+  else
+    for skill in "$source_dir"/*; do
+      [[ -d "$skill" ]] || continue
+      python3 "$codex_validator" "$skill"
+    done
+  fi
 fi

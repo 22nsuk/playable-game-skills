@@ -2,7 +2,7 @@
 
 This repo contains agent workflow assets for Three.js browser-game development. For broad requests to build, upgrade, polish, or finish a Three.js game, start from `skills/threejs-game-director/SKILL.md` — it routes work across the specialist skills (gameplay, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D/image/audio generation). The user should not have to name every specialist skill.
 
-The same ten skills serve Codex, Claude Code, and Antigravity. The user's requested scope, art style, constraints, and prior decisions take precedence over skill defaults. Use the runner's available tools.
+The same skill pack serves Codex, Claude Code, and Antigravity. Keep skills in `skills/<name>/` with matching frontmatter and `agents/openai.yaml`. Installation and validation discover skills independently of engine and prefix. The user's requested scope, art style, constraints, and prior decisions take precedence over skill defaults. Use the runner's available tools.
 
 ## Coordination
 

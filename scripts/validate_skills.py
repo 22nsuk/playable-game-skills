@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Self-contained validator for Three.js game skill folders.
+"""Self-contained validator for game skill folders.
 
 Checks SKILL.md frontmatter parity with skill-creator's quick_validate.py,
 verifies agents/openai.yaml metadata, validates local reference/script paths,
-and ensures sibling threejs-* skill references resolve inside the pack.
+and ensures sibling skill references resolve inside the pack.
 """
 
 from __future__ import annotations
 
+import json
 import re
+import string
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 try:
     import yaml  # type: ignore
@@ -23,16 +27,26 @@ MAX_DESCRIPTION_LENGTH = 1024
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "metadata"}
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
-# Identifiers starting with threejs- that are project/template names, not skill folders.
-NON_SKILL_THREEJS_TOKENS = {
-    "threejs-vite-game",
-    "threejs-game-skills",
-    "threejs-game",
-    "threejs-canvas",
-    "threejs-package",
-    "threejs-cli",
-    "threejs-audio",
-}
+RESOURCE_DIRS = ("references", "scripts", "assets")
+LINK_START = re.compile(
+    r"""
+    (?: \]\(                                  # inline link or image
+      | (?P<definition>
+          ^[ \t>]*(?:(?:[-+*]|\d+[.)])[ \t]+)?  # optional quote or list marker
+          \[(?:\\.|[^\[\]\\])+\]:
+        )
+    )
+    [ \t]*(?:\n[ \t]*)?(?P<angle><)?
+    """,
+    re.MULTILINE | re.VERBOSE,
+)
+# A parenthesized title ends the link, unlike the parentheses in "golem (blue).png".
+INLINE_TITLE = re.compile(r"""["']|\((?:\\.|[^()\\\n])*\)[ \t]*(?=\)|\n|\Z)""")
+MARKDOWN_ESCAPE = re.compile(rf"\\([{re.escape(string.punctuation)}])")
+SIBLING_PREFIX = re.compile(
+    r"(?<![\w./:-])(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
+    rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
+)
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
@@ -115,6 +129,94 @@ def validate_openai_yaml(skill_path: Path) -> list[str]:
     return errors
 
 
+def project_names(skills_root: Path) -> set[str]:
+    """Package identifiers are also used in prose alongside sibling names."""
+    manifests = {
+        Path(__file__).resolve().parents[1] / "package.json",
+        skills_root.parent / "package.json",
+        *skills_root.glob("*/assets/*/package.json"),
+    }
+    names = set()
+    for manifest in manifests:
+        if not manifest.is_file():
+            continue
+        try:
+            package = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue  # Optional metadata cannot exempt a name we couldn't read.
+        if isinstance(package, dict) and isinstance(package.get("name"), str):
+            names.add(package["name"])
+    return names
+
+
+def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
+    """Locate destination spans in inline links and reference definitions."""
+    end = 0
+    for opener in LINK_START.finditer(markdown):
+        if opener.start() < end:
+            continue
+        start = end = opener.end()
+        depth = 0
+        while end < len(markdown) and markdown[end] != "\n":
+            char = markdown[end]
+            if MARKDOWN_ESCAPE.match(markdown, end):
+                end += 2
+                continue
+            if opener["angle"]:
+                if char == ">":
+                    break
+            elif char in " \t":
+                # Keep accepting unencoded spaces in legacy inline filenames.
+                if opener["definition"] or INLINE_TITLE.match(markdown, end + 1):
+                    break
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                if not depth:
+                    break
+                depth -= 1
+            end += 1
+        if not opener["angle"]:
+            while end > start and markdown[end - 1] in " \t":
+                end -= 1
+        if end > start:
+            yield start, end
+
+
+def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
+    """Parse each destination once, keeping URL decoding out of literal paths."""
+    cursor = 0
+    for start, end in link_destinations(markdown):
+        yield from literal_sibling_paths(markdown[cursor:start])
+        cursor = end
+        destination = MARKDOWN_ESCAPE.sub(r"\1", markdown[start:end])
+        path = unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
+        match = SIBLING_PREFIX.match(path)
+        if match:
+            yield match[1], match[2], path[match.end():]
+    yield from literal_sibling_paths(markdown[cursor:])
+
+
+def literal_sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
+    for line in markdown.splitlines():
+        matches = list(SIBLING_PREFIX.finditer(line))
+        for match in matches:
+            qualifier, sibling = match.groups()
+            before = line[:match.start()]
+            rest = line[match.end():]
+            if before.endswith(("`", '"', "'")) and before[-1] in rest:
+                resource = rest.partition(before[-1])[0]
+            else:
+                if not before.strip() and len(matches) == 1:
+                    resource = rest.rstrip()
+                else:
+                    resource = re.split(r"""[\s`"'<>\[\]()|]""", rest, maxsplit=1)[0]
+                resource = resource.partition("#")[0].rstrip(",;:")
+                if resource.endswith(".") and not resource.endswith("/.."):
+                    resource = resource[:-1]
+            yield qualifier, sibling, resource
+
+
 def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -> list[str]:
     errors: list[str] = []
     prose = strip_fenced_blocks(body)
@@ -134,24 +236,33 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
     # 3. Cross-skill paths and sibling skill names when validating within a skill pack
     if known_skills is not None:
         skills_root = skill_path.parent
-        for match in re.finditer(
-            r"\b(threejs-[a-z0-9-]+)/(references|scripts|assets)/([A-Za-z0-9._/-]+)", body
-        ):
-            sibling, kind, rest = match.group(1), match.group(2), match.group(3).rstrip("/.,);:")
+        for qualifier, sibling, resource in sibling_paths(body):
             if sibling not in known_skills:
-                errors.append(f"Referenced unknown sibling skill: {sibling}")
+                # Unqualified paths may belong to a project, e.g. my-game/scripts/player.gd.
+                if qualifier:
+                    errors.append(f"Referenced unknown sibling skill: {sibling}")
                 continue
-            target = skills_root / sibling / kind / rest
-            if not target.exists():
-                errors.append(f"Referenced sibling resource does not exist: {sibling}/{kind}/{rest}")
+            target = skills_root / sibling / resource
+            directory = resource.endswith("/") or resource in RESOURCE_DIRS
+            if ".." in Path(resource).parts or not (target.is_dir() if directory else target.exists()):
+                errors.append(f"Invalid or missing sibling resource: {sibling}/{resource}")
 
-        # Verify backticked sibling skill names in prose resolve to real skills
-        for match in re.finditer(r"`(threejs-[a-z0-9-]+)`", prose):
-            token = match.group(1)
-            if token in NON_SKILL_THREEJS_TOKENS or token == "threejs-*":
+        # Existing prose uses bare names within a skill family. Use an explicit
+        # $name for unprefixed skills or references to a new family.
+        families = {name.split("-", 1)[0] for name in known_skills if "-" in name}
+        projects = None
+        for explicit, token in re.findall(r"`(\$?)([a-z0-9][a-z0-9-]*)`", prose):
+            if token in known_skills:
                 continue
-            if token not in known_skills:
-                errors.append(f"Unknown sibling skill name in SKILL.md: {token}")
+            family, separator, _ = token.partition("-")
+            if not explicit:
+                if not separator or family not in families:
+                    continue
+                if projects is None:
+                    projects = project_names(skills_root)
+                if token in projects:
+                    continue
+            errors.append(f"Unknown sibling skill name in SKILL.md: {token}")
 
     return errors
 
@@ -232,22 +343,22 @@ def main(argv: list[str]) -> int:
         return 1
 
     target = Path(argv[1]).resolve()
-    if not target.exists():
-        print(f"Path not found: {target}", file=sys.stderr)
+    if not target.is_dir():
+        print(f"Directory not found: {target}", file=sys.stderr)
         return 1
 
     if (target / "SKILL.md").is_file():
-        sibling_dirs = {
-            p.parent.name for p in target.parent.glob("*/SKILL.md")
-        } if target.parent.is_dir() else {target.name}
         skill_dirs = [target]
-        known_skills = sibling_dirs
+        known_skills = {p.parent.name for p in target.parent.glob("*/SKILL.md")
+                        if p.is_file() and not p.parent.name.startswith(".")}
     else:
-        skill_dirs = sorted(p.parent for p in target.glob("*/SKILL.md"))
+        # Every visible directory is a skill. A category directory would be
+        # skipped by flat installers, so diagnose it even in a nonempty pack.
+        skill_dirs = sorted(p for p in target.iterdir() if not p.name.startswith(".") and p.is_dir())
         if not skill_dirs:
             print(f"No skills found under: {target}", file=sys.stderr)
             return 1
-        known_skills = {p.name for p in skill_dirs}
+        known_skills = {p.name for p in skill_dirs if (p / "SKILL.md").is_file()}
 
     failed = 0
     for skill_dir in skill_dirs:

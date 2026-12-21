@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-NAMES = {
+REQUIRED_THREEJS_SKILLS = {
     "threejs-game-director",
     "threejs-gameplay-systems",
     "threejs-aaa-graphics-builder",
@@ -23,13 +23,14 @@ NAMES = {
     "threejs-image-generator",
     "threejs-audio-generator",
 }
-NOISE = {".DS_Store", "__pycache__", "node_modules", "dist", "artifacts", "test-results"}
+NOISE = {".DS_Store", "__pycache__", "node_modules", "dist", "artifacts", "test-results", "coverage", "playwright-report"}
 
 
 class PackagingTests(unittest.TestCase):
-    def test_ten_skill_package_and_required_resources(self):
-        self.assertEqual(NAMES, {entry.parent.name for entry in SKILLS.glob("*/SKILL.md")})
-        for name in sorted(NAMES):
+    def test_package_includes_existing_skills_and_required_resources(self):
+        names = {entry.parent.name for entry in SKILLS.glob("*/SKILL.md")}
+        self.assertLessEqual(REQUIRED_THREEJS_SKILLS, names)
+        for name in sorted(names):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
         for relative in (
@@ -63,8 +64,8 @@ class PackagingTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(0, process.returncode, process.stdout + process.stderr)
-        for name in sorted(NAMES):
-            self.assertIn(f"OK   {name}", process.stdout)
+        expected = {f"OK   {entry.parent.name}" for entry in SKILLS.glob("*/SKILL.md")}
+        self.assertEqual(expected, set(process.stdout.splitlines()))
 
     def test_installed_scaffold_creator_is_self_contained(self):
         with tempfile.TemporaryDirectory(prefix="threejs-package-") as directory:
