@@ -28,6 +28,7 @@ ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
 RESOURCE_DIRS = ("references", "scripts", "assets")
+INLINE_SKILL_NAME = re.compile(r"`(\$?)([a-z0-9][a-z0-9-]*)`")
 LINK_START = re.compile(
     r"""
     (?: \]\(                                  # inline link or image
@@ -255,7 +256,7 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
         # $name for unprefixed skills or references to a new family.
         families = {name.split("-", 1)[0] for name in known_skills if "-" in name}
         projects = None
-        for explicit, token in re.findall(r"`(\$?)([a-z0-9][a-z0-9-]*)`", prose):
+        for explicit, token in INLINE_SKILL_NAME.findall(prose):
             if token in known_skills:
                 continue
             family, separator, _ = token.partition("-")

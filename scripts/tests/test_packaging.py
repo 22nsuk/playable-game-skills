@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -31,10 +32,22 @@ REQUIRED_THREEJS_SKILLS = {
 }
 NOISE = {".DS_Store", "__pycache__", "node_modules", "dist", "artifacts", "test-results", "coverage", "playwright-report"}
 
+# Prompt forms in the README also allow "Use name", $name and /name.
+SKILL_CALL = re.compile(
+    r"(?:(?:^|[\s`])[$/]|[\[(]\$|(?i:\b(?:use|load|invoke|call))\s+)"
+    r"([a-z0-9][a-z0-9-]*)(?![\w/-]|\.\w)"
+)
 
-def external_skill_paths(document, installed, siblings):
-    """Resolve links from their containing document, even when the sibling is absent."""
-    for path in validator.referenced_paths(document.read_text(encoding="utf-8")):
+
+def external_skill_dependencies(document, installed, siblings):
+    """Check named calls and resolve links against the original pack's inventory."""
+    markdown = document.read_text(encoding="utf-8")
+    prose = validator.strip_fenced_blocks(markdown)
+    names = {name for _, name in validator.INLINE_SKILL_NAME.findall(prose)}
+    names.update(SKILL_CALL.findall(prose))
+    yield from sorted(names & siblings)
+
+    for path in validator.referenced_paths(markdown):
         if not path or Path(path).anchor or urlsplit(path).scheme:
             continue
         target = Path(os.path.normpath(document.parent / path))
@@ -106,14 +119,39 @@ class PackagingTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-            # The isolated CLI cannot distinguish an uninstalled sibling from a project folder.
+            # The isolated CLI cannot discover other skill families in the original pack.
             siblings = {
                 p.parent.name for p in SKILLS.glob("*/SKILL.md")
                 if p.is_file() and not p.parent.name.startswith(".") and p.parent.name != installed.name
             }
             for document in installed.rglob("*.md"):
-                for path in external_skill_paths(document, installed, siblings):
-                    self.fail(f"{document.relative_to(installed)} depends on {path}")
+                for dependency in external_skill_dependencies(document, installed, siblings):
+                    self.fail(f"{document.relative_to(installed)} depends on {dependency}")
+
+    def test_standalone_skill_detects_named_sibling_calls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            installed = Path(directory) / "game-design"
+            (installed / "references").mkdir(parents=True)
+            sibling = "threejs-gameplay-systems"
+            siblings = {sibling, "router"}
+            for document in (installed / "SKILL.md", installed / "references/notes.md"):
+                for text, expected in (
+                    (f"Use `{sibling}` first.", [sibling]),
+                    (f"Use {sibling} for implementation.", [sibling]),
+                    (f"Load {sibling}.", [sibling]),
+                    ("Invoke `$router`.", ["router"]),
+                    ("Use $router.", ["router"]),
+                    ("Run `/router`.", ["router"]),
+                    (f"Call /router then use `{sibling}`.", ["router", sibling]),
+                    ("Use `game-design`, $game-design and `my-game`.", []),
+                    ("The router is optional. Use `router-tools` and $router-tools.", []),
+                    ("Use router/assets/icon.png.", ["router/assets/icon.png"]),
+                    ("Use router.md, [guide](https://example.org/router) and [site](/router).", []),
+                    (f"```text\nUse `{sibling}` and $router.\n```", []),
+                ):
+                    with self.subTest(document=document, text=text):
+                        document.write_text(text, encoding="utf-8")
+                        self.assertEqual(list(external_skill_dependencies(document, installed, siblings)), expected)
 
     def test_relative_skill_links_follow_the_document_location(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -137,7 +175,7 @@ class PackagingTests(unittest.TestCase):
             ):
                 with self.subTest(document=document, link=link):
                     document.write_text(link, encoding="utf-8")
-                    self.assertEqual(list(external_skill_paths(document, installed, siblings)), expected)
+                    self.assertEqual(list(external_skill_dependencies(document, installed, siblings)), expected)
 
     def test_installed_scaffold_creator_is_self_contained(self):
         with tempfile.TemporaryDirectory(prefix="threejs-package-") as directory:
