@@ -16,7 +16,7 @@ Use the project's supported launch and capture tools. Confirm that the expected 
 
 ## Optional structured handoff
 
-Create a fresh UTF-8 plan such as `artifacts/qa.json` before running. Keep blocked cases in the plan. Give every pass a new `runId`, especially after changes. Use a distinct check ID per viewport, behavior and target. Both IDs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, hyphens or underscores. Use a commit plus a working-tree label, build number or content identifier for `revision`.
+Create a fresh UTF-8 plan such as `artifacts/qa.json` before running. Keep blocked cases in the plan. Give every pass a new `runId`, especially after changes. Use a distinct check ID per viewport, behavior and target. Both IDs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, hyphens or underscores. Both become directory names, so exclude the [Windows device names](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) `con`, `prn`, `aux`, `nul`, `com1` through `com9` and `lpt1` through `lpt9` on every platform. Use a commit plus a working-tree label, build number or content identifier for `revision`.
 
 ```json
 {

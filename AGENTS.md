@@ -4,6 +4,8 @@ For game tasks where the engine, target project, runtime or scope needs selectio
 
 For gameplay design or critique, use `skills/game-design/SKILL.md` across engines. A design-only request ends with the requested plan or critique. New builds and substantial redesigns carry the same loop contract into implementation and QA.
 
+For confirmed Godot 4.x GDScript work, use `skills/godot4-gdscript/SKILL.md`. Preserve the project's version, active scene and scripting language. Keep Godot 3, C# and migration tasks on their own project workflows. Use the optional Night Ferry example only in a new destination. Keep headless rule results, rendered input and exported build evidence separate.
+
 For broad requests to build, upgrade, polish, or finish a Three.js browser game, start from `skills/threejs-game-director/SKILL.md`. It routes work across the specialist skills. A focused request can go directly to the relevant specialist.
 
 The same skill pack serves Codex, Claude Code, and Antigravity. Keep skills in `skills/<name>/` with matching frontmatter and `agents/openai.yaml`. Installation and validation discover skills independently of engine and prefix. The user's requested scope, art style, constraints, and prior decisions take precedence over skill defaults. Use the runner's available tools.
@@ -23,7 +25,7 @@ The same skill pack serves Codex, Claude Code, and Antigravity. Keep skills in `
 
 ## Quality Bar
 
-The full bar lives in `skills/threejs-game-director/SKILL.md`. In short:
+For Three.js browser games the full bar lives in `skills/threejs-game-director/SKILL.md`. In short:
 
 - A playable loop comes first — a static scene is not done. Broad game creation starts from a design brief, core loop contract, and level, encounter, or board plan. Verify the genre's actual decision cadence and applicable outcomes; do not invent timers, scores, or loss for untimed or open-ended play.
 - The user's own words set the scope. A small arcade game is not a request for the premium pipeline; "premium", "AAA", "polished", "release-ready", or "less basic" is, and at that bar a first playable slice is not finished.

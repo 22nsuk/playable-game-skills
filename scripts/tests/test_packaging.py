@@ -30,7 +30,7 @@ REQUIRED_THREEJS_SKILLS = {
     "threejs-image-generator",
     "threejs-audio-generator",
 }
-NOISE = {".DS_Store", "__pycache__", "node_modules", "dist", "artifacts", "test-results", "coverage", "playwright-report"}
+NOISE = {".DS_Store", ".godot", "__pycache__", "node_modules", "dist", "artifacts", "test-results", "coverage", "playwright-report"}
 
 # Prompt forms in the README also allow "Use name", $name and /name.
 SKILL_CALL = re.compile(
@@ -70,6 +70,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn("game-router", names)
         self.assertIn("game-design", names)
         self.assertIn("game-qa", names)
+        self.assertIn("godot4-gdscript", names)
         for name in sorted(names):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
@@ -77,6 +78,8 @@ class PackagingTests(unittest.TestCase):
             "game-design/references/genre-design.md",
             "game-qa/references/runtime-evidence.md",
             "game-qa/scripts/check_qa.py",
+            "godot4-gdscript/references/verification.md",
+            "godot4-gdscript/references/night-ferry.md",
             "threejs-gameplay-systems/references/genre-design.md",
             "threejs-gameplay-systems/references/game-feel.md",
             "threejs-gameplay-systems/assets/threejs-vite-game/package.json",
@@ -112,8 +115,8 @@ class PackagingTests(unittest.TestCase):
         expected = {f"OK   {entry.parent.name}" for entry in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(expected, set(process.stdout.splitlines()))
 
-    def test_shared_skills_validate_without_siblings(self):
-        for name in ("game-design", "game-qa"):
+    def test_standalone_skills_validate_without_siblings(self):
+        for name in ("game-design", "game-qa", "godot4-gdscript"):
             with self.subTest(skill=name), tempfile.TemporaryDirectory() as directory:
                 self.check_standalone(Path(directory), name)
 
@@ -211,6 +214,7 @@ class PackagingTests(unittest.TestCase):
             for name, executable, relative in (
                 ("game-router", sys.executable, "scripts/route.py"),
                 ("game-qa", sys.executable, "scripts/check_qa.py"),
+                ("godot4-gdscript", sys.executable, "scripts/create_game.py"),
                 ("threejs-game-director", sys.executable, "scripts/check_evidence.py"),
                 ("threejs-3d-generator", sys.executable, "scripts/threejs_3d_asset.py"),
                 ("threejs-audio-generator", sys.executable, "scripts/threejs_audio_asset.py"),

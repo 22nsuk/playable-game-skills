@@ -28,9 +28,17 @@ Choose the smallest workflow that delivers the requested outcome. Carry it out u
 
 For **none** and **advice** stop routing after classification. For **design**, use the **design** route with `game-design` even if no engine is chosen. Resolve an ambiguous existing game first when the design depends on it.
 
-For **playtest** and **verify**, choose the **qa** route. List `game-qa` first for all engines. Append `threejs-qa-release` only for a confirmed Three.js web game. Use the project's own checks on all other targets. The same QA list goes last for edits with an explicit QA request. For an unresolved choice between these workflows, **resolve** first.
+For **playtest** and **verify**, choose the **qa** route. List `game-qa` first for all engines. Append `threejs-qa-release` for a confirmed Three.js web game or `godot4-gdscript` for a confirmed Godot 4 GDScript game. Use the project's own checks on other targets. For an unresolved choice between the Three.js browser and project workflows, **resolve** first.
 
-For other work on native targets, headless engines and games outside Three.js, use the **project** workflow. For **build**, start with `game-design`, reusing the original loop for a port, then implement with the project's own tools or an available matching skill. For edits and upgrades, start with the project itself and list only explicitly requested QA, if any, for edits. Consult `game-design` when a change requires new rules. At verification time use `game-qa` on each target. Never substitute a Three.js scaffold or browser run for missing support.
+For **Godot**, inspect the target scene's attached scripts, engine version and project instructions. Use the **godot** route only for Godot 4.x GDScript work, including web exports. For a new Godot 4 game or separate port, default to GDScript when the language choice is open. For existing games require evidence of both version and language. A project.godot file alone is insufficient. Keep Godot 3, C#, unknown versions or languages, and in-place major migrations on **project** unless the specific task is confirmed to fit the Godot 4 GDScript workflow.
+
+| Godot 4 GDScript intent | Route | Skills in order |
+| --- | --- | --- |
+| build, including a separate port | godot | `game-design`, `godot4-gdscript` |
+| upgrade or edit | godot | `godot4-gdscript`, then `game-qa` only for explicitly requested QA alongside an edit |
+| playtest, verify | qa | `game-qa`, `godot4-gdscript` for verification only |
+
+For remaining work on native targets, headless engines and games outside Three.js, use the **project** workflow. For **build**, start with `game-design`, reusing the original loop for a port, then implement with the project's own tools or an available matching skill. For edits and upgrades, start with the project itself and list only explicitly requested QA, if any, for edits. Consult `game-design` when a change requires new rules. At verification time use `game-qa` on each target. Never substitute a Three.js scaffold or browser run for missing support.
 
 For a confirmed **Three.js web game** use these routes. A directly requested, applicable specialist can be used without a routing round trip.
 
@@ -58,6 +66,7 @@ For a reproducible decision after interpreting the request, run the bundled help
 
 ```sh
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus ui qa
+python3 scripts/route.py --intent build --engine godot4-gdscript --runtime native
 ```
 
-Use one identified project per call for project-specific work. A standalone design needs only `--intent design`. Pass the actual engine name (threejs for Three.js), runtime web, native (including desktop, simulator and device) or headless (engine logic without a rendered player), and only the relevant focus keys from the first word of each row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.
+Use one identified project per call for project-specific work. A standalone design needs only `--intent design`. Pass threejs for Three.js, godot4-gdscript for the supported Godot workflow, godot for other Godot targets, or the actual engine name. Pass runtime web, native (including desktop, simulator and device) or headless (engine logic without a rendered player). For edits select only relevant focus keys from the first word of each focus row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.
