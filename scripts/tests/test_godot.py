@@ -71,10 +71,19 @@ class GodotTests(unittest.TestCase):
     @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
     def test_rendered_play_and_capture(self):
         capture = self.root / "active play.png"
-        command = [*self.engine("--audio-driver", "Dummy"), "--", capture]
-        self.assert_playthrough(command)
+        command = [*self.engine("--audio-driver", "Dummy"), "--"]
+        self.assert_playthrough([*command, capture])
         image = capture.read_bytes()
         self.assertTrue(image.startswith(b"\x89PNG\r\n\x1a\n"))
         self.assertGreater(len(image), 1024)
-        self.command(*command, status=2)
+        self.command(*command, capture, status=2)
         self.assertEqual(capture.read_bytes(), image)
+
+        # The rules still advance when the board never repaints.
+        script = self.game / "main.gd"
+        script.write_text(script.read_text(encoding="utf-8").replace("queue_redraw()", "pass"),
+                          encoding="utf-8")
+        frozen = self.root / "frozen.png"
+        output = self.command(*command, frozen, status=1)
+        self.assertIn("Expected ferry to move on screen", output)
+        self.assertNotIn("PASS Night Ferry", output)

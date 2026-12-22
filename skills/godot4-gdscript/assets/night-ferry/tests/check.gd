@@ -28,6 +28,16 @@ func press(code: Key) -> void:
 		await process_frame
 
 
+func shows_ferry(frame: Image, cell: Vector2i) -> bool:
+	# Sample inside the sail and hull, away from antialiased edges and the wake.
+	var center: Vector2 = game.ORIGIN + Vector2(cell) * game.STEP
+	var transform: Transform2D = game.get_global_transform_with_canvas()
+	var sail := frame.get_pixelv(Vector2i(transform * (center + Vector2(-7, -2))))
+	var hull := frame.get_pixelv(Vector2i(transform * (center + Vector2(0, 10))))
+	return sail.r > 0.8 and sail.g > 0.8 and sail.b > 0.8 \
+		and hull.r > 0.8 and hull.g < 0.7 and hull.b < 0.6
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 1 or (args.size() == 1 and (
@@ -41,6 +51,13 @@ func run() -> void:
 	game = scene.instantiate()
 	root.add_child(game)
 	await process_frame
+	var start := Vector2i(0, 2)
+	var destination := Vector2i(2, 1)
+	if args.size() == 1:
+		await RenderingServer.frame_post_draw
+		var initial := root.get_texture().get_image()
+		check(initial != null and not initial.is_empty() and shows_ferry(initial, start)
+			and not shows_ferry(initial, destination), "Expected ferry at launch")
 	await press(KEY_LEFT)
 	check(game.voyage.wake.is_empty() and game.blocked, "Edge must block input")
 	await press(KEY_RIGHT)
@@ -54,6 +71,8 @@ func run() -> void:
 	if args.size() == 1:
 		await RenderingServer.frame_post_draw
 		var frame := root.get_texture().get_image()
+		check(frame != null and not frame.is_empty() and shows_ferry(frame, destination)
+			and not shows_ferry(frame, start), "Expected ferry to move on screen")
 		check(frame != null and not frame.is_empty() and frame.save_png(args[0]) == OK,
 			"Could not save active play")
 
