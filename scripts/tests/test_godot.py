@@ -1,4 +1,4 @@
-"""Exercise an isolated Godot starter. Set GODOT_BIN for the real engine tests."""
+"""Exercise isolated Godot starters. Set GODOT_BIN for the real engine tests."""
 
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -14,6 +14,7 @@ import unittest
 SKILL = Path(__file__).resolve().parents[2] / "skills/godot4-gdscript"
 GODOT = os.environ.get("GODOT_BIN")
 GODOT_DATA_ENV = {"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_DATA_HOME")
+REALTIME = ("realtime-2d", "realtime-3d")
 
 
 class GodotTests(unittest.TestCase):
@@ -23,7 +24,7 @@ class GodotTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.installed = self.root / "pack" / SKILL.name
         shutil.copytree(SKILL, self.installed)
-        self.game = self.root / "Sample Game"
+        self.game = self.root / "night-ferry"
         self.create = [sys.executable, "-B", "-S", str(self.installed / "scripts/create_game.py")]
 
     def execute(self, *args):
@@ -55,15 +56,43 @@ class GodotTests(unittest.TestCase):
         self.command(*self.create, source / "recursive", status=2)
         self.assertFalse((source / "recursive").exists())
 
-    def engine(self, *args):
-        self.command(*self.create, self.game)
-        self.assertTrue(self.command(GODOT, "--version").startswith("4."))
-        return [GODOT, *args, "--path", self.game, "--script", "res://tests/check.gd"]
+    def test_template_selection(self):
+        for template in REALTIME:
+            with self.subTest(template=template):
+                dest = self.root / template
+                self.command(*self.create, "--template", template, dest)
+                source = self.installed / "assets" / template
+                for name in ("project.godot", "main.tscn", "main.gd", "tests/check.gd"):
+                    self.assertEqual((source / name).read_bytes(), (dest / name).read_bytes())
+                self.command(*self.create, "--template", template, dest, status=2)
+        self.command(*self.create, "--template", "../night-ferry", self.game, status=2)
+        self.assertFalse(self.game.exists())
+        nested = self.installed / "assets/night-ferry/another"
+        self.command(*self.create, "--template", "realtime-2d", nested, status=2)
+        self.assertFalse(nested.exists())
 
-    def assert_playthrough(self, command):
+    def engine(self, *args, template="night-ferry"):
+        game = self.root / template
+        self.command(*self.create, "--template", template, game)
+        self.assertTrue(self.command(GODOT, "--version").startswith("4."))
+        return [GODOT, *args, "--path", game, "--script", "res://tests/check.gd"]
+
+    def assert_playthrough(self, command, title="Night Ferry"):
         output = self.command(*command)
         self.assertNotIn("ERROR:", output)
-        self.assertIn("PASS Night Ferry", output)
+        self.assertIn(f"PASS {title}", output)
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN to an absolute Godot 4 executable path")
+    def test_realtime_physics(self):
+        for template in REALTIME:
+            with self.subTest(template=template):
+                self.assert_playthrough(self.engine("--headless", template=template), template)
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_realtime_rendered(self):
+        for template in REALTIME:
+            with self.subTest(template=template):
+                self.assert_playthrough(self.engine("--audio-driver", "Dummy", template=template), template)
 
     @unittest.skipUnless(GODOT, "set GODOT_BIN to an absolute Godot 4 executable path")
     def test_headless_rules_and_broken_controls(self):

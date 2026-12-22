@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1_main"]
+[ext_resource type="Script" path="res://view.gd" id="2_view"]
+
+[sub_resource type="RectangleShape2D" id="Runner"]
+size = Vector2(32, 36)
+
+[sub_resource type="RectangleShape2D" id="Goal"]
+size = Vector2(24, 84)
+
+[node name="Sunskip" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Runner" type="CharacterBody2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Runner"]
+shape = SubResource("Runner")
+
+[node name="Flag" type="Area2D" parent="."]
+position = Vector2(870, 244)
+collision_layer = 4
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Flag"]
+shape = SubResource("Goal")
+
+[node name="View" type="Node2D" parent="."]
+script = ExtResource("2_view")

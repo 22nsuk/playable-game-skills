@@ -4,7 +4,7 @@ For game tasks where the engine, target project, runtime or scope needs selectio
 
 For gameplay design or critique, use `skills/game-design/SKILL.md` across engines. A design-only request ends with the requested plan or critique. New builds and substantial redesigns carry the same loop contract into implementation and QA.
 
-For confirmed Godot 4.x GDScript work, use `skills/godot4-gdscript/SKILL.md`. Preserve the project's version, active scene and scripting language. Keep Godot 3, C# and migration tasks on their own project workflows. Use the optional Night Ferry example only in a new destination. Keep headless rule results, rendered input and exported build evidence separate.
+For confirmed Godot 4.x GDScript work, use `skills/godot4-gdscript/SKILL.md`. Preserve the project's version, active scene and scripting language. Keep Godot 3, C# and migration tasks on their own project workflows. Use the optional puzzle, real-time 2D or 3D examples only in a new destination. Godot AI MCP is optional. Match the editor to the requested project before using it. Keep headless rules, rendered input and exported build evidence separate.
 
 For broad requests to build, upgrade, polish, or finish a Three.js browser game, start from `skills/threejs-game-director/SKILL.md`. It routes work across the specialist skills. A focused request can go directly to the relevant specialist.
 

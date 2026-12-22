@@ -346,5 +346,29 @@
     "prompt": "같은 저장소에 Godot 4 GDScript 게임 두 개가 있어. 어느 쪽인지 정하지 않았는데 저장 기능을 고쳐줘.",
     "input": null,
     "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r59", "kind": "combo",
+    "prompt": "Godot 4로 키보드로 점프하는 실시간 2D 데스크톱 게임을 새로 만들어 줘. 플러그인은 설치하지 마.",
+    "input": {"intent": "build", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "build", "route": "godot", "skills": ["game-design", "godot4-gdscript"]}
+  },
+  {
+    "id": "r60", "kind": "should",
+    "prompt": "Fix camera-relative 3D movement in the existing Godot 4.3 GDScript player. No MCP or version upgrades.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["godot4-gdscript"]}
+  },
+  {
+    "id": "r61", "kind": "combo",
+    "prompt": "Playtest pause and retry in fox/, our Godot 4.7 GDScript desktop game, through Godot AI MCP. Report only.",
+    "input": {"intent": "playtest", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa", "godot4-gdscript"]}
+  },
+  {
+    "id": "r62", "kind": "near-miss",
+    "prompt": "Godot AI MCP에 Godot 4 GDScript 게임 두 개가 연결됐고 하나가 활성 상태야. 어느 게임을 볼지 미정인데 점프를 플레이테스트해 줘.",
+    "input": null,
+    "expected": {"intent": "playtest", "route": "resolve", "skills": []}
   }
 ]

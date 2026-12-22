@@ -1,0 +1,51 @@
+; Foxglove Isles — Godot 4 GDScript
+config_version=5
+
+[application]
+
+config/name="Foxglove Isles"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.0", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[input]
+
+left={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":65)]
+}
+right={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":68)]
+}
+forward={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":87)]
+}
+back={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":83)]
+}
+jump={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":32)]
+}
+pause={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":80)]
+}
+retry={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":82)]
+}
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

@@ -22,9 +22,11 @@ Use a project root containing project.godot. When the project requires imported 
 | Motion | Record a moving sequence at normal simulation speed. Check transitions, collisions, camera and feedback timing. A still alone cannot verify motion. |
 | Export or release | Check version-matched templates and an existing export preset. Only for an authorized build, use `godot --headless --path ./game --export-release "Preset Name" /absolute/new/output` with the correct platform filename and a prepared directory. Test the actual output separately. Keep signing material private and avoid publication. |
 
-Use a clean profile for destructive transitions. Verify a successful action, rejected or cancelled input, subsequent action, applicable failure, retry and continuity against the design. Inspect for runtime errors even on exit 0. Preserve the original failing observation. Stop any test processes you started.
+Project copies with the same name can share `user://` saves and rotating logs. Use an isolated profile for automated or destructive tests. Give each Godot child process a fresh temporary data directory via `XDG_DATA_HOME` on Linux, `APPDATA` on Windows or `HOME` on macOS. Keep the parent environment intact. Verify a successful action, rejected or cancelled input, subsequent action, applicable failure, retry and continuity against the design. Inspect for runtime errors even on exit 0. Preserve the original failing observation. Stop any test processes you started.
 
 For automated input, [Input.parse_input_event](https://docs.godotengine.org/en/4.5/classes/class_input.html#class-input-method-parse-input-event) sends simulated events through the engine. Distinguish that from physical device or OS input. For in-engine captures wait for [frame_post_draw](https://docs.godotengine.org/en/4.5/classes/class_renderingserver.html#class-renderingserver-signal-frame-post-draw) before reading the viewport texture. Never infer visual quality from a headless test. If an optional editor integration is available, check whether it saves files before launch and wait for live scene and capture readiness. Use the CLI or manual checks when no integration is available.
+
+For held controls and camera movement, use the [real-time checks](realtime.md). For editor input and game capture, use [Godot AI MCP](godot-ai.md) only when available and authorized.
 
 ## Evidence handoff
 

@@ -80,6 +80,8 @@ class PackagingTests(unittest.TestCase):
             "game-qa/scripts/check_qa.py",
             "godot4-gdscript/references/verification.md",
             "godot4-gdscript/references/night-ferry.md",
+            "godot4-gdscript/references/realtime.md",
+            "godot4-gdscript/references/godot-ai.md",
             "threejs-gameplay-systems/references/genre-design.md",
             "threejs-gameplay-systems/references/game-feel.md",
             "threejs-gameplay-systems/assets/threejs-vite-game/package.json",
@@ -215,6 +217,7 @@ class PackagingTests(unittest.TestCase):
                 ("game-router", sys.executable, "scripts/route.py"),
                 ("game-qa", sys.executable, "scripts/check_qa.py"),
                 ("godot4-gdscript", sys.executable, "scripts/create_game.py"),
+                ("godot4-gdscript", sys.executable, "scripts/probe_editor.py"),
                 ("threejs-game-director", sys.executable, "scripts/check_evidence.py"),
                 ("threejs-3d-generator", sys.executable, "scripts/threejs_3d_asset.py"),
                 ("threejs-audio-generator", sys.executable, "scripts/threejs_audio_asset.py"),
@@ -222,7 +225,7 @@ class PackagingTests(unittest.TestCase):
                 ("threejs-qa-release", "node", "scripts/inspect-threejs-canvas.mjs"),
             ):
                 with self.subTest(skill=name):
-                    installed = temp / name
+                    installed = temp / Path(relative).stem / name
                     shutil.copytree(SKILLS / name, installed)
                     process = subprocess.run(
                         [executable, str(installed / relative), "--help"],

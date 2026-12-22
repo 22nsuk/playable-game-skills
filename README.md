@@ -1,6 +1,6 @@
 # Three.js Game Skills
 
-Self-contained game development skills for Codex, Claude Code, and Antigravity. Start with [game-router](skills/game-router/SKILL.md) when the project, engine, runtime or scope needs selection. The pack includes a Three.js browser production workflow and a [Godot 4 GDScript skill](skills/godot4-gdscript/SKILL.md) with a playable 2D starter. For other engines and native targets, the router uses the project's own tools and any matching skills available to the agent.
+Self-contained game development skills for Codex, Claude Code, and Antigravity. Start with [game-router](skills/game-router/SKILL.md) when the project, engine, runtime or scope needs selection. The pack includes a Three.js browser production workflow and a [Godot 4 GDScript skill](skills/godot4-gdscript/SKILL.md) with playable puzzle, real-time 2D and 3D starters and optional Godot AI MCP support. For other engines and native targets, the router uses the project's own tools and any matching skills available to the agent.
 
 The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated Three.js games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
 
@@ -94,7 +94,7 @@ For a design request, expect a plan or critique and proposed playtest criteria. 
 
 When upgrading an existing installation, refresh the router and affected specialists together with `game-design`, `game-qa` and `godot4-gdscript`. The local installer skips existing folders by default. Review local changes before using `--force`.
 
-For an existing Godot 4 GDScript game, try `Use godot4-gdscript to fix pause and resume in harbor/. Keep Godot 4.3 and test the existing scene.` For a fresh example, see [Night Ferry](#godot-4-gdscript).
+For an existing Godot 4 GDScript game, try `Use godot4-gdscript to fix pause and resume in harbor/. Keep Godot 4.3 and test the existing scene.` For new examples, see [Godot starters](#godot-4-gdscript).
 
 For a known Three.js browser game, you can start directly with the director:
 
@@ -273,15 +273,30 @@ A failed, blocked, mismatched or missing result prevents a successful coverage c
 
 ### Godot 4 GDScript
 
-The skill guides existing 2D and 3D projects and includes [Night Ferry](skills/godot4-gdscript/references/night-ferry.md), a small desktop puzzle with no plugins or external assets. Installing the skill does not install Godot. Use a matching Godot 4 executable in place of `godot` if needed. Run these commands from the repository with a new destination.
+For existing projects, keep the active scene, engine version and input map. The [real-time guide](skills/godot4-gdscript/references/realtime.md) covers 2D and 3D movement, collisions, camera-relative controls, pause and retry. Choose one self-contained desktop example for a new directory. Use a matching Godot 4 executable. The pack installs neither Godot nor plugins.
+
+| Starter | Goal | Keyboard |
+| --- | --- | --- |
+| [Night Ferry](skills/godot4-gdscript/references/night-ferry.md) (default) | Collect three lanterns and dock without crossing your wake | Arrow keys |
+| Sunskip (real-time 2D) | Jump across three gaps to the sun flag | A/D or left/right arrows and Space |
+| Foxglove Isles (real-time 3D) | Cross the lagoon and touch the sun | WASD and Space |
+
+Press R to retry. The real-time examples also use P to pause or resume.
 
 ```sh
 python3 skills/godot4-gdscript/scripts/create_game.py ../night-ferry
-godot --headless --path ../night-ferry --script res://tests/check.gd
-godot --path ../night-ferry
+python3 skills/godot4-gdscript/scripts/create_game.py --template realtime-2d ../sunskip
+python3 skills/godot4-gdscript/scripts/create_game.py --template realtime-3d ../foxglove
+
+# Substitute the chosen directory for ../sunskip
+godot --headless --path ../sunskip --script res://tests/check.gd
+godot --path ../sunskip --script res://tests/check.gd
+godot --path ../sunskip
 ```
 
-Use the arrow keys to collect three lanterns without crossing your wake, then reach the flag. Press R to restart. The creator refuses existing destinations. For existing games, follow the project's own layout and commands. The example's tests belong to the example.
+The creator refuses existing destinations. Direct Godot commands use your current profile, so isolate user data for repeatable tests. The repository tests do this per process.
+
+[Optional Godot AI MCP](skills/godot4-gdscript/references/godot-ai.md) adds project-specific editor inspection, live input and game captures. Use an authorized connection with a matching editor. New Godot AI v4 installs need Godot 4.7+ in the 4.x series. For an older project, keep its engine and use the CLI. The optional [editor probe](skills/godot4-gdscript/scripts/probe_editor.py) requires a separate environment with the matching Godot AI package. Ordinary setup and CI require no MCP server.
 
 Keep [headless checks, rendered input and exports](skills/godot4-gdscript/references/verification.md) separate. A web export still uses the Godot workflow. In the optional routing CLI, use `--engine godot4-gdscript` for a confirmed match, and `--engine godot` for other Godot workflows.
 
@@ -384,7 +399,7 @@ npm run validate:skills
 npm run test:helpers
 ```
 
-The Godot engine tests run when `GODOT_BIN` points to an absolute Godot 4 executable and a display is available. Without the variable, only the engine-dependent tests are skipped. CI verifies the downloaded Linux archives and runs both headless and rendered tests under Xvfb on Godot 4.0.4 and 4.5.1. To run locally on Linux with Xvfb installed, use `GODOT_BIN=/absolute/path/to/godot xvfb-run -a python3 -B -m unittest -v scripts.tests.test_godot`.
+The Godot engine tests run when `GODOT_BIN` points to an absolute Godot 4 executable and a display is available. Without the variable, only the engine-dependent tests are skipped. CI verifies the downloaded Linux archives and runs both headless and rendered tests under Xvfb on Godot 4.0.4, 4.5.1 and 4.7. The editor probe's selection checks run offline. Live MCP testing requires a separate editor session. To run locally on Linux with Xvfb installed, use `GODOT_BIN=/absolute/path/to/godot xvfb-run -a python3 -B -m unittest -v scripts.tests.test_godot`.
 
 Check a newly generated Three.js scaffold outside the skills directory:
 
