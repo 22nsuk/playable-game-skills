@@ -23,6 +23,32 @@ export function readRelayHud(selector) {
       !hasContainment(root) && !hasContainment(body);
   }
 
+  function establishesContainingBlock(css, position) {
+    const absolute = position === 'absolute';
+    if (absolute && css.position !== 'static') return true;
+    if (css.contentVisibility === 'auto' || /\b(layout|paint|strict|content)\b/.test(css.contain)) return true;
+
+    const effects = ['transform', 'translate', 'rotate', 'scale', 'perspective',
+      'filter', 'backdrop-filter', 'offset-path'];
+    if (css.transformStyle === 'preserve-3d' || effects.some(prop => css.getPropertyValue(prop) !== 'none')) {
+      return true;
+    }
+    return css.willChange.split(/,\s*/).some(prop => effects.includes(prop) ||
+      prop === 'transform-style' || prop === 'contain' || (absolute && prop === 'position'));
+  }
+
+  function containingBlock(box, position) {
+    // CSSOM View also returns body and effective zoom boundaries as offset
+    // parents. Only those ambiguous results need a containing-block search.
+    const parent = box.offsetParent;
+    if (!parent || (parent !== document.body && parent.currentCSSZoom === box.currentCSSZoom)) return parent;
+    for (let ancestor = parent; ancestor; ancestor = ancestor.parentElement) {
+      const css = getComputedStyle(ancestor);
+      if (css.display !== 'contents' && establishesContainingBlock(css, position)) return ancestor;
+    }
+    return null;
+  }
+
   function clipBounds(box) {
     // Client geometry excludes borders and scrollbars. Map it from layout
     // units to the same viewport coordinates as the text, including HUD scale.
@@ -51,10 +77,9 @@ export function readRelayHud(selector) {
       if (hasBox && (css.opacity === '0' || css.contentVisibility === 'hidden')) return false;
 
       // Follow the containing block for overflow. Check opacity on the full DOM path.
-      // Chromium reports a null offsetParent for viewport-fixed elements.
       if (box !== nextClip) continue;
       const positioned = hasBox && (css.position === 'absolute' || css.position === 'fixed');
-      nextClip = positioned ? box.offsetParent : box.parentElement;
+      nextClip = positioned ? containingBlock(box, css.position) : box.parentElement;
       // Ordinary inline text has no client area and does not clip overflow.
       if (!hasBox || css.display === 'inline' || box === document.documentElement) continue;
       if (css.overflowX === 'visible' && css.overflowY === 'visible') continue;

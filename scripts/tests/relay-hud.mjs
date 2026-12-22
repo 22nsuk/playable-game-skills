@@ -53,7 +53,17 @@ test('Relay HUD visibility agrees with painted digits at overflow edges', async 
 
   for (const [name, rule, visible] of [
     ['body overflow propagates to viewport', '', true],
-    ['root overflow keeps body clipping local', 'html { overflow: hidden }', false],
+    ['relative body clips the absolute digit', 'html { overflow: hidden }', false],
+    ['static body is only the offset parent', 'html { overflow: hidden } body { position: static }', true],
+    ['transformed static body clips the absolute digit',
+      'html { overflow: hidden } body { position: static; transform: translateZ(0) }', false],
+    ['style containment alone leaves the digit viewport-relative',
+      'body { position: static; contain: style }', true],
+    ['layout containment establishes the containing block',
+      'body { position: static; contain: layout }', false],
+    ['fixed digit escapes relative body', 'html { overflow: hidden } span { position: fixed }', true],
+    ['fixed digit stays inside transformed body',
+      'html { overflow: hidden } body { transform: translateZ(0) } span { position: fixed }', false],
     ['both root axes must be visible', 'html { overflow-y: clip }', false],
     ['root containment prevents propagation', 'html { contain: layout }', false],
     ['body size container prevents propagation', 'body { container-type: inline-size }', false],
@@ -69,6 +79,32 @@ test('Relay HUD visibility agrees with painted digits at overflow edges', async 
           ${rule}
         </style>
         <span id="score-value">7</span>
+      `);
+      await checkDigit(visible);
+    });
+  }
+
+  // A zoom boundary can also be an offset parent without establishing the
+  // containing block. The outer clip must still apply after skipping it.
+  for (const [name, rule, visible] of [
+    ['absolute digit escapes zoom boundary', '', true],
+    ['relative zoom boundary clips absolute digit', 'div { position: relative }', false],
+    ['opacity hint does not establish a containing block', 'div { will-change: opacity }', true],
+    ['filter hint establishes a containing block', 'div { will-change: opacity, filter }', false],
+    ['outer containing block still clips', 'main { width: 72px }', false],
+    ['opacity still applies between containing blocks', 'div { opacity: 0 }', false],
+    ['fixed digit escapes positioned zoom boundary', 'div { position: relative } span { position: fixed }', true],
+  ]) {
+    await t.test(name, async () => {
+      await page.setContent(`<!doctype html>
+        <style>
+          body { margin: 0; background: black; pointer-events: none }
+          main { transform: translateZ(0); overflow: hidden; width: 240px }
+          div { width: 48px; height: 64px; overflow: hidden }
+          span { zoom: 1.25; position: absolute; left: 96px; top: 8px; color: white; font: 32px/1 sans-serif }
+          ${rule}
+        </style>
+        <main><div><span id="score-value">7</span></div></main>
       `);
       await checkDigit(visible);
     });
