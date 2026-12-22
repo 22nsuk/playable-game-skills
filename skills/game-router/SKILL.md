@@ -10,7 +10,8 @@ Choose the smallest workflow that delivers the requested outcome. Carry it out u
 ## Classify the request
 
 - **none** — For a non-game task, continue with ordinary tools or the relevant non-game skill. A WebGL viewer, a scoreboard website or a game-themed illustration alone does not establish a game task.
-- **advice** — For comparisons, design, planning or explanation only, answer at that level. Leave files, installations and asset jobs alone.
+- **advice** — Answer engine comparisons, technical planning and explanations directly. Leave files, installations and asset jobs alone.
+- **design** — For a gameplay design or critique as the deliverable, use `game-design` for rules, balance, loops, progression, levels or encounters. Stop with the requested design. If implementation is also requested, classify by the build, upgrade or edit instead.
 - **playtest** — Exercise the requested behavior with real input in the existing game and report observations or blockers. **verify** covers a requested build or release check. Neither authorizes repairs, scaffolding or deployment.
 - **edit** — Keep focused changes narrow, even in a premium project. Include relevant checks. A request to reproduce and fix a bug includes the fix.
 - **build** or **upgrade** — Classify by the destination project. Creating a game or a separate port is a build, even with an existing source game. Broad changes to an existing target, including in-place migration and preparing the whole game to ship, are upgrades. Keep the requested quality bar and prior decisions.
@@ -25,13 +26,15 @@ Choose the smallest workflow that delivers the requested outcome. Carry it out u
 
 ## Choose a workflow
 
-For **none** and **advice** stop routing after classification. For other tasks, use the **project** workflow for native targets and engines without a matching adapter. Follow the project's own tools or an available matching skill. For a new game use the chosen engine's conventions. Verify the affected behavior on the target runtime. Keep a playtest report-only even here. Never substitute a Three.js scaffold or browser run for missing support. If the choice between project and browser workflows is still open, **resolve** first.
+For **none** and **advice** stop routing after classification. For **design**, use the **design** route with `game-design` even if no engine is chosen. Resolve an ambiguous existing game first when the design depends on it.
+
+For native targets and other engines, use the **project** workflow. For **build**, start with `game-design`, reusing the original loop for a port, then implement with the project's own tools or an available matching skill. For other intents, start with the project itself. Consult `game-design` when a change requires new rules. Verify the affected behavior on the target runtime. Keep a playtest report-only even here. Never substitute a Three.js scaffold or browser run for missing support. If the choice between project and browser workflows is still open, **resolve** first.
 
 For a confirmed **Three.js web game** use these routes. A directly requested, applicable specialist can be used without a routing round trip.
 
 | Intent | Route | Load first |
 | --- | --- | --- |
-| build, upgrade | director | `threejs-game-director` for phase-by-phase delivery |
+| build, upgrade | director | `threejs-game-director` first. The director loads design guidance when needed. |
 | playtest, verify | qa | `threejs-qa-release` within the requested scope |
 | edit | focused | Only the applicable specialists below, in task order |
 
@@ -55,4 +58,4 @@ For a reproducible decision after interpreting the request, run the bundled help
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus ui qa
 ```
 
-Use one identified project per call. Pass the actual engine name (threejs for Three.js), runtime web or native, and only the relevant focus keys from the first word of each row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.
+Use one identified project per call for project-specific work. A standalone design needs only `--intent design`. Pass the actual engine name (threejs for Three.js), runtime web or native, and only the relevant focus keys from the first word of each row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Design"
+  short_description: "Design core loops, player choices and level progression"
+  default_prompt: "Use $game-design to turn my idea into a core loop, a playable encounter plan, and concrete playtest criteria."

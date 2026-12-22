@@ -1,4 +1,4 @@
 interface:
   display_name: "Three.js Gameplay Systems"
-  short_description: "Design and build playable Three.js systems"
-  default_prompt: "Use $threejs-gameplay-systems to design and implement this game's loop, levels, controls, and physics."
+  short_description: "Implement playable Three.js loops and controls"
+  default_prompt: "Use $threejs-gameplay-systems to implement the agreed loop, levels, controls, and physics in Three.js."

@@ -30,7 +30,7 @@ Choose metrics for the actual loop; do not relax applicable assertions to obtain
 - Time-to-first-fail (games with fail states) — add a scripted "reckless" run that seeks hazards and assert the fail state triggers and the retry path restores play; a required fail state that never triggers or required recovery that cannot restore play is a release blocker.
 - Console/page errors — must be empty for the full run.
 
-For turn-based, puzzle, placement, or discrete cozy/sandbox games, implement the applicable checks from `threejs-gameplay-systems/references/genre-design.md`:
+For turn-based, puzzle, placement, or discrete cozy/sandbox games, implement the applicable checks from `game-design/references/genre-design.md`:
 
 - Record attempted and accepted actions and before/after rule state; assert the expected valid transition, rejection (or explicitly designed penalty), and a subsequent legal action. Check canceled previews and duplicate/stale input where supported. Validate observable feedback and real input, not just direct calls to the rules.
 - Replay a short known sequence from the same seed and initial state. Compare rule outcomes; assert idle invariance for untimed actions and the designed clock behavior for time-driven growth. No expected transition after a known valid action within its resolution bound is a possible softlock; intentional waiting, a stable board, or no avatar motion is not.

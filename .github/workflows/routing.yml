@@ -18,5 +18,11 @@ jobs:
           persist-credentials: false
       - name: Validate the installed skill layout
         run: python3 -B -S scripts/validate_skills.py skills
+      - name: Check game-design in isolation
+        run: >-
+          python3 -B -m unittest -v
+          scripts.tests.test_packaging.PackagingTests.test_game_design_validates_without_engine_siblings
+          scripts.tests.test_packaging.PackagingTests.test_standalone_skill_detects_named_sibling_calls
+          scripts.tests.test_packaging.PackagingTests.test_relative_skill_links_follow_the_document_location
       - name: Exercise routing cases and response grading
         run: python3 -B -m unittest -v scripts.tests.test_routing

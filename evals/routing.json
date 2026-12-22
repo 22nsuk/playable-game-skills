@@ -116,8 +116,8 @@
   {
     "id": "r20", "kind": "near-miss",
     "prompt": "Plan three levels for this Three.js web game. No code or asset generation.",
-    "input": {"intent": "advice", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "advice", "route": "advice", "skills": []}
+    "input": {"intent": "design", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "design", "route": "design", "skills": ["game-design"]}
   },
   {
     "id": "r21", "kind": "should",
@@ -153,7 +153,7 @@
     "id": "r26", "kind": "should",
     "prompt": "Port this Three.js browser game to Godot 4 for Windows. Keep the web source intact.",
     "input": {"intent": "build", "engine": "godot", "runtime": "native"},
-    "expected": {"intent": "build", "route": "project", "skills": []}
+    "expected": {"intent": "build", "route": "project", "skills": ["game-design"]}
   },
   {
     "id": "r27", "kind": "should",
@@ -196,5 +196,41 @@
     "prompt": "Adjust the jump height in forest/ only. I don't know which engine or platform it uses.",
     "input": {"intent": "edit"},
     "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r34", "kind": "should",
+    "prompt": "엔진은 아직 고르지 않았어. 시간 제한 없는 타일 퍼즐의 핵심 루프와 첫 보드만 설계해 줘.",
+    "input": {"intent": "design"},
+    "expected": {"intent": "design", "route": "design", "skills": ["game-design"]}
+  },
+  {
+    "id": "r35", "kind": "should",
+    "prompt": "Critique the balance of the first boss in my Godot game. Suggest rule changes without editing files.",
+    "input": {"intent": "design", "engine": "godot"},
+    "expected": {"intent": "design", "route": "design", "skills": ["game-design"]}
+  },
+  {
+    "id": "r36", "kind": "near-miss",
+    "prompt": "Unity로 안드로이드용 정원 가꾸기 게임을 기획하고 플레이 가능한 버전까지 만들어 줘.",
+    "input": {"intent": "build", "engine": "unity", "runtime": "native"},
+    "expected": {"intent": "build", "route": "project", "skills": ["game-design"]}
+  },
+  {
+    "id": "r37", "kind": "near-miss",
+    "prompt": "Plan the server deployment for a multiplayer browser game. Just explain the infrastructure, no changes.",
+    "input": {"intent": "advice", "runtime": "web"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r38", "kind": "near-miss",
+    "prompt": "Design and implement a complete Three.js browser game about defending a train.",
+    "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+  },
+  {
+    "id": "r39", "kind": "near-miss",
+    "prompt": "이 저장소에 각자 보스전이 있는 게임이 둘 있어. 첫 보스의 난이도 곡선을 다시 설계해 줘.",
+    "input": null,
+    "expected": {"intent": "design", "route": "resolve", "skills": []}
   }
 ]

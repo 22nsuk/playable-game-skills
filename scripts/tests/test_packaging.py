@@ -1,16 +1,23 @@
 """Installed resources work without repository-root helpers or configuration."""
 
+import importlib.util
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
+SPEC = importlib.util.spec_from_file_location("validate_skills", ROOT / "scripts/validate_skills.py")
+validator = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(validator)
 REQUIRED_THREEJS_SKILLS = {
     "threejs-game-director",
     "threejs-gameplay-systems",
@@ -25,16 +32,50 @@ REQUIRED_THREEJS_SKILLS = {
 }
 NOISE = {".DS_Store", "__pycache__", "node_modules", "dist", "artifacts", "test-results", "coverage", "playwright-report"}
 
+# Prompt forms in the README also allow "Use name", $name and /name.
+SKILL_CALL = re.compile(
+    r"(?:(?:^|[\s`])[$/]|[\[(]\$|(?i:\b(?:use|load|invoke|call))\s+)"
+    r"([a-z0-9][a-z0-9-]*)(?![\w/-]|\.\w)"
+)
+
+
+def external_skill_dependencies(document, installed, siblings):
+    """Check named calls and resolve links against the original pack's inventory."""
+    markdown = document.read_text(encoding="utf-8")
+    prose = validator.strip_fenced_blocks(markdown)
+    names = {name for _, name in validator.INLINE_SKILL_NAME.findall(prose)}
+    names.update(SKILL_CALL.findall(prose))
+    yield from sorted(names & siblings)
+
+    for path in validator.referenced_paths(markdown):
+        if not path or Path(path).anchor or urlsplit(path).scheme:
+            continue
+        target = Path(os.path.normpath(document.parent / path))
+        if installed.parent not in target.parents:
+            continue
+        relative = target.relative_to(installed.parent)
+        if relative.parts[0] in siblings:
+            yield relative.as_posix()
+        elif relative.parts[0] == installed.name and not target.exists():
+            # Pack shorthand such as router/scripts/check.py can omit the relative prefix.
+            match = validator.SIBLING_PREFIX.match(path)
+            if match and match[1] != "../" and match[2] in siblings:
+                yield path
+
 
 class PackagingTests(unittest.TestCase):
     def test_package_includes_existing_skills_and_required_resources(self):
         names = {entry.parent.name for entry in SKILLS.glob("*/SKILL.md")}
         self.assertLessEqual(REQUIRED_THREEJS_SKILLS, names)
         self.assertIn("game-router", names)
+        self.assertIn("game-design", names)
         for name in sorted(names):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
         for relative in (
+            "game-design/references/genre-design.md",
+            "threejs-gameplay-systems/references/genre-design.md",
+            "threejs-gameplay-systems/references/game-feel.md",
             "threejs-gameplay-systems/assets/threejs-vite-game/package.json",
             "threejs-gameplay-systems/scripts/create_threejs_game.py",
             "threejs-aaa-vfx-builder/references/vfx-architecture.md",
@@ -67,6 +108,74 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(0, process.returncode, process.stdout + process.stderr)
         expected = {f"OK   {entry.parent.name}" for entry in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(expected, set(process.stdout.splitlines()))
+
+    def test_game_design_validates_without_engine_siblings(self):
+        with tempfile.TemporaryDirectory(prefix="design-only-") as directory:
+            installed = Path(directory) / "game-design"
+            shutil.copytree(SKILLS / "game-design", installed)
+            result = subprocess.run(
+                [sys.executable, "-B", "-S", str(ROOT / "scripts/validate_skills.py"), str(installed)],
+                cwd=directory, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            # The isolated CLI cannot discover other skill families in the original pack.
+            siblings = {
+                p.parent.name for p in SKILLS.glob("*/SKILL.md")
+                if p.is_file() and not p.parent.name.startswith(".") and p.parent.name != installed.name
+            }
+            for document in installed.rglob("*.md"):
+                for dependency in external_skill_dependencies(document, installed, siblings):
+                    self.fail(f"{document.relative_to(installed)} depends on {dependency}")
+
+    def test_standalone_skill_detects_named_sibling_calls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            installed = Path(directory) / "game-design"
+            (installed / "references").mkdir(parents=True)
+            sibling = "threejs-gameplay-systems"
+            siblings = {sibling, "router"}
+            for document in (installed / "SKILL.md", installed / "references/notes.md"):
+                for text, expected in (
+                    (f"Use `{sibling}` first.", [sibling]),
+                    (f"Use {sibling} for implementation.", [sibling]),
+                    (f"Load {sibling}.", [sibling]),
+                    ("Invoke `$router`.", ["router"]),
+                    ("Use $router.", ["router"]),
+                    ("Run `/router`.", ["router"]),
+                    (f"Call /router then use `{sibling}`.", ["router", sibling]),
+                    ("Use `game-design`, $game-design and `my-game`.", []),
+                    ("The router is optional. Use `router-tools` and $router-tools.", []),
+                    ("Use router/assets/icon.png.", ["router/assets/icon.png"]),
+                    ("Use router.md, [guide](https://example.org/router) and [site](/router).", []),
+                    (f"```text\nUse `{sibling}` and $router.\n```", []),
+                ):
+                    with self.subTest(document=document, text=text):
+                        document.write_text(text, encoding="utf-8")
+                        self.assertEqual(list(external_skill_dependencies(document, installed, siblings)), expected)
+
+    def test_relative_skill_links_follow_the_document_location(self):
+        with tempfile.TemporaryDirectory() as directory:
+            installed = Path(directory) / "game-design"
+            nested = installed / "references/notes.md"
+            deeper = nested.parent / "examples/notes.md"
+            deeper.parent.mkdir(parents=True)
+            resource = "threejs-gameplay-systems/references/genre-design.md"
+            siblings = {"threejs-gameplay-systems"}
+            for document, link, expected in (
+                (nested, f"[guide](../../{resource})", [resource]),
+                (nested, f"[guide]: <%2E%2E/../{resource}#rules>", [resource]),
+                (nested, f"`../../{resource}`", [resource]),
+                (deeper, f"[guide](../../{resource})", []),
+                (deeper, f"[guide](../../../{resource})", [resource]),
+                (nested, f"[guide](../{resource})", []),
+                (installed / "SKILL.md", f"[guide](../{resource})", [resource]),
+                (nested, f"[guide]({resource})", [resource]),
+                (nested, f"[guide](https://example.org/{resource})", []),
+                (nested, "[design](../SKILL.md#design-first)", []),
+            ):
+                with self.subTest(document=document, link=link):
+                    document.write_text(link, encoding="utf-8")
+                    self.assertEqual(list(external_skill_dependencies(document, installed, siblings)), expected)
 
     def test_installed_scaffold_creator_is_self_contained(self):
         with tempfile.TemporaryDirectory(prefix="threejs-package-") as directory:
