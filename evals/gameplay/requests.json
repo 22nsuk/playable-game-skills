@@ -1,0 +1,5 @@
+{
+  "night-ferry": "Make the fork at the first lantern easier to read. Keep both north and south solutions, blocked moves, the locked harbor and restart. Keep the existing controls, scene, board geometry, boat artwork and observation interface. Deliver the Godot 4 source project.",
+  "relay": "Make the final relay pickup feel decisive. Preserve all eight pickup locations, the score, timer and completion text, keyboard and touch movement, HUD selectors and read-only diagnostics. Deliver a static production build without development controls.",
+  "flame-dodge": "경기 중 일시정지와 재개를 더 알아보기 쉽게 다듬어 줘. 기존 메뉴, 기본 팀, 키보드와 세로 터치 조작, 카메라, 충전 슛을 유지해 줘. 기존 UI 선택자와 읽기 전용 진단 정보를 유지하고 정적 배포 빌드를 만들어 줘."
+}

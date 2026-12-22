@@ -62,12 +62,16 @@ func save_capture(frame: Image, path: String) -> int:
 
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() > 1 or (args.size() == 1 and (
-			DisplayServer.get_name() == "headless" or not args[0].is_absolute_path()
-			or not args[0].ends_with(".png") or FileAccess.file_exists(args[0]))):
-		push_error("Capture needs a rendered display and one new absolute .png path")
+	if args.size() > 2 or (args.size() == 2 and args[0] == args[1]):
+		push_error("Use distinct paths for the movement and optional fork captures")
 		quit(2)
 		return
+	for path in args:
+		if (DisplayServer.get_name() == "headless" or not path.is_absolute_path()
+				or not path.ends_with(".png") or FileAccess.file_exists(path)):
+			push_error("Capture needs a rendered display and a new absolute .png path")
+			quit(2)
+			return
 
 	var scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
 	game = scene.instantiate()
@@ -75,7 +79,7 @@ func run() -> void:
 	await process_frame
 	var start := Vector2i(0, 2)
 	var destination := Vector2i(2, 1)
-	if args.size() == 1:
+	if args.size() >= 1:
 		await RenderingServer.frame_post_draw
 		var initial := root.get_texture().get_image()
 		check(initial != null and not initial.is_empty() and shows_ferry(initial, start)
@@ -86,11 +90,20 @@ func run() -> void:
 	await press(KEY_UP)
 	check(game.voyage.boat == Vector2i(1, 2) and game.blocked, "Reef must block input")
 	await press(KEY_RIGHT)
+	if args.size() == 2:
+		await RenderingServer.frame_post_draw
+		var fork := root.get_texture().get_image()
+		check(fork != null and not fork.is_empty() and shows_ferry(fork, Vector2i(2, 2)),
+			"Expected ferry at first lantern")
+		var saved := save_capture(fork, args[1])
+		if saved != 0:
+			quit(saved)
+			return
 	await press(KEY_LEFT)
 	check(game.voyage.collected == 1 and game.voyage.wake.size() == 2 and game.blocked,
 		"Collect once and reject a return through the wake")
 	await press(KEY_UP)
-	if args.size() == 1:
+	if args.size() >= 1:
 		await RenderingServer.frame_post_draw
 		var frame := root.get_texture().get_image()
 		check(frame != null and not frame.is_empty() and shows_ferry(frame, destination)
@@ -111,14 +124,19 @@ func run() -> void:
 	check(game.voyage.boat == Vector2i(0, 2) and game.voyage.collected == 0
 		and game.voyage.wake.is_empty() and not game.blocked, "Restart must clear the voyage")
 
-	for key in [KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_UP, KEY_RIGHT, KEY_RIGHT, KEY_DOWN,
-			KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_UP]:
-		await press(key)
-	check(game.voyage.collected == 3 and game.voyage.boat == Vector2i(6, 2),
-		"All lanterns must unlock the port")
-	await press(KEY_LEFT)
-	check(game.voyage.boat == Vector2i(6, 2), "Finished voyage must stay complete")
-	await press(KEY_R)
+	# Both choices at the first lantern must still lead to the harbor.
+	for first in [KEY_UP, KEY_DOWN]:
+		var other := KEY_DOWN if first == KEY_UP else KEY_UP
+		var route := "north" if first == KEY_UP else "south"
+		for key in [KEY_RIGHT, KEY_RIGHT, first, first, KEY_RIGHT, KEY_RIGHT,
+				other, other, other, other, KEY_RIGHT, KEY_RIGHT, first, first]:
+			await press(key)
+		check(game.voyage.collected == 3 and game.voyage.boat == Vector2i(6, 2),
+			"All lanterns must unlock the port via " + route)
+		print(route, " lanterns=", game.voyage.collected, " boat=", game.voyage.boat)
+		await press(KEY_LEFT)
+		check(game.voyage.boat == Vector2i(6, 2), "Finished voyage must stay complete")
+		await press(KEY_R)
 	await press(KEY_RIGHT)
 	check(game.voyage.boat == Vector2i(1, 2) and game.voyage.collected == 0,
 		"Replay must accept input")

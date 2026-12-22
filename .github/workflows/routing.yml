@@ -27,7 +27,23 @@ jobs:
           scripts.tests.test_game_qa
           scripts.tests.test_godot_ai
       - name: Exercise routing cases and response grading
-        run: python3 -B -m unittest -v scripts.tests.test_routing
+        run: python3 -B -m unittest -v scripts.tests.test_routing scripts.tests.test_gameplay
+
+  web-gameplay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install locked browser tools
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Replay the production build and negative controls
+        env:
+          GAMEPLAY_WEB: '1'
+        run: python3 -B -m unittest -v scripts.tests.test_gameplay.GameplayTests.test_release_and_regressions
 
   godot:
     runs-on: ubuntu-24.04
@@ -59,4 +75,7 @@ jobs:
         env:
           GODOT_BIN: ${{ runner.temp }}/Godot_v${{ matrix.version }}-stable_linux.x86_64
           LIBGL_ALWAYS_SOFTWARE: '1'
-        run: xvfb-run -a python3 -B -m unittest -v scripts.tests.test_godot
+        run: >-
+          xvfb-run -a python3 -B -m unittest -v scripts.tests.test_godot
+          scripts.tests.test_gameplay.GameplayTests.test_import_in_disposable_project_before_play
+          scripts.tests.test_gameplay.GameplayTests.test_fork_loss_despite_passing_northern_route

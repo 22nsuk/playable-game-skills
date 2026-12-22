@@ -17,7 +17,7 @@ The creator refuses existing destinations. If Python is unavailable, copy the co
 
 Choose a route through a seven-by-five channel. Collect three lanterns, then dock at the flag. Use arrow keys for one orthogonal move per press. The boat leaves a permanent wake behind it. Edges, reefs, the wake and the locked harbor reject moves without spending a turn. An orange message indicates a blocked move or a dead end. Press R for a fresh voyage at any time. Reaching the harbor ends movement until restart.
 
-The fork at the first lantern offers a northern and a southern route. Leave a lane open for the last lantern and the harbor. A known solution from reset is right twice, up twice, right twice, down four times, right twice, up twice.
+The fork at the first lantern offers a northern and a southern route. Leave a lane open for the last lantern and the harbor. A known solution from reset is right twice, up twice, right twice, down four times, right twice, up twice. Mirror the vertical moves for the southern route. The input test completes both routes from reset.
 
 - `project.godot` selects the main scene, logical canvas and renderer.
 - `main.tscn` and `main.gd` handle keyboard events and draw the chart. The arrow keys use built-in UI actions in a board with no focusable widgets. Give gameplay its own actions when adding menus or configurable bindings.
@@ -41,6 +41,6 @@ $runDir = New-Item -ItemType Directory -Path (Join-Path $PWD ([guid]::NewGuid().
 godot --path ./night-ferry --script res://tests/check.gd -- (Join-Path $runDir.FullName active.png)
 ```
 
-The runner reserves the destination with a sibling directory such as `active.png.lock` while saving. If another run has reserved or written that path, the conflicting run exits with code 2. An interrupted save can leave a lock or incomplete image. Use a fresh directory and keep other runs' files intact.
+Optionally append a second new absolute PNG path to capture the first fork before moving north. The runner reserves each destination with a sibling directory such as `active.png.lock` while saving. If another run has reserved or written that path, the conflicting run exits with code 2. An interrupted save can leave a lock or incomplete image. Use a fresh directory and keep other runs' files intact.
 
 After the first lantern, a rejected backtrack and the next legal move, the test checks the sail and hull at both the starting and destination cells against the opening frame. Inspect the saved image for the wake, the boat one cell above the first lantern and the 1/3 counter. Update the sample points and color checks if you change the artwork. Both runs require exit 0, the final `PASS Night Ferry` line and no script or engine errors. Apply a timeout in automation. The headless run sends keys directly to the unhandled input stage and covers logic only. The rendered test uses simulated events through the normal engine input path. For desktop input verification also start the ordinary game and use the keyboard through the window.
