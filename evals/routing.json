@@ -15,19 +15,19 @@
     "id": "r03", "kind": "near-miss",
     "prompt": "Playtest retry in the Three.js game on Expo native for Android. Report only.",
     "input": {"intent": "playtest", "engine": "threejs", "runtime": "native"},
-    "expected": {"intent": "playtest", "route": "project", "skills": []}
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa"]}
   },
   {
     "id": "r04", "kind": "should",
     "prompt": "Three.js 게임의 Expo Web 버전에서 재시작만 플레이테스트해 줘. 수정은 하지 마.",
     "input": {"intent": "playtest", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "playtest", "route": "qa", "skills": ["threejs-qa-release"]}
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa", "threejs-qa-release"]}
   },
   {
     "id": "r05", "kind": "combo",
     "prompt": "In our Three.js web game, adjust the HUD safe area, then run a browser regression check for it.",
     "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["ui", "qa"]},
-    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-game-ui-designer", "threejs-qa-release"]}
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-game-ui-designer", "game-qa", "threejs-qa-release"]}
   },
   {
     "id": "r06", "kind": "none",
@@ -51,7 +51,7 @@
     "id": "r09", "kind": "near-miss",
     "prompt": "Verify the production build of our Three.js browser game. List blockers without changing the game.",
     "input": {"intent": "verify", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "verify", "route": "qa", "skills": ["threejs-qa-release"]}
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa", "threejs-qa-release"]}
   },
   {
     "id": "r10", "kind": "should",
@@ -93,7 +93,7 @@
     "id": "r16", "kind": "near-miss",
     "prompt": "We use Babylon.js for the game and three for a separate inspector. Test the browser game's shop without fixing anything.",
     "input": {"intent": "playtest", "engine": "babylon", "runtime": "web"},
-    "expected": {"intent": "playtest", "route": "project", "skills": []}
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa"]}
   },
   {
     "id": "r17", "kind": "should",
@@ -129,7 +129,7 @@
     "id": "r22", "kind": "near-miss",
     "prompt": "Test the native iOS host's back navigation around a Three.js game in a WebView.",
     "input": {"intent": "playtest", "engine": "threejs", "runtime": "native"},
-    "expected": {"intent": "playtest", "route": "project", "skills": []}
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa"]}
   },
   {
     "id": "r23", "kind": "should",
@@ -232,5 +232,53 @@
     "prompt": "이 저장소에 각자 보스전이 있는 게임이 둘 있어. 첫 보스의 난이도 곡선을 다시 설계해 줘.",
     "input": null,
     "expected": {"intent": "design", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r40", "kind": "should",
+    "prompt": "Godot 4 데스크톱 게임에서 패배 후 다시 시작이 되는지 플레이해 보고 결과만 알려줘.",
+    "input": {"intent": "playtest", "engine": "godot", "runtime": "native"},
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa"]}
+  },
+  {
+    "id": "r41", "kind": "should",
+    "prompt": "Verify the turn rules of our Godot game with its headless test runner. No rendering is required.",
+    "input": {"intent": "verify", "engine": "godot", "runtime": "headless"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa"]}
+  },
+  {
+    "id": "r42", "kind": "near-miss",
+    "prompt": "Verify the Godot game's web export in Chrome. Leave the adjacent Three.js sample alone.",
+    "input": {"intent": "verify", "engine": "godot", "runtime": "web"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa"]}
+  },
+  {
+    "id": "r43", "kind": "combo",
+    "prompt": "Unity iOS 게임의 저장 오류를 고치고 기기에서 회귀 검증까지 해줘.",
+    "input": {"intent": "edit", "engine": "unity", "runtime": "native", "focus": ["debug", "qa"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-qa"]}
+  },
+  {
+    "id": "r44", "kind": "near-miss",
+    "prompt": "Review the Android game release evidence. We only have simulator results. No edits.",
+    "input": {"intent": "verify", "runtime": "native"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa"]}
+  },
+  {
+    "id": "r45", "kind": "near-miss",
+    "prompt": "Explain how headless and rendered tests differ for games. No test run.",
+    "input": {"intent": "advice"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r46", "kind": "should",
+    "prompt": "Check just the Three.js browser content of our WebView game for release, excluding the native shell.",
+    "input": {"intent": "verify", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r47", "kind": "near-miss",
+    "prompt": "기존 Three.js 게임의 렌더링 없는 Node.js 시뮬레이션에서 충돌 규칙만 검증해 줘.",
+    "input": {"intent": "verify", "engine": "threejs", "runtime": "headless"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa"]}
   }
 ]

@@ -90,7 +90,9 @@ Use game-design to plan an untimed island puzzle. Show the first board,
 one legal move, a rejected move and the next choice. Design only.
 ```
 
-For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. When upgrading an existing installation, refresh the router, director, gameplay and QA skills together with the new design skill. The local installer skips existing folders by default. Review local changes before using `--force`.
+For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. For playtests and build verification, [game-qa](skills/game-qa/SKILL.md) works independently with the project's tools. Try `Use game-qa to test retry on the Windows export and report the result without changing the game.`
+
+When upgrading an existing installation, refresh the router, director, gameplay and browser QA skills together with `game-design` and `game-qa`. The local installer skips existing folders by default. Review local changes before using `--force`.
 
 For a known Three.js browser game, you can start directly with the director:
 
@@ -191,7 +193,8 @@ Provider notes:
 ## Best Entry Points
 
 - Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets.
-- Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine. The following entries cover the Three.js workflow.
+- Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine.
+- Use `game-qa` for playtesting, build checks and evidence review across engines. The following entries cover the Three.js workflow.
 - Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
 - Use `threejs-aaa-graphics-builder` when screenshots look basic or the game needs stronger models, materials, lighting, world detail, surface shaders, or render polish.
@@ -251,7 +254,23 @@ ambience. If generation is blocked, report the credential probe output and fallb
 
 ## Expected Evidence
 
-For a complete game, the skills should gather evidence before claiming success. Narrow edits use the affected subset, not an unrelated full release audit:
+### All engines
+
+Use the adopted game rules to select inputs, transitions, expected feedback and the next action. Report PASS, FAIL or NOT RUN per behavior and target. Keep the build, runtime and revision attached to every observation. A web preview, an exported desktop player, a simulator, a physical device and a headless rules run cover different claims. Browser emulation stays under web. Use the project's own tools for collection.
+
+For repeatable verification, [runtime evidence](skills/game-qa/references/runtime-evidence.md) defines an optional plan and examples. From the game project, substitute the installed skill directory below.
+
+```sh
+python3 <game-qa-dir>/scripts/check_qa.py artifacts/qa.json --plan-only
+# Run the requested checks and record one result per declared case.
+python3 <game-qa-dir>/scripts/check_qa.py artifacts/qa.json
+```
+
+A failed, blocked, mismatched or missing result prevents a successful coverage check. This helper checks records and supporting files. It cannot run a game, judge play or replace platform-specific verification.
+
+### Three.js browser games
+
+For a complete Three.js browser game, add the following checks. Narrow edits use the affected subset.
 
 - `npm run build`
 - local browser run
@@ -275,9 +294,10 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 
 ## Skill System
 
-- `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation.
+- `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation. Use web, native or headless for the runtime. Native QA records further distinguish desktop, simulator and device.
 - `threejs-game-director`: main entrypoint for complete game builds: scope and quality bar, phase-gated specialist routing, bounded delegation, continuity notes, asset recovery, current-run evidence.
 - `game-design` owns the shared design brief, core loop contract, level plan, genre patterns and playtest criteria.
+- `game-qa` owns the shared playtest workflow and target-specific evidence checks. For Three.js web verification, the router lists it before `threejs-qa-release`.
 - `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.
 - `threejs-aaa-graphics-builder`: visual scorecard with calibration anchors, technical art budgets, PBR/surface shader cookbook, asset architecture, models, materials, lighting, render polish.
 - `threejs-aaa-vfx-builder`: real-time AAA game VFX: 5-beat choreography, anti-circle 3D topology diversity, 2-pass HDR `DepthTexture` soft particles & contact rims, procedural noise/flowmap atlases, dynamic trails/lightning, bone-anchored cast/muzzle anticipation, and optical impact post-passes.
@@ -331,7 +351,7 @@ npm run --silent eval:routing -- --prompts > requests.json
 npm run eval:routing -- --answers decisions.json
 ```
 
-The response is an array of objects such as `{"id":"example","intent":"playtest","route":"project","skills":[]}`. Order within a skill list matters. Missing, duplicate, extra or mismatched decisions fail the run. Use `--answers -` to read from stdin. Keep batches and responses outside version control. Record the tested revision, model and settings when comparing runs.
+The response is an array of objects such as `{"id":"example","intent":"playtest","route":"qa","skills":["game-qa"]}`. Order within a skill list matters. Missing, duplicate, extra or mismatched decisions fail the run. Use `--answers -` to read from stdin. Keep batches and responses outside version control. Record the tested revision, model and settings when comparing runs.
 
 The offline check tests routing policy on supplied facts. The blind batch includes the actual skill instructions, so it measures application after loading. Neither checks automatic host selection, project inspection or gameplay. The evaluation commands never contact a model or a paid provider.
 

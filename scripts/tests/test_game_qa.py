@@ -1,0 +1,153 @@
+"""Run the isolated game QA checker on synthetic reports, never a live game."""
+
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SKILL = Path(__file__).resolve().parents[2] / "skills/game-qa"
+PNG = b"\x89PNG\r\n\x1a\n" + b"header fixture"
+WEBM = b"\x1aE\xdf\xa3" + b"header fixture"
+
+
+def write(path, data):
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+class GameQATests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="qa trial ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.installed = self.root / "skills/game-qa"
+        shutil.copytree(SKILL, self.installed)
+        self.path = self.root / "artifacts/qa.json"
+        self.path.parent.mkdir()
+        self.check = dict(id="retry", runtime="web", target="Chrome mobile", build="release",
+                          kind="play", expected="retry restores control", url="HTTP://localhost:4188/Game/")
+        self.plan = dict(version=1, runId="pass-1", revision="build 7", checks=[self.check])
+        self.directory = self.path.parent / "pass-1/retry"
+
+    def run_check(self, code=0, *args):
+        write(self.path, self.plan)
+        result = subprocess.run(
+            [sys.executable, "-B", "-S", str(self.installed / "scripts/check_qa.py"), str(self.path), *args],
+            cwd=self.root, capture_output=True, encoding="utf-8",
+        )
+        output = result.stdout + result.stderr
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(code, result.returncode, output)
+        return output
+
+    def record(self, check, **changes):
+        folder = self.path.parent / self.plan["runId"] / check["id"]
+        folder.mkdir(parents=True, exist_ok=True)
+        data = dict(runId=self.plan["runId"], revision=self.plan["revision"], check=check,
+                    observed="recovered", status="pass", log="test.log", command="run test")
+        (folder / "test.log").write_text("test output")
+        if check["kind"] in ("play", "motion"):
+            if check["runtime"] == "web":
+                data["verifiedUrl"] = check["url"]
+            if check["kind"] == "play":
+                data.update(input="press retry", capture="retry state.png")
+                payload = PNG
+            else:
+                data.update(capture="motion.webm")
+                payload = WEBM
+            (folder / data["capture"]).write_bytes(payload)
+        write(folder / "result.json", {**data, **changes})
+
+    def test_documented_plan_and_result(self):
+        doc = (self.installed / "references/runtime-evidence.md").read_text(encoding="utf-8")
+        self.plan, example = map(json.loads, re.findall(r"```json\n(.*?)\n```", doc, re.S))
+        self.assertIn("Valid plan", self.run_check(0, "--plan-only"))
+        folder = self.path.parent / "garden-17/bridge"
+        folder.mkdir(parents=True)
+        write(folder / "result.json", example)
+        (folder / "browser.log").write_text("log")
+        (folder / "planted.png").write_bytes(PNG)
+        self.assertIn("1/3", self.run_check(1))
+
+    def test_all_runtimes_and_claims(self):
+        for runtime, kind in (("desktop", "build"), ("desktop", "motion"), ("simulator", "play"),
+                              ("device", "play"), ("headless", "logic"), ("web", "motion")):
+            item = dict(self.check, id=f"{runtime}-{kind}", runtime=runtime, target=runtime, kind=kind)
+            if runtime != "web":
+                del item["url"]
+            self.plan["checks"].append(item)
+        for check in self.plan["checks"]:
+            self.record(check)
+        self.assertIn("7/7", self.run_check())
+
+    def test_missing_failed_and_blocked_targets_remain_visible(self):
+        checks = self.plan["checks"]
+        for key in ("missing", "broken", "blocked"):
+            checks.append(dict(self.check, id=key))
+        self.record(self.check)
+        self.record(checks[2], status="fail", observed="crash on retry")
+        self.record(checks[3], status="not-run", observed="browser missing")
+        output = self.run_check(1)
+        for part in ("PASS retry", "INVALID missing", "FAIL broken", "crash on retry",
+                     "NOT-RUN blocked", "browser missing", "1/4"):
+            self.assertIn(part, output)
+
+    def test_wrong_identity_or_evidence_never_confirms_play(self):
+        self.record(self.check)
+        path = self.directory / "result.json"
+        original = json.loads(path.read_text())
+        for field, value in (("runId", "pass-0"), ("revision", "old"), ("status", "skipped"),
+                             ("verifiedUrl", self.check["url"].lower()), ("input", ""), ("command", None),
+                             ("observed", " "), ("log", "result.json"), ("capture", "test.log"),
+                             ("capture", "../retry/retry state.png"), ("log", "absent.txt")):
+            with self.subTest(field=field, value=value):
+                write(path, {**original, field: value})
+                self.assertIn("INVALID retry", self.run_check(1))
+        for field, value in (("runtime", "simulator"), ("build", "development"), ("target", "Chrome desktop"),
+                             ("id", "other"), ("kind", "logic"), ("expected", "starts")):
+            with self.subTest(field=field):
+                write(path, dict(original, check={**self.check, field: value}))
+                self.assertIn("check differs", self.run_check(1))
+
+    def test_still_cannot_cover_motion_or_empty_log(self):
+        self.check["kind"] = "motion"
+        self.record(self.check)
+        (self.directory / "motion.webm").write_bytes(PNG)
+        self.assertIn("motion capture", self.run_check(1))
+        self.record(self.check)
+        (self.directory / "test.log").write_bytes(b"")
+        self.assertIn("empty", self.run_check(1))
+
+    def test_web_motion_and_native_play_support_other_media_formats(self):
+        self.check["kind"] = "motion"
+        self.record(self.check, capture="run.mp4")
+        (self.directory / "run.mp4").write_bytes(b"\x00\x00\x00\x18ftypisom" + bytes(12))
+        self.run_check()
+        del self.check["url"]
+        self.check.update(runtime="desktop", kind="play", target="Windows player")
+        self.record(self.check, capture="play.jpg")
+        (self.directory / "play.jpg").write_bytes(b"\xff\xd8\xff" + bytes(16))
+        self.run_check()
+
+    def test_invalid_plans_and_duplicate_fields(self):
+        plan = self.plan
+        for change in (dict(version=True), dict(runId="../escape"), dict(checks=[]),
+                       dict(checks=[self.check, self.check]), dict(checks=[None])):
+            with self.subTest(change=change):
+                self.plan = {**plan, **change}
+                self.run_check(2, "--plan-only")
+        for change in (dict(runtime="headless"), dict(runtime="native"), dict(kind="qa"), dict(id=".."),
+                       dict(url="file:///game"), dict(url="http://"), dict(url="http://host:bad/"),
+                       dict(build="other")):
+            with self.subTest(change=change):
+                self.plan = dict(plan, checks=[{**self.check, **change}])
+                self.run_check(2, "--plan-only")
+        self.plan = plan
+        self.record(self.check)
+        path = self.directory / "result.json"
+        path.write_text('{"status":"fail",' + path.read_text()[1:])
+        self.assertIn("duplicate JSON key", self.run_check(1))

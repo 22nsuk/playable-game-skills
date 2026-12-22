@@ -14,7 +14,7 @@ Classify the requested outcome before choosing an engine, scaffold, or specialis
 - **Advice or planning:** Use `game-design` for a requested gameplay or level design. Return the requested recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
 - **New game or broad upgrade:** Use the full director workflow for a Three.js browser game. Scaffold only for a new project that needs it.
 - **Focused edit:** Use only specialist guidance that fits the requested change and target. Verify the affected behavior without widening the scope.
-- **Playtest only:** Exercise the requested behavior in the existing game. Use `threejs-qa-release` for a Three.js browser target, or the project's own checks for other targets. Report observations or blockers; do not start repairs or release work.
+- **Playtest only:** Use `game-qa` with the project's tools. Add `threejs-qa-release` for a Three.js browser target. Report observations or blockers without starting repairs or release work.
 
 For existing projects, identify the requested game and preserve its engine and version unless the user asks to change them. An unrelated Three.js demo or dependency does not make a game a Three.js project. Choose the workflow by the requested runtime, not just the engine name. For native targets or other engines, use the project's workflow and reuse only guidance that applies; do not scaffold or run browser checks as a substitute.
 
@@ -44,13 +44,13 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | 3. Signature VFX | Combat/ability/weapon/explosion/shield VFX, soft particles, trails, optical impact post | `threejs-aaa-vfx-builder` |
 | 4. Interface | HUD, menus, overlays, responsive and touch UI | `threejs-game-ui-designer` |
 | 5. Triage & perf | Blank canvas, render/shader/NaN/runtime bugs, mobile input, profiling | `threejs-debug-profiler` |
-| 6. QA & ship | Browser QA, screenshots, canvas pixels, motion captures, bot playtest, production build | `threejs-qa-release` |
+| 6. QA & ship | Loop checks and target verdicts, then browser captures, canvas pixels, motion, bot and production checks | `game-qa` and `threejs-qa-release` |
 | Asset: 3D | Generated characters, vehicles, weapons, buildings, rigs, animation | `threejs-3d-generator` |
 | Asset: 2D | Concepts, textures, skies, logos, icons, GUI art, image-to-3D inputs | `threejs-image-generator` |
 | Asset: Audio | SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
 
 **Phase-gated loading (do not dump every skill into context upfront):**
-- **Complete browser games / broad upgrades:** For new games or substantial redesigns, use `game-design` to establish or update the design before implementation. Preserve existing rules for other upgrades. Use `threejs-gameplay-systems` to implement the playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `threejs-qa-release` for browser/release verification. Read each skill's reference files only when that task begins.
+- **Complete browser games / broad upgrades:** For new games or substantial redesigns, use `game-design` to establish or update the design before implementation. Preserve existing rules for other upgrades. Use `threejs-gameplay-systems` to implement the playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `game-qa` with `threejs-qa-release` for the combined verification pass. Read each skill's reference files only when that task begins.
 - **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
 - Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
 

@@ -5,7 +5,7 @@ description: "Playtest and verify Three.js browser games and web builds; not nat
 
 # Three.js QA Release
 
-Verify the game as a player will encounter it. For playtest-only requests, use the existing game and report what you observed or could not run; do not fix it or prepare a release unless requested.
+Apply `game-qa` for the shared scope, player actions, expected outcomes and per-target verdicts. This skill adds the Three.js web checks to that same pass. If the shared skill is unavailable, use the project's acceptance criteria and report each check as PASS, FAIL or NOT RUN. A playtest alone is report-only.
 
 ## Target scope
 
@@ -23,13 +23,13 @@ Resolve `<this-skill-dir>` and local references from the actual loaded skill fil
 
 ## QA pass
 
-Use the full QA pass when verifying a whole game build or release. For narrow edits or a scoped playtest, select checks covering the requested behavior, states, and target viewports. Reuse valid specialist evidence from the same code revision; the lead owns one consolidated pass. Repeat only after relevant changes, failures, or unresolved concerns. An explicit desktop-only scope does not require adding mobile gameplay.
+Apply the affected subset for a narrow edit or scoped playtest. Use the full pass for a complete game or release. Respect explicit desktop-only scope.
 
 1. Install dependencies, run build and typecheck, then start the appropriate runtime. For release verification, use the built output as described in [Release pass](#release-pass), not the dev server.
 2. Open the browser target and capture console, page, and network errors.
 3. Confirm non-blank, visually varied canvas pixels.
 4. Capture active play on each target viewport (desktop and mobile by default), not just the title screen.
-5. Exercise the main input and declared core-loop outcomes. Verify applicable completion, fail/retry, undo or continued play, and the changed behavior. Exercise the supported pointer, keyboard or touch controls on the target viewports. For discrete-action games, apply the state/interaction checks in `game-design/references/genre-design.md`; screenshots and test hooks alone cannot substitute for actual input.
+5. Exercise the shared gameplay cases through the supported pointer, keyboard or touch controls on the target viewports. Check browser errors again after input, including recovery and continuation.
 6. Check HUD text fit, safe areas, touch targets, responsive layout and applicable access/comfort conditions from `references/release-checks.md`. Include those checks in narrow UI, input, or VFX changes when affected; reuse valid specialist evidence.
 7. When audio changed: user-gesture unlock, SFX triggers, ambience loop start and stop, pause and restart cleanup, mute and volume, decode errors.
 8. Decide on a visual test harness. For premium, release-ready, UI-heavy, or generated-asset work a harness is usually worth it; say so either way.
@@ -59,5 +59,7 @@ For requested build delivery or release preparation, inspect the project's build
 Check the built output on target viewports, review bundles and large assets, and document deploy commands, host assumptions, and residual risks. See `references/release-checks.md` for the release checklist.
 
 ## Report
+
+For a shared QA plan, use `game-qa/references/runtime-evidence.md`. Record each browser configuration as web and keep its exact verified URL. For example, after a successful scaffold release smoke test, retain the Playwright log, that project's `canvas.json` and `after-pickup.png` before the next run. Record the keyboard or emulated touch action and observed relay count change for the play check. Inspect the image and error arrays. Keep the director's capture manifest and checker separate for viewport/state coverage. The common checker does not validate canvas metrics, hooks or the Three.js release gates.
 
 Lead with the result and unresolved defects. Put the detailed commands, manifest, captures, motion evidence, controls exercised, issues fixed, and deployment notes in the project's evidence report. Include the harness decision and bot metrics when in scope. Return the artifact path to the lead; passing pixels and acknowledged state hooks do not establish aesthetic quality or successful gameplay by themselves.

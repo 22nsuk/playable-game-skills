@@ -1,0 +1,64 @@
+# Runtime evidence
+
+Choose the requested game, engine version, revision (including local changes), build and runtime before collecting evidence. Keep one row per claim and environment. Retain the actual launch steps, test log, observations and artifact paths. Redact secrets and personal data. Keep captures local unless sharing is authorized.
+
+## What a run covers
+
+| Runtime | Record and exercise | Limits |
+| --- | --- | --- |
+| web | Exact final URL, build served, browser version, viewport and input mode. Check runtime, network and page errors through the last interaction. Verify rendered output and responsive controls. | A mobile viewport or touch emulation covers that configuration. A WebView page alone leaves native navigation, lifecycle and device integration open. |
+| desktop | OS, executable or editor, scene and build identity. Launch the intended player, drive keyboard, controller or mouse, check focus changes, resizing and exit logs. | Record editor runs as development. Test the exported executable separately for release. |
+| simulator | Virtual OS and profile, app version and package, launch method, input mapping, background/resume and logs. Include emulators here. | Record any simulated sensors or controls. Real hardware behavior and performance remain unverified. |
+| device | Hardware and OS, installed package/version, real input, safe areas, interruption, resume and device logs. Measure performance on the requested hardware. | A connected device or successful install alone does not establish interactive play. |
+| headless | Engine/test version, command, exit status, assertions, seed and state trace when relevant. Check server or rule transitions, rejection and recovery. | A non-rendering process covers only the assertions it ran. A headless browser that actually renders the game belongs under web. |
+
+Use the project's supported launch and capture tools. Confirm that the expected game is running and ready for input. Starting a process, loading an editor scene and receiving an initial frame are distinct milestones. Avoid tools that save over user changes. Keep separate release and development evidence. For a server-backed build exercise the packaged services too.
+
+## Optional structured handoff
+
+Create a fresh UTF-8 plan such as `artifacts/qa.json` before running. Keep blocked cases in the plan. Give every pass a new `runId`, especially after changes. Use a distinct check ID per viewport, behavior and target. Both IDs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, hyphens or underscores. Use a commit plus a working-tree label, build number or content identifier for `revision`.
+
+```json
+{
+  "version": 1,
+  "runId": "garden-17",
+  "revision": "build-482",
+  "checks": [
+    {"id":"rules","runtime":"headless","target":"Garden rules suite","build":"development","kind":"logic","expected":"Reject occupied tiles without spending a plank"},
+    {"id":"bridge","runtime":"web","target":"Chrome 1280x720 keyboard","build":"release","kind":"play","expected":"Build once and plant on the far bank","url":"http://127.0.0.1:4188/"},
+    {"id":"resume","runtime":"device","target":"Android 15 Pixel 8 garden 482","build":"release","kind":"play","expected":"Resume with the bridge intact"}
+  ]
+}
+```
+
+From the project, check the plan and then check the completed results with the installed skill's Python 3 helper.
+
+```sh
+python3 <this-skill-dir>/scripts/check_qa.py artifacts/qa.json --plan-only
+python3 <this-skill-dir>/scripts/check_qa.py artifacts/qa.json
+```
+
+For each entry, put `result.json` and its own evidence files under `<plan directory>/<runId>/<id>/`. Record the actual run identity and the corresponding check. If the build or environment differs, keep the intended check unverified and record the alternative separately. Example for `artifacts/garden-17/bridge/result.json`:
+
+```json
+{
+  "runId": "garden-17",
+  "revision": "build-482",
+  "check": {"id":"bridge","runtime":"web","target":"Chrome 1280x720 keyboard","build":"release","kind":"play","expected":"Build once and plant on the far bank","url":"http://127.0.0.1:4188/"},
+  "status": "pass",
+  "observed": "Two planks became one. The far bank lit up and accepted a seed.",
+  "command": "npm run preview, then manual keyboard play",
+  "log": "browser.log",
+  "input": "Select crossing, Enter, Right, Enter",
+  "capture": "planted.png",
+  "verifiedUrl": "http://127.0.0.1:4188/"
+}
+```
+
+- All results need the matching `runId`, `revision` and entire `check`, a `status` and a nonempty `observed` description. For `fail` give the mismatch and reproduction steps. For `not-run` give the blocker and next step. Keep available diagnostics even on failure.
+- A `pass` requires the actual `command` or manual procedure and a separate nonempty `log` file (.txt, .log, .json or .xml). Use filenames within the same check directory. Keep original reports and copy relevant files before a test runner clears them.
+- `build` covers build output only. `logic` covers the recorded assertions. Both can run without graphics.
+- `play` additionally requires `input` describing the player actions and an active-play PNG or JPEG `capture`. `motion` requires an unpaused WebM or MP4 `capture`. Use both checks when both claims matter. Neither can use the headless runtime.
+- Web play and motion require an HTTP(S) `url` in the plan and matching `verifiedUrl` in the result. Use the exact observed URL including query and trailing slash. Check the served build independently.
+
+Exit 0 means the requested plan validation or declared evidence check succeeded. Exit 1 indicates failed, unrun, missing or invalid results. Exit 2 indicates an invalid plan or invocation. The helper reads only declared checks. It compares identifiers and fields, checks local files and sniffs media headers. It cannot authenticate provenance, interpret logs, decode media, detect omitted requirements or judge gameplay. Inspect the contents and retain any platform-specific verification requirements. A successful logic or build check never fills a missing play check.

@@ -35,6 +35,8 @@ The full bar lives in `skills/threejs-game-director/SKILL.md`. In short:
 
 ## Evidence
 
-For complete games, capture active-play screenshots for the target viewports plus canvas-pixel evidence with the scaffold's `npm run inspect:canvas` and `npm run verify:visual`, or `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`. Animated work also needs motion evidence. Exercise real input and the declared core-loop transitions, including continuation and recovery where applicable. Report unavailable runtime checks as unverified, not passed. Small edits receive targeted verification; do not repeat unchanged suites without a new concern.
+For all engines use `skills/game-qa/SKILL.md` to verify the requested behavior on each actual target. Exercise real input and applicable transitions, continuation and recovery. Record failures and unavailable checks separately. Headless rule tests cannot establish rendered play. Keep web, desktop, simulator and device results distinct. The optional structured plan and checker are documented in `skills/game-qa/references/runtime-evidence.md`. Small edits receive targeted verification. Reuse valid evidence without repeating unchanged suites.
+
+For complete Three.js web games, add `skills/threejs-qa-release/SKILL.md`. Capture active-play screenshots for the target viewports plus canvas-pixel evidence with the scaffold's `npm run inspect:canvas` and `npm run verify:visual`, or `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`. Animated work also needs motion evidence.
 
 `skills/threejs-game-director/scripts/check_evidence.py <project> --manifest <manifest.json>` verifies the declared viewport/state captures from the current run. The format lives in `skills/threejs-game-director/references/evidence-manifest.md`. Legacy `--report` checks file existence but cannot prove current-run coverage or visual quality.

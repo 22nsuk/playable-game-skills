@@ -1,0 +1,38 @@
+---
+name: game-qa
+description: "Playtest existing games, verify builds or review release evidence across engines. Use for real-input gameplay checks, headless rule tests, target-specific coverage and QA reports. Keep design critique, implementation fixes and publishing separate unless requested."
+---
+
+# Game QA
+
+Verify the requested claim on the actual target. Use the project's engine, version, build instructions and test tools. Combine this workflow with a matching platform specialist when available. This skill also works alone.
+
+## Set the scope
+
+- For evidence review, inspect supplied results and gaps. For a plan only, propose cases and stop. For a playtest or verification request, run the authorized checks and report findings. Preserve the game, saves and release settings. Avoid source edits, new test hooks, uploads and deployment unless requested. Use disposable profiles for destructive game actions.
+- Resolve the game and requested target before running. Separate web content from its native host, simulator from device, and development from the delivered build. If a required tool or target is unavailable, continue independent checks and report the blocker and next reproducible step.
+- For a narrow fix, cover the changed behavior and nearby regressions. For a full game, include build, launch, active play, applicable outcomes, recovery or continuation, and each supported target. For release, exercise the actual packaged output in its intended environment, including required services. A build alone covers compilation or packaging only.
+
+## Exercise the loop
+
+Start with the accepted rules and existing tests. For each case record the starting state, player action, expected transition and feedback, actual result and next legal action. If expectations are unclear, separate observations from assumptions. Keep failure reproduction steps and relevant errors through the end of play.
+
+- Drive real controls manually or via input automation. Setup hooks can reach a state and diagnostics can observe it. Direct state writes cannot establish that a player can reach it.
+- **Real time.** Check responsiveness, timing, contact, progress and stalls under representative pressure. Exercise failure and retry when designed.
+- **Discrete or untimed.** Try a legal action, rejection or cancellation, duplicate input and another legal action. Check costs and resolution order. Verify idle invariance only when the rules call for it. Replay from the same starting state when determinism matters.
+- **Open-ended or hybrid.** Demonstrate a meaningful change and another available activity. Check each cadence, control handoff and persistence. Require only outcomes the game defines.
+- When affected, check focus loss, interrupted input, pause/resume, save integrity, UI readability and access, motion comfort, audio cleanup and performance during play. Inspect active frames for visual claims and an unpaused sequence for animation. Reuse evidence only for the same revision, build, environment and behavior.
+
+## Bind evidence to the target
+
+Read [runtime evidence](references/runtime-evidence.md) for the target matrix, release decisions and the optional machine-checkable format. Use it for multi-target or repeatable checks when recording files is appropriate. Preserve existing project reports. For a small check or a read-only review, report the same facts inline.
+
+- **Web** — verify the page actually reached, browser, viewport, input and errors. Browser emulation covers that browser configuration.
+- **Native** — distinguish a desktop player, simulator or emulator, and physical device. Verify the right executable or package, OS, controls and lifecycle. An editor run covers only that environment.
+- **Headless** — use rule assertions, replay results and logs. Leave rendered gameplay, player controls, audio and device behavior unverified. A browser running without a window can still provide web evidence if it actually renders and receives input.
+
+For structured checks run `python3 <this-skill-dir>/scripts/check_qa.py artifacts/qa.json` from the game project. The helper checks declarations and supporting files. Review their contents and run any required platform checks separately.
+
+## Report
+
+Lead with scope and blockers. Give each target and required behavior a **PASS** for an observed match, **FAIL** for an observed defect or **NOT RUN** for missing or insufficient verification. Explain exclusions. Link logs, input steps, captures and reproduction details where available. Preserve failures even if a later check was blocked. Withhold a release recommendation while required evidence is missing or failing. Never infer a broader pass from another target or a green file check.

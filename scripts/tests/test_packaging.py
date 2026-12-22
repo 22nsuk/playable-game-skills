@@ -69,11 +69,14 @@ class PackagingTests(unittest.TestCase):
         self.assertLessEqual(REQUIRED_THREEJS_SKILLS, names)
         self.assertIn("game-router", names)
         self.assertIn("game-design", names)
+        self.assertIn("game-qa", names)
         for name in sorted(names):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
         for relative in (
             "game-design/references/genre-design.md",
+            "game-qa/references/runtime-evidence.md",
+            "game-qa/scripts/check_qa.py",
             "threejs-gameplay-systems/references/genre-design.md",
             "threejs-gameplay-systems/references/game-feel.md",
             "threejs-gameplay-systems/assets/threejs-vite-game/package.json",
@@ -109,24 +112,28 @@ class PackagingTests(unittest.TestCase):
         expected = {f"OK   {entry.parent.name}" for entry in SKILLS.glob("*/SKILL.md")}
         self.assertEqual(expected, set(process.stdout.splitlines()))
 
-    def test_game_design_validates_without_engine_siblings(self):
-        with tempfile.TemporaryDirectory(prefix="design-only-") as directory:
-            installed = Path(directory) / "game-design"
-            shutil.copytree(SKILLS / "game-design", installed)
-            result = subprocess.run(
-                [sys.executable, "-B", "-S", str(ROOT / "scripts/validate_skills.py"), str(installed)],
-                cwd=directory, text=True, capture_output=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    def test_shared_skills_validate_without_siblings(self):
+        for name in ("game-design", "game-qa"):
+            with self.subTest(skill=name), tempfile.TemporaryDirectory() as directory:
+                self.check_standalone(Path(directory), name)
 
-            # The isolated CLI cannot discover other skill families in the original pack.
-            siblings = {
-                p.parent.name for p in SKILLS.glob("*/SKILL.md")
-                if p.is_file() and not p.parent.name.startswith(".") and p.parent.name != installed.name
-            }
-            for document in installed.rglob("*.md"):
-                for dependency in external_skill_dependencies(document, installed, siblings):
-                    self.fail(f"{document.relative_to(installed)} depends on {dependency}")
+    def check_standalone(self, directory, name):
+        installed = directory / name
+        shutil.copytree(SKILLS / name, installed)
+        result = subprocess.run(
+            [sys.executable, "-B", "-S", str(ROOT / "scripts/validate_skills.py"), str(installed)],
+            cwd=directory, text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        # The isolated CLI cannot discover other skill families in the original pack.
+        siblings = {
+            p.parent.name for p in SKILLS.glob("*/SKILL.md")
+            if p.is_file() and not p.parent.name.startswith(".") and p.parent.name != installed.name
+        }
+        for document in installed.rglob("*.md"):
+            for dependency in external_skill_dependencies(document, installed, siblings):
+                self.fail(f"{document.relative_to(installed)} depends on {dependency}")
 
     def test_standalone_skill_detects_named_sibling_calls(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -203,6 +210,7 @@ class PackagingTests(unittest.TestCase):
             temp = Path(directory)
             for name, executable, relative in (
                 ("game-router", sys.executable, "scripts/route.py"),
+                ("game-qa", sys.executable, "scripts/check_qa.py"),
                 ("threejs-game-director", sys.executable, "scripts/check_evidence.py"),
                 ("threejs-3d-generator", sys.executable, "scripts/threejs_3d_asset.py"),
                 ("threejs-audio-generator", sys.executable, "scripts/threejs_audio_asset.py"),
