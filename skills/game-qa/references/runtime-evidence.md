@@ -61,6 +61,8 @@ For each entry, put `result.json` and its own evidence files under `<plan direct
 - `play` additionally requires `input` describing the player actions and an active-play PNG or JPEG `capture`. `motion` requires an unpaused WebM or MP4 `capture`. Use both checks when both claims matter. Neither can use the headless runtime.
 - Web play and motion require an HTTP(S) `url` in the plan and matching `verifiedUrl` in the result. Use the exact observed URL including query and trailing slash. Check the served build independently.
 
+Both result and baseline comparisons preserve every field inside a check, including custom settings. JSON types and values must match at every level. Object key order may vary. Array order matters. The numbers `1`, `1.0` and `1e0` are equal, while `true` and `"1"` are distinct from each of them. Use finite JSON numbers. The checker rejects `NaN`, `Infinity` and `-Infinity`.
+
 Exit 0 means the requested plan validation or declared evidence check succeeded. Exit 1 indicates failed, unrun, missing or invalid results. Exit 2 indicates an invalid plan or invocation. The helper reads only declared checks. It compares identifiers and fields, checks local files and sniffs media headers. It cannot authenticate provenance, interpret logs, decode media, detect omitted requirements or judge gameplay. Inspect the contents and retain any platform-specific verification requirements. A successful logic or build check never fills a missing play check.
 
 ## Preserve coverage between runs

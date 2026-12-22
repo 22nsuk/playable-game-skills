@@ -128,6 +128,43 @@ class GameQATests(unittest.TestCase):
                 self.check["url"] = old["url"].replace(":4188", ":49211")
                 self.run_check(code, "--baseline-plan", baseline, "--plan-only")
 
+    def test_custom_fields_match_by_json_type_and_value(self):
+        baseline = self.root / "baseline.json"
+        args = ("--baseline-plan", baseline, "--plan-only")
+        for original, changed in (
+            (1, True), (False, 0), (0.0, False), (True, 1.0), (1, 2),
+            ([{"active": True}], [{"active": 1}]), ([1, 2], [2, 1]),
+            ({"value": None}, {}), ("1", 1),
+        ):
+            with self.subTest(original=original, changed=changed):
+                earlier = dict(self.check, settings={"checkpoint": original})
+                write(baseline, dict(self.plan, runId="baseline", checks=[earlier]))
+                self.check["settings"] = {"checkpoint": changed}
+                self.assertIn("changed baseline check: retry", self.run_check(2, *args))
+                self.record(earlier)
+                self.assertIn("check differs from plan", self.run_check(1))
+
+    def test_custom_numbers_preserve_value_across_json_encodings(self):
+        baseline = self.root / "baseline.json"
+        args = ("--baseline-plan", baseline, "--plan-only")
+        self.check["settings"] = {"enabled": True, "checkpoint": 1}
+        earlier = dict(self.check, settings={"checkpoint": "NUMBER", "enabled": True})
+        write(baseline, dict(self.plan, runId="baseline", checks=[earlier]))
+        self.record(earlier)
+        report = self.directory / "result.json"
+        # Keep the original number tokens intact until the checker reads them.
+        originals = {p: p.read_text() for p in (baseline, report)}
+        for number, matches in (("1.0", True), ("1e0", True), ("1.0000000000000001", False)):
+            with self.subTest(number=number):
+                for path, raw in originals.items():
+                    path.write_text(raw.replace('"NUMBER"', number))
+                if matches:
+                    self.run_check(0, *args)
+                    self.run_check()
+                else:
+                    self.assertIn("changed baseline check: retry", self.run_check(2, *args))
+                    self.assertIn("check differs from plan", self.run_check(1))
+
     def test_missing_failed_and_blocked_targets_remain_visible(self):
         checks = self.plan["checks"]
         for key in ("missing", "broken", "blocked"):
@@ -193,6 +230,10 @@ class GameQATests(unittest.TestCase):
 
     def test_invalid_plans_and_duplicate_fields(self):
         plan = self.plan
+        for number in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(number=number):
+                self.plan = dict(plan, checks=[dict(self.check, checkpoint=number)])
+                self.assertIn("invalid JSON number", self.run_check(2, "--plan-only"))
         for change in (dict(version=True), dict(runId="../escape"), dict(checks=[]),
                        dict(checks=[self.check, self.check]), dict(checks=[None])):
             with self.subTest(change=change):

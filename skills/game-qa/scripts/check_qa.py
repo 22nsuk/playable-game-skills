@@ -2,6 +2,7 @@
 """Check declared game QA coverage and local evidence. Never launch the game."""
 
 import argparse
+from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
 import re
@@ -24,11 +25,38 @@ def unique_keys(pairs):
     return data
 
 
+def decimal_number(token):
+    # Binary floats can round distinct checkpoint values to the same number.
+    try:
+        value = Decimal(token)
+    except InvalidOperation as error:
+        raise ValueError(f"unsupported JSON number {token!r}") from error
+    if not value.is_finite():
+        raise ValueError(f"invalid JSON number {token!r}")
+    return value
+
+
 def read_object(path):
-    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys,
+                      parse_float=decimal_number, parse_constant=decimal_number)
     if not isinstance(data, dict):
         raise ValueError(f"expected JSON object in {path}")
     return data
+
+
+def same_json_value(left, right):
+    # Python treats booleans as integers, including inside lists and dictionaries.
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left is right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            same_json_value(left[key], right[key]) for key in left
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            same_json_value(a, b) for a, b in zip(left, right)
+        )
+    return left == right
 
 
 def text(data, field):
@@ -102,7 +130,7 @@ def validate_replay(baseline, plan):
         key = check["id"]
         if key not in current:
             raise ValueError(f"missing baseline check: {key}")
-        if replay_check(current[key]) != replay_check(check):
+        if not same_json_value(replay_check(current[key]), replay_check(check)):
             raise ValueError(f"changed baseline check: {key}")
 
 
@@ -135,7 +163,7 @@ def inspect_result(folder, plan, check):
     for field in ("runId", "revision"):
         if result.get(field) != plan[field]:
             raise ValueError(f"{field} differs from plan")
-    if result.get("check") != check:
+    if not same_json_value(result.get("check"), check):
         raise ValueError("check differs from plan")
     status = text(result, "status")
     observed = text(result, "observed")
