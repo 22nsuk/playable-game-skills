@@ -57,6 +57,8 @@ async function relay(page) {
   const initial = await state(page);
   assert.equal(initial.score, 0);
   assert.equal(initial.complete, false);
+  assert(Number.isFinite(initial.elapsed), 'Invalid initial clock');
+  let previousElapsed = initial.elapsed;
   await checkCanvas(page);
   await capture(page, 'start');
 
@@ -80,6 +82,10 @@ async function relay(page) {
             'Score changed away from the expected relay');
           assert.equal(d.complete, final, 'Completion must match the eighth pickup');
           console.log('pickup', d.score, d.player.position, d.elapsed);
+          // Consecutive pickups can share the same whole second on the HUD.
+          assert(Number.isFinite(d.elapsed) && d.elapsed > previousElapsed,
+            `Clock did not advance from score ${i} to ${pickup} (${previousElapsed} -> ${d.elapsed})`);
+          previousElapsed = d.elapsed;
           break;
         }
         assert(Date.now() < deadline, 'Unreachable relay ' + pickup);
@@ -116,7 +122,7 @@ async function relay(page) {
   await expect(status).toBeVisible();
   await expect(status, 'Completion HUD').toHaveText(completionText);
   const end = await state(page);
-  assert(end.elapsed > initial.elapsed, 'Clock never advanced');
+  assert.equal(end.elapsed, previousElapsed, 'Clock continued after the eighth pickup');
   const timer = page.locator('#timer-value');
   await expect(timer).toBeVisible();
   const time = [Math.floor(end.elapsed / 60), Math.floor(end.elapsed % 60)]
@@ -127,7 +133,7 @@ async function relay(page) {
   await expect(timer).toHaveText(time);
   await expect(score).toHaveText('8');
   await capture(page, 'finish');
-  return 'All eight pickups counted individually, completion visible and clock stopped.';
+  return 'Score and clock advanced at each pickup. Completion appeared and the clock stopped at eight.';
 }
 
 async function flameDodge(page) {
