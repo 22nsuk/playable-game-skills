@@ -26,6 +26,8 @@ Load guidance by phase from siblings of this skill, then the host's available sk
 
 ## Establish what must work
 
+Inspect the project's own acceptance tests and launch instructions. Identify which checks protect the affected behavior, including input and accessibility. Run relevant existing checks before editing where practical. Keep their results separate from any new play scenario.
+
 1. **Existing game or source port.** Before changing behavior, run the intended version and play the relevant path. Capture a reproducible starting state, inputs, strengths, failures and a second path worth protecting. If it cannot start, record the blocker, make only authorized enabling repairs and play as soon as possible. Distinguish the repaired starting point from the original.
 2. **New game or substantial redesign.** Use `game-design` for the brief, core loop and level, encounter or board plan. Reuse approved rules. Build a representative playable scene with the intended input, camera scale, feedback and art direction. Play this first version before expanding content. It becomes the comparison point. Finish the requested game beyond that scene.
 3. **Both.** Turn each required outcome and preserved behavior into a concrete check. Record the target, starting state, player action, expected change, perceptible cue and next legal action. Include rejection, continuation or retry where designed. Keep untimed and open-ended games free of invented timers, losses or scores. For hybrids cover each cadence and control handoff.
@@ -36,7 +38,7 @@ Follow this loop until the agreed outcome is demonstrated or a real constraint s
 
 1. **Observe.** Drive actual controls. Compare what the player sees or hears with the committed game state. Prioritize broken actions and lost progress, then the gap most important to the request. Name a concrete moment and what would show improvement.
 2. **Change.** Choose one plausible cause and a small coherent intervention. Predict the player-visible difference and a failure that would disprove it. Keep a recoverable working version. Preserve unrelated systems and the best verified work.
-3. **Replay.** Rebuild as needed. Repeat the same inputs from a comparable state with the same seed, camera, device and settings where relevant. Then vary something likely to expose a regression, such as another route, legal order, input method or retry. Check that the next action still works. Use fresh evidence for affected behavior.
+3. **Replay.** Rebuild as needed and rerun affected project tests. Repeat the same inputs from a comparable state with the same seed, camera, device and settings where relevant. Then vary something likely to expose a regression, such as another route, legal order, input method or retry. Check that the next action still works. Use fresh evidence for affected behavior.
 4. **Decide.** Keep improvements supported by observations and preserved requirements. If the change causes a regression, repair and replay or safely undo only your own change and verify the restored behavior. If the result is unchanged or uncertain, check the reproduction and try a different cause when justified. Avoid repeating an unchanged experiment. Respect user limits on time, attempts and cost. Preserve failed runs and report unresolved obligations.
 
 Scale the pass to the request. A small arcade game can finish after a short successful pass. A premium request needs the requested breadth, authored presentation and target performance. A passing smoke test alone cannot establish feel, readability or release readiness.
