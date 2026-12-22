@@ -34,6 +34,19 @@ async function finger(page, selector) {
   });
 }
 
+async function loadGame(page, target) {
+  const response = await page.goto(target);
+  assert(response?.ok(), 'Failed to load ' + target);
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.frame > 2);
+  assert.equal(page.url(), target);
+  if (game === 'relay') {
+    assert.equal(await page.evaluate(() => !!window.__THREE_GAME_TEST_HOOKS__), false,
+      'Relay test hooks exposed at ' + target);
+    assert.equal(await page.locator('.lil-gui').count(), 0, 'Relay tuning panel exposed at ' + target);
+    console.log('No Relay development controls at', target);
+  }
+}
+
 async function relay(page) {
   const score = page.locator('#score-value');
   const status = page.locator('#status-line');
@@ -43,7 +56,6 @@ async function relay(page) {
   const initial = await state(page);
   assert.equal(initial.score, 0);
   assert.equal(initial.complete, false);
-  assert.equal(await page.evaluate(() => !!window.__THREE_GAME_TEST_HOOKS__), false);
   await checkCanvas(page);
   await capture(page, 'start');
 
@@ -197,8 +209,8 @@ try {
   await page.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(url);
-  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.frame > 2);
+  if (game === 'relay') await loadGame(page, new URL('?debug', url).href);
+  await loadGame(page, url);
   const observed = await ({ relay, 'flame-dodge': flameDodge })[game](page);
   const verifiedUrl = page.url();
   assert.equal(verifiedUrl, url);

@@ -34,10 +34,13 @@ def write_json(path, data):
 def snapshot(source, dest, web):
     # Hash the same bytes we run. Exclude Godot caches and candidate tests.
     digest = hashlib.sha256()
-    for file in sorted(source.rglob("*")):
-        rel = file.relative_to(source)
+    # Path ordering depends on the host. Sort the exact names in the digest.
+    names = (file.relative_to(source).as_posix() for file in source.rglob("*"))
+    for name in sorted(names):
+        rel = Path(name)
         if not web and rel.parts[0] in (".godot", ".git", "tests"):
             continue
+        file = source / rel
         if file.is_symlink() or file.resolve() != file:
             raise ValueError(f"linked input: {rel}")
         if file.is_dir():
@@ -45,7 +48,7 @@ def snapshot(source, dest, web):
         if not file.is_file():
             raise ValueError(f"unexpected input: {rel}")
         data = file.read_bytes()
-        digest.update(rel.as_posix().encode() + b"\0" + hashlib.sha256(data).digest())
+        digest.update(name.encode() + b"\0" + hashlib.sha256(data).digest())
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -79,8 +82,38 @@ def checks(game, url):
             for mode, size in (("keyboard", "1280x720"), ("touch", "390x844 emulated"))]
 
 
+def godot_env(profile):
+    # Import runs the editor, which also writes settings and caches outside user://.
+    profile.mkdir()
+    if sys.platform == "win32":
+        return dict(os.environ, APPDATA=str(profile), LOCALAPPDATA=str(profile))
+    if sys.platform == "darwin":
+        return dict(os.environ, HOME=str(profile))
+    # Preserve HOME for X11 authentication.
+    return dict(os.environ, XDG_DATA_HOME=str(profile / "data"),
+                XDG_CONFIG_HOME=str(profile / "config"), XDG_CACHE_HOME=str(profile / "cache"))
+
+
+def import_godot(binary, build, folder):
+    env = godot_env(build.parent / "editor")
+    help_run = subprocess.run([binary, "--headless", "--help"], cwd=build.parent, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+    if help_run.returncode or b"--editor" not in help_run.stdout:
+        return dict(status="not-run", observed="Set GODOT_BIN to a Godot 4 editor with import support.")
+    # Early Godot 4 editors (including 4.0.4) have no dedicated --import flag.
+    flags = ["--import"] if b"--import " in help_run.stdout else ["--editor", "--quit"]
+    cmd = [binary, "--headless", "--path", build, *flags]
+    log = folder / "import.log"
+    with log.open("wb") as stream:
+        run = subprocess.run(cmd, cwd=build.parent, env=env, stdout=stream,
+                             stderr=subprocess.STDOUT, timeout=60)
+    # Godot can exit successfully even if an asset failed to import.
+    if run.returncode or b"ERROR:" in log.read_bytes():
+        return dict(status="fail", observed="Godot resource import failed. See import.log.")
+
+
 def play(game, build, folder, check):
-    env = os.environ.copy()
+    env = None
     web = check["runtime"] == "web"
     if web:
         mode = check["id"].split("-")[-1]
@@ -89,11 +122,17 @@ def play(game, build, folder, check):
                     "Start, select default team, enter, retreat, pause, resume, hold and release throw")
         controls += f" ({mode})"
     else:
-        if not env.get("GODOT_BIN"):
+        binary = os.environ.get("GODOT_BIN")
+        if not binary:
             return dict(status="not-run", observed="Set GODOT_BIN to a Godot 4 executable and provide a display.")
-        profile = {"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_DATA_HOME")
-        env[profile] = str(build.parent / "profile")
-        cmd = [env["GODOT_BIN"], "--audio-driver", "Dummy", "--path", build,
+        try:
+            problem = import_godot(binary, build, folder)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return dict(status="not-run", observed=f"Godot import unavailable: {error}")
+        if problem:
+            return problem
+        env = godot_env(build.parent / "player")
+        cmd = [binary, "--audio-driver", "Dummy", "--path", build,
                "--script", "res://tests/check.gd", "--", folder / "play.png", folder / "fork.png"]
         controls = "Arrow keys through blocked moves, northern and southern solutions, R and Right"
     result = dict(command=subprocess.list2cmdline(list(map(str, cmd))), input=controls,

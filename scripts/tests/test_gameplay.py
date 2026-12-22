@@ -26,7 +26,7 @@ class GameplayTests(unittest.TestCase):
                              encoding="utf-8", timeout=230)
         if run.returncode != code:
             logs = [path.read_text(encoding="utf-8", errors="replace")[-2000:]
-                    for path in self.root.glob("*/*/*/play.log")]
+                    for path in self.root.glob("*/*/*/*.log")]
             self.fail(f"Expected exit {code}, got {run.returncode}\n" + run.stdout + run.stderr + "\n".join(logs))
         return run.stdout
 
@@ -55,6 +55,39 @@ class GameplayTests(unittest.TestCase):
         self.evaluate("relay", source, "--out", self.root / "bad", code=2)
         self.evaluate("night-ferry", source, "--out", source / "bad", code=2)
         self.assertFalse((source / "bad").exists())
+
+    def test_revision_uses_case_sensitive_relative_names(self):
+        source = self.root / "game"
+        (source / "board").mkdir(parents=True)
+        # Both case folding and sorting by path components change this digest.
+        for name in ("board/arrow.svg", "board/HUD.svg", "board.gd", "project.godot"):
+            (source / name).write_bytes(name.encode())
+        folder = self.replay("night-ferry", source, "digest", "not-run", GODOT_BIN="")
+        plan = json.loads((folder.parent / "qa.json").read_text(encoding="utf-8"))
+        self.assertEqual(plan["revision"], "0d5665fb6430169762c198d3cec0055d6162ebcfd7d084f020adf4829ee071a4")
+
+    @unittest.skipUnless(os.environ.get("GODOT_BIN"), "set GODOT_BIN and provide a display")
+    def test_import_in_disposable_project_before_play(self):
+        game = self.root / "ferry"
+        shutil.copytree(FERRY, game)
+        icon = game / "HUD.svg"
+        icon.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+                        '<path d="M0 16L8 0H16Z" fill="gold"/></svg>', encoding="utf-8")
+        scene = game / "main.tscn"
+        source = scene.read_text(encoding="utf-8").replace("load_steps=2", "load_steps=3")
+        source = source.replace('[node name="NightFerry"',
+                                '[ext_resource type="Texture2D" path="res://HUD.svg" id="2_hint"]\n\n'
+                                '[node name="NightFerry"')
+        scene.write_text(source + '\n[node name="Hint" type="Sprite2D" parent="."]\n'
+                         'position = Vector2(310, 70)\ntexture = ExtResource("2_hint")\n', encoding="utf-8")
+        self.replay("night-ferry", game, "svg", "pass")
+        self.assertFalse((game / ".godot").exists())
+        self.assertFalse((game / "HUD.svg.import").exists())
+
+        icon.write_text("<svg", encoding="utf-8")
+        result = self.replay("night-ferry", game, "broken", "fail") / "night-ferry"
+        self.assertIn("HUD.svg", (result / "import.log").read_text(encoding="utf-8"))
+        self.assertFalse((result / "play.log").exists())
 
     @unittest.skipUnless(os.environ.get("GODOT_BIN"), "set GODOT_BIN and provide a display")
     def test_fork_loss_despite_passing_northern_route(self):
@@ -88,6 +121,7 @@ class GameplayTests(unittest.TestCase):
 
         build_and_play("healthy", "pass")
         for name, path, before, after, message in (
+            ("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "", "Relay tuning panel exposed"),
             ("late", "game/Game.ts", "this.score >= this.pickups.length",
              "this.score > this.pickups.length", "Completion must match"),
             ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
