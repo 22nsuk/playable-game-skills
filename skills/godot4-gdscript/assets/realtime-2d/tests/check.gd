@@ -126,6 +126,18 @@ func run() -> void:
 	await ticks(4)
 	check(runner.position.is_equal_approx(start) and runner.is_on_floor(), "Retry after fall")
 
+	# The first jump sets up the airborne retry. No tick separates retry and jump.
+	for grounded in [true, false]:
+		check(runner.is_on_floor() == grounded, "Expected grounded then airborne retry")
+		tap(KEY_R)
+		tap(KEY_SPACE)
+		await physics_frame
+		check(runner.is_on_floor() and runner.position.is_equal_approx(start), "Land at spawn before jumping")
+		await physics_frame
+		check(runner.position.y < start.y and runner.velocity.y < 0, "Jump on the next tick after retry")
+	tap(KEY_R)
+	await ticks(4)
+
 	await cross_valley(initial)
 	check(game.state == game.State.RUNNING and runner.position.is_equal_approx(start),
 		"Retry on flag contact must start a fresh attempt")

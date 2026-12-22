@@ -14,6 +14,7 @@ const JUMP_SPEED := 560.0
 @onready var runner: CharacterBody2D = $Runner
 var state := State.RUNNING
 var jump_requested := false
+var awaiting_spawn_floor := true
 var goal_query := PhysicsShapeQueryParameters2D.new()
 var facing := 1
 var stride := 0.0
@@ -44,6 +45,7 @@ func _restart() -> void:
 	facing = 1
 	stride = 0.0
 	jump_requested = false
+	awaiting_spawn_floor = true
 	$View.queue_redraw()
 
 
@@ -76,10 +78,14 @@ func _physics_process(delta: float) -> void:
 		return
 	runner.velocity.x = Input.get_axis("move_left", "move_right") * SPEED
 	runner.velocity.y += GRAVITY * delta
-	if jump_requested and runner.is_on_floor():
-		runner.velocity.y = -JUMP_SPEED
-	jump_requested = false
+	# After a teleport, is_on_floor() still describes the previous move.
+	if jump_requested and not awaiting_spawn_floor:
+		jump_requested = false
+		if runner.is_on_floor():
+			runner.velocity.y = -JUMP_SPEED
 	runner.move_and_slide()
+	if runner.is_on_floor():
+		awaiting_spawn_floor = false
 	runner.position.x = clampf(runner.position.x, 16, 944)
 	if runner.velocity.x != 0:
 		facing = 1 if runner.velocity.x > 0 else -1

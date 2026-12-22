@@ -17,6 +17,7 @@ const GRAVITY := 20.0
 @onready var fox: CharacterBody3D = $Fox
 var phase := Phase.PLAY
 var jump_requested := false
+var awaiting_spawn_floor := true
 var goal_query := PhysicsShapeQueryParameters3D.new()
 
 
@@ -35,8 +36,9 @@ func _ready() -> void:
 
 
 func restart() -> void:
-	fox.position = START + Vector3.UP * 0.02
+	fox.position = START
 	fox.velocity = Vector3.ZERO
+	awaiting_spawn_floor = true
 	fox.rotation.y = PI / 5
 	set_phase(Phase.PLAY)
 
@@ -52,7 +54,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		restart()
 	elif event.is_action_pressed("pause") and phase in [Phase.PLAY, Phase.PAUSE]:
 		set_phase(Phase.PAUSE if phase == Phase.PLAY else Phase.PLAY)
-	elif event.is_action_pressed("jump") and phase == Phase.PLAY and fox.is_on_floor():
+	elif event.is_action_pressed("jump") and phase == Phase.PLAY:
 		jump_requested = true
 
 
@@ -77,9 +79,13 @@ func _physics_process(delta: float) -> void:
 	if stick != Vector2.ZERO:
 		fox.rotation.y = atan2(stick.x, stick.y)
 	fox.velocity.y -= GRAVITY * delta
-	if jump_requested:
-		fox.velocity.y = JUMP
+	# After a teleport, is_on_floor() still describes the previous move.
+	if jump_requested and not awaiting_spawn_floor:
 		jump_requested = false
+		if fox.is_on_floor():
+			fox.velocity.y = JUMP
 	fox.move_and_slide()
+	if fox.is_on_floor():
+		awaiting_spawn_floor = false
 	if fox.position.y < -1.45:
 		set_phase(Phase.SPLASH)

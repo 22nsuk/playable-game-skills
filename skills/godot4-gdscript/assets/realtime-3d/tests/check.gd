@@ -115,6 +115,18 @@ func run() -> void:
 	await ticks(8)
 	check(fox.is_on_floor() and fox.position.distance_to(start) < 0.05, "Retry after splash")
 
+	# The first jump sets up the airborne retry. No tick separates retry and jump.
+	for grounded in [true, false]:
+		check(fox.is_on_floor() == grounded, "Expected grounded then airborne retry")
+		tap(KEY_R)
+		tap(KEY_SPACE)
+		await physics_frame
+		check(fox.is_on_floor() and fox.position.distance_to(start) < 0.05, "Land at spawn before jumping")
+		await physics_frame
+		check(fox.position.y > start.y and fox.velocity.y > 0, "Jump on the next tick after retry")
+	tap(KEY_R)
+	await ticks(8)
+
 	await cross_islands()
 	check(game.phase == game.Phase.PLAY and fox.position.distance_to(start) < 0.05,
 		"Retry on sun contact must start a fresh attempt")
