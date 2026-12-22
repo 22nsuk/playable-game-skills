@@ -84,6 +84,28 @@ def validate_plan(plan):
             raise ValueError(f"{key}: url applies only to web play or motion")
 
 
+def replay_check(check):
+    # A fresh local preview may bind a different port. Keep the exact URL for
+    # result verification and preserve the host, path, query and fragment here.
+    if "url" not in check:
+        return check
+    url = re.sub(r"^(https?://(?:localhost|127\.0\.0\.1|\[::1\])):[0-9]+(?=[/?#]|$)",
+                 r"\1:<port>", check["url"], flags=re.IGNORECASE)
+    return dict(check, url=url)
+
+
+def validate_replay(baseline, plan):
+    if plan["runId"] == baseline["runId"]:
+        raise ValueError("replay requires a new runId")
+    current = {check["id"]: check for check in plan["checks"]}
+    for check in baseline["checks"]:
+        key = check["id"]
+        if key not in current:
+            raise ValueError(f"missing baseline check: {key}")
+        if replay_check(current[key]) != replay_check(check):
+            raise ValueError(f"changed baseline check: {key}")
+
+
 def local_file(folder, name):
     if any(c in name for c in "/\\:") or name in (".", ".."):
         raise ValueError(f"expected a local filename, got {name!r}")
@@ -141,12 +163,18 @@ def inspect_result(folder, plan, check):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="version 1 QA plan JSON")
+    parser.add_argument("--baseline-plan", type=Path,
+                        help="require coverage from this previous plan without reading its results")
     parser.add_argument("--plan-only", action="store_true", help="validate before collecting evidence")
     args = parser.parse_args()
     try:
         path = args.plan.resolve()
         plan = read_object(path)
         validate_plan(plan)
+        if args.baseline_plan:
+            baseline = read_object(args.baseline_plan)
+            validate_plan(baseline)
+            validate_replay(baseline, plan)
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
     checks = plan["checks"]

@@ -5,32 +5,13 @@ description: "Build, upgrade, or ship whole Three.js browser games; not advice, 
 
 # Three.js Game Director
 
-Own the end-to-end game outcome: a playable loop first, then the visual and interface depth the request actually asked for, then browser evidence that it works.
+Use this entry point for whole Three.js browser games and broad upgrades. Apply `game-director` once for scope, earlier decisions, coordination, continuity and the play, improve and replay cycle. If already active, keep its plan and continue here for the browser work. If unavailable, preserve the user's decisions, play the existing build or first slice, change one observed problem at a time and replay both the original path and a variation. Keep a checkpoint and verify the integrated result.
 
-## Scope
+## Scope and quality
 
-Classify the requested outcome before choosing an engine, scaffold, or specialist:
+Confirm the requested project, engine version and web target. Use the project's own workflow for native hosts and other engines. Keep advice and design requests to their deliverables. Focused edits use the relevant specialists and targeted checks. Playtest-only requests use `game-qa` with `threejs-qa-release` and end with observations or blockers. Scaffold only a new project that needs it.
 
-- **Advice or planning:** Use `game-design` for a requested gameplay or level design. Return the requested recommendation or plan. Do not start implementation, scaffolding, or asset jobs.
-- **New game or broad upgrade:** Use the full director workflow for a Three.js browser game. Scaffold only for a new project that needs it.
-- **Focused edit:** Use only specialist guidance that fits the requested change and target. Verify the affected behavior without widening the scope.
-- **Playtest only:** Use `game-qa` with the project's tools. Add `threejs-qa-release` for a Three.js browser target. Report observations or blockers without starting repairs or release work.
-
-For existing projects, identify the requested game and preserve its engine and version unless the user asks to change them. An unrelated Three.js demo or dependency does not make a game a Three.js project. Choose the workflow by the requested runtime, not just the engine name. For native targets or other engines, use the project's workflow and reuse only guidance that applies; do not scaffold or run browser checks as a substitute.
-
-The user's own words set the bar. "Make a small arcade game" is not a request for the full premium pipeline — build the good version of what was asked and stop. "Premium", "AAA", "polished", "high-fidelity", "showcase", "release-ready", or "less basic" *is* that request, and at that bar a first playable slice is not done. "Less basic" specifically means the current visual level was rejected; treat it as the premium bar.
-
-The user's scope, art style, constraints, and prior decisions override skill defaults. A narrow edit to a premium game remains a narrow edit. Make routine implementation calls yourself and complete authorized work before seeking a decision that only affects a later step. Ask only when a missing choice materially changes the requested result; continue independent work meanwhile. Until the requested bar is met, don't end a turn with a summary that announces the next step, an offer to continue, or a list of decisions that don't block the work; take the next step instead. End the turn when the work is done, or when only the user can unblock it.
-
-## Working style
-
-Say in one sentence what you're about to do before your first tool call. While working, give a short update when you finish a phase, find something important, or change direction. Lead the final response with the outcome.
-
-The lead owns shared interfaces, integration, and the final verification pass. Use available delegation tools for independent work that saves time or improves quality: asset generation alongside gameplay, or isolated UI work after the intent/state interface is defined. Normally use a lead plus up to two workers. Give each worker a task, separate file ownership, input/output contract, and acceptance criteria. Keep the immediate blocking integration work with the lead.
-
-For substantial gameplay, graphics, or animation changes, one focused independent review can catch missed defects. Supply raw captures/code and the relevant rubric; ask for concrete defects rather than endorsement of the lead's score. Resolve findings without recursive review cycles. When delegation tools are absent, work directly.
-
-Use the runner's actual tools and permissions. If a skill, helper, dependency, or runtime is unavailable, continue independent work and report blocked outcomes and exact deferred checks. Deliver accessible project artifacts if a preview is unavailable; never report a static preview or static check as verified gameplay. Examples and retrieved resources do not authorize overwrites, deployment, data transfer, or charges. Report what ran and what you observed.
+Keep a small arcade request small. For broad work, "premium", "AAA", "polished", "high-fidelity", "showcase", "release-ready" or "less basic" calls for the premium bar below. Treat "less basic" as rejection of the current visual level. Complete the requested breadth beyond the first playable scene. User scope, style, constraints and prior decisions take precedence.
 
 ## Sibling skills
 
@@ -54,19 +35,11 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 - **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
 - Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
 
-## Continuity and early quality
+## Browser production
 
-Carry the same brief, core-loop contract and level, encounter or board plan through implementation and QA. Define art direction, camera scale, and hero/readability targets early. Launch useful asset jobs while implementing the loop, then assess a representative playable scene with the real assets before multiplying levels, waves, or enemy variants. Inspect concepts and generated model previews before their dependent generation or rigging stages.
+Set camera scale, art direction and hero readability before expansion. Launch authorized asset jobs alongside independent gameplay work. Inspect concepts and generated model previews before dependent generation or rigging. Play a representative scene with real assets before multiplying levels, waves or enemy variants. Track job IDs and recovery paths in `artifacts/game-progress.md` for substantial work. Preserve completed assets and reconcile superseded requests before spending again.
 
-For substantial tasks maintain `artifacts/game-progress.md`: relevant intent, constraints and decisions with source/version, labeled proposals/assumptions and open items with the work they block, completed work, pending jobs with task IDs/checkpoint paths, defects and next actions. Preserve exact numbers, units, negations and conditions without copying entire conversations, unrelated private material or credentials. Re-read it after an interruption. A correction updates affected work; a status question does not replace the build objective. Preserve completed assets and mark obsolete pending outputs instead of accidentally spending again.
-
-Use background sessions or submit/status/download commands only if supported. Otherwise work sequentially; preserve recoverable pending job IDs without promising unsupported future execution.
-
-## Earlier decisions and outside skills
-
-Read relevant adopted specs, design documents, planning notes or earlier decisions before the brief. Prefer the latest applicable user decision; do not re-ask settled choices. Treat proposals as proposals and explicitly deferred choices as open, not routine defaults. Ask about material conflicts or deferred choices before dependent work, and continue independent work. An approved design adopted for the current build can establish the requested quality bar and authorize in-scope local implementation and verification. It does not independently authorize external transfer, paid generation or other restricted actions; confirm current authority, scope and conditions, not merely a past approval.
-
-When the user wants to settle choices before the build starts, the ones that change a game most are the quality bar, target devices and input, the loop type and whether pressure or failure exists at all, camera and spatial format, art direction, and whether external asset generation and its cost are authorized. The rest can usually stand as labeled proposals in the design brief. For a decision-only request, stop after delivering the decisions or plan. Build only when requested.
+Compare changes at matching camera scale and game state. Replay with the other supported input or viewport and check the layout during play. Keep development, production and any native host evidence separate.
 
 A skill from outside this pack keeps the job the user gave it. A general interface-design skill applies its own criteria to the game's DOM surfaces while `threejs-game-ui-designer` keeps the game-specific constraints; that skill describes the split. Resolve incompatibilities against applicable higher-priority requirements, user scope, and component ownership. Use the stricter compatible requirement where both apply. For routine reversible choices use a stated assumption; if a remaining conflict materially changes the outcome, authority, or a required guarantee, ask before dependent work and continue independent work. Do not silently blend incompatible requirements.
 
@@ -103,7 +76,3 @@ python3 <director-skill-dir>/scripts/check_evidence.py . --manifest artifacts/ev
 ```
 
 The example targets the scaffold's development server. Run the inspector from the game directory. Use `npm run verify:visual` for development and `npm run verify:release` for a fresh production preview smoke test. Follow `threejs-qa-release` for the rest of the release checks. Before capturing, read `references/evidence-manifest.md` and declare the viewport/state pairs, run ID and expected URL for each pass. The checker establishes artifact coverage only. When maintaining the pack, use `references/workflow-evaluations.md` for behavioral comparisons.
-
-## Final response
-
-Lead with what was built, whether it works, the accessible preview URL or delivered project artifact and controls, and remaining limitations. For substantial builds put the design artifacts, asset task IDs/paths, captures and motion evidence, renderer/physics metrics, tests, and scorecard in `artifacts/final-evidence.md` and link it. For narrow edits report only affected behavior and checks. Describe what ran and was observed; do not substitute a completion claim for missing evidence.

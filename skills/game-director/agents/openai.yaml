@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Director"
+  short_description: "Build, play and improve games across engines"
+  default_prompt: "Use $game-director to build or improve my game, play it on the requested targets and verify the changes."

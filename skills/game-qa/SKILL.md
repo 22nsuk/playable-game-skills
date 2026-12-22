@@ -33,6 +33,8 @@ Read [runtime evidence](references/runtime-evidence.md) for the target matrix, r
 
 For structured checks run `python3 <this-skill-dir>/scripts/check_qa.py artifacts/qa.json` from the game project. The helper checks declarations and supporting files. Review their contents and run any required platform checks separately.
 
+For a replay with the same requirements, add `--baseline-plan <earlier-plan.json>` to detect lost or changed checks. Compare actual play and reported outcomes separately. See the runtime evidence reference for the matching rules.
+
 ## Report
 
 Lead with scope and blockers. Give each target and required behavior a **PASS** for an observed match, **FAIL** for an observed defect or **NOT RUN** for missing or insufficient verification. Explain exclusions. Link logs, input steps, captures and reproduction details where available. Preserve failures even if a later check was blocked. Withhold a release recommendation while required evidence is missing or failing. Never infer a broader pass from another target or a green file check.

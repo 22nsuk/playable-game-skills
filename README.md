@@ -92,7 +92,17 @@ one legal move, a rejected move and the next choice. Design only.
 
 For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. For playtests and build verification, [game-qa](skills/game-qa/SKILL.md) works independently with the project's tools. Try `Use game-qa to test retry on the Windows export and report the result without changing the game.`
 
-When upgrading an existing installation, refresh the router and affected specialists together with `game-design`, `game-qa` and `godot4-gdscript`. The local installer skips existing folders by default. Review local changes before using `--force`.
+For whole games, ports and broad upgrades, start with [game-director](skills/game-director/SKILL.md). It coordinates one play and improvement cycle with the chosen engine workflow. Try this in a project you want to improve.
+
+```text
+Use game-director to finish this Godot 4 GDScript puzzle for desktop.
+Keep the current controls and both solutions. Play it first, improve the
+first session, then replay both routes and check restart. No paid assets.
+```
+
+For an existing game, expect an initial playthrough before changes when possible. For a new game, the first playable scene serves as the comparison point. Each pass addresses an observed problem, repeats the same input and tries a second path. The [play record](skills/game-director/references/play-record.md) keeps decisions, evidence and remaining work together. For a fixed request, state any limit on time or attempts.
+
+When upgrading an existing installation, refresh the router and affected specialists together with `game-director`, `game-design`, `game-qa` and `godot4-gdscript`. The local installer skips existing folders by default. Review local changes before using `--force`.
 
 For an existing Godot 4 GDScript game, try `Use godot4-gdscript to fix pause and resume in harbor/. Keep Godot 4.3 and test the existing scene.` For new examples, see [Godot starters](#godot-4-gdscript).
 
@@ -115,7 +125,7 @@ Choose the workflow by what you want done, not by the engine name alone: advice 
 
 For a requested new Three.js browser game or broad upgrade, the agent should:
 
-- Load `threejs-game-director` first.
+- Apply `game-director` once with `threejs-game-director` for the browser workflow. Either director can be invoked directly.
 - Use `game-design` for new games and substantial redesigns. Reuse an adopted design when one exists.
 - Load sibling skills phase-by-phase for gameplay systems, AAA graphics, AAA VFX, UI, debug/profile, QA/release, 3D generation, image generation, and audio generation when the request calls for them.
 - Use the bundled scaffold internally when starting from an empty folder.
@@ -195,6 +205,7 @@ Provider notes:
 ## Best Entry Points
 
 - Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets.
+- Use `game-director` to coordinate a whole build, port or broad upgrade across design, implementation and repeated play.
 - Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine.
 - Use `game-qa` for playtesting, build checks and evidence review across engines.
 - Use `godot4-gdscript` for Godot 4.x GDScript scenes, input, physics, gameplay and engine checks. The following entries cover the Three.js workflow.
@@ -269,7 +280,7 @@ python3 <game-qa-dir>/scripts/check_qa.py artifacts/qa.json --plan-only
 python3 <game-qa-dir>/scripts/check_qa.py artifacts/qa.json
 ```
 
-A failed, blocked, mismatched or missing result prevents a successful coverage check. This helper checks records and supporting files. It cannot run a game, judge play or replace platform-specific verification.
+A failed, blocked, mismatched or missing result prevents a successful coverage check. On a replay, add `--baseline-plan artifacts/first/qa.json` to require the earlier checks in the new plan. Validate the earlier results separately. This helper checks records and supporting files. It cannot run a game, judge play or replace platform-specific verification.
 
 ### Godot 4 GDScript
 
@@ -327,8 +338,9 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 ## Skill System
 
 - `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation. Use web, native or headless for the runtime. Native QA records further distinguish desktop, simulator and device.
-- `threejs-game-director`: main entrypoint for complete game builds: scope and quality bar, phase-gated specialist routing, bounded delegation, continuity notes, asset recovery, current-run evidence.
-- `godot4-gdscript` handles the Godot 4 GDScript implementation and verification steps. New builds start with `game-design`. Verification-only tasks start with `game-qa`.
+- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. Design and QA load at the relevant phase.
+- `threejs-game-director` remains the direct Three.js web entry point and owns browser specialists, premium criteria, asset recovery and browser evidence.
+- `godot4-gdscript` handles the Godot 4 GDScript implementation and verification steps. Verification-only tasks start with `game-qa`.
 - `game-design` owns the shared design brief, core loop contract, level plan, genre patterns and playtest criteria.
 - `game-qa` owns the shared playtest workflow and target-specific evidence checks. For Three.js web verification, the router lists it before `threejs-qa-release`.
 - `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.

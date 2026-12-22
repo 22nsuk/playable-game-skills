@@ -49,7 +49,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_incorrect_or_incomplete_batch_fails(self):
         combo = next(answer for answer in self.answers if len(answer["skills"]) > 1)
-        for field, value in (("intent", "advice"), ("route", "director"), ("skills", combo["skills"][::-1])):
+        for field, value in (("intent", "advice"), ("route", "none"), ("skills", combo["skills"][::-1])):
             with self.subTest(field=field):
                 wrong = [dict(a, **{field: value}) if a is combo else a for a in self.answers]
                 self.assertIn("FAIL " + combo["id"], self.evaluate("--answers", "-", answers=wrong, status=1))
