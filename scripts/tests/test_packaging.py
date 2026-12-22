@@ -1,5 +1,6 @@
 """Installed resources work without repository-root helpers or configuration."""
 
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -11,6 +12,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
+SPEC = importlib.util.spec_from_file_location("validate_skills", ROOT / "scripts/validate_skills.py")
+validator = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(validator)
 REQUIRED_THREEJS_SKILLS = {
     "threejs-game-director",
     "threejs-gameplay-systems",
@@ -81,6 +85,17 @@ class PackagingTests(unittest.TestCase):
                 cwd=directory, text=True, capture_output=True,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            # The isolated CLI cannot distinguish an uninstalled sibling from a project folder.
+            siblings = {
+                p.parent.name for p in SKILLS.glob("*/SKILL.md")
+                if p.is_file() and not p.parent.name.startswith(".") and p.parent.name != installed.name
+            }
+            for document in installed.rglob("*.md"):
+                text = document.read_text(encoding="utf-8")
+                for _, name, resource in validator.sibling_paths(text):
+                    if name in siblings:
+                        self.fail(f"{document.relative_to(installed)} depends on {name}/{resource}")
 
     def test_installed_scaffold_creator_is_self_contained(self):
         with tempfile.TemporaryDirectory(prefix="threejs-package-") as directory:
