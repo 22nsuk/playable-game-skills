@@ -24,16 +24,23 @@ def recommend(intent, engine, runtime, focus):
         return intent, []
     if intent == "design":
         return "design", ["game-design"]
-    if runtime == "native" or engine not in ("unknown", "threejs", "three.js"):
-        return "project", ["game-design"] if intent == "build" else []
-    if engine == "unknown" or runtime == "unknown":
+    project = runtime in ("native", "headless") or engine not in ("unknown", "threejs", "three.js")
+    if not project and (engine == "unknown" or runtime == "unknown"):
         return "resolve", []
+    qa = ["game-qa"] if project else ["game-qa", SPECIALISTS["qa"]]
+    if intent in ("playtest", "verify"):
+        return "qa", qa
+    if project:
+        if intent == "build":
+            return "project", ["game-design"]
+        return "project", qa if "qa" in focus else []
     if intent in ("build", "upgrade"):
         return "director", ["threejs-game-director"]
-    if intent in ("playtest", "verify"):
-        return "qa", [SPECIALISTS["qa"]]
     if focus:
-        return "focused", [SPECIALISTS[key] for key in dict.fromkeys(focus)]
+        skills = [SPECIALISTS[key] for key in dict.fromkeys(focus) if key != "qa"]
+        if "qa" in focus:
+            skills.extend(qa)
+        return "focused", skills
     return "project", []
 
 
@@ -43,7 +50,7 @@ def main():
                         choices=("none", "advice", "design", "build", "upgrade", "edit", "playtest", "verify"))
     parser.add_argument("--engine", default="unknown", type=lambda value: value.strip().lower() or "unknown",
                         help="Use threejs for Three.js, or the project's engine name.")
-    parser.add_argument("--runtime", default="unknown", choices=("web", "native", "unknown"))
+    parser.add_argument("--runtime", default="unknown", choices=("web", "native", "headless", "unknown"))
     parser.add_argument("--focus", nargs="+", choices=SPECIALISTS, default=[],
                         help="Specialties for a focused edit in task order.")
     args = parser.parse_args()

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Check declared game QA coverage and local evidence. Never launch the game."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urlsplit
+
+
+RUNTIMES = ("web", "desktop", "simulator", "device", "headless")
+KINDS = ("build", "logic", "play", "motion")
+VISUAL = ("play", "motion")
+
+
+def unique_keys(pairs):
+    data = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        data[key] = value
+    return data
+
+
+def read_object(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+    if not isinstance(data, dict):
+        raise ValueError(f"expected JSON object in {path}")
+    return data
+
+
+def text(data, field):
+    value = data.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"missing or empty {field}")
+    return value
+
+
+def identifier(data, field):
+    value = text(data, field)
+    if not re.fullmatch("[a-z0-9][a-z0-9_-]{0,63}", value):
+        raise ValueError(f"invalid {field} {value!r}")
+    return value
+
+
+def validate_plan(plan):
+    if type(plan.get("version")) is not int or plan["version"] != 1:
+        raise ValueError("expected QA plan version 1")
+    identifier(plan, "runId")
+    text(plan, "revision")
+    checks = plan.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise ValueError("checks must be a nonempty array")
+    seen = set()
+    for check in checks:
+        if not isinstance(check, dict):
+            raise ValueError("expected a check object")
+        key = identifier(check, "id")
+        if key in seen:
+            raise ValueError(f"duplicate check id {key}")
+        seen.add(key)
+        for field, choices in (("runtime", RUNTIMES), ("kind", KINDS),
+                               ("build", ("development", "release"))):
+            if text(check, field) not in choices:
+                raise ValueError(f"{key}: {field} must be one of {choices}")
+        text(check, "target")
+        text(check, "expected")
+        if check["kind"] in VISUAL and check["runtime"] == "headless":
+            raise ValueError(f"{key}: headless cannot establish {check['kind']}")
+        if check["runtime"] == "web" and check["kind"] in VISUAL:
+            url = text(check, "url")
+            parsed = urlsplit(url)
+            # urlsplit defers validation of the port until it is read.
+            _ = parsed.port
+            if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                    or any(c.isspace() or ord(c) < 32 for c in url)):
+                raise ValueError(f"{key}: expected an HTTP(S) url")
+        elif "url" in check:
+            raise ValueError(f"{key}: url applies only to web play or motion")
+
+
+def local_file(folder, name):
+    if any(c in name for c in "/\\:") or name in (".", ".."):
+        raise ValueError(f"expected a local filename, got {name!r}")
+    path = folder / name
+    if path.resolve() != path or not path.is_file() or not path.stat().st_size:
+        raise ValueError(f"missing, empty or linked file {path}")
+    return path
+
+
+def check_capture(path, kind):
+    with path.open("rb") as stream:
+        header = stream.read(16)
+    suffix = path.suffix.lower()
+    if kind == "play":
+        valid = (suffix == ".png" and header.startswith(b"\x89PNG\r\n\x1a\n")
+                 or suffix in (".jpg", ".jpeg") and header.startswith(b"\xff\xd8\xff"))
+    else:
+        valid = (suffix == ".webm" and header.startswith(b"\x1aE\xdf\xa3")
+                 or suffix == ".mp4" and header[4:8] == b"ftyp")
+    if len(header) < 16 or not valid:
+        raise ValueError(f"unexpected {kind} capture header in {path}")
+
+
+def inspect_result(folder, plan, check):
+    report = local_file(folder, "result.json")
+    result = read_object(report)
+    for field in ("runId", "revision"):
+        if result.get(field) != plan[field]:
+            raise ValueError(f"{field} differs from plan")
+    if result.get("check") != check:
+        raise ValueError("check differs from plan")
+    status = text(result, "status")
+    observed = text(result, "observed")
+    if status in ("fail", "not-run"):
+        return status, observed
+    if status != "pass":
+        raise ValueError(f"invalid status {status!r}")
+    text(result, "command")
+    log = local_file(folder, text(result, "log"))
+    if log.samefile(report) or log.suffix.lower() not in (".log", ".txt", ".json", ".xml"):
+        raise ValueError("supply a separate test or runtime log")
+    kind = check["kind"]
+    if kind in VISUAL:
+        if "url" in check and result.get("verifiedUrl") != check["url"]:
+            raise ValueError("verifiedUrl differs from plan")
+        if kind == "play":
+            text(result, "input")
+        capture = local_file(folder, text(result, "capture"))
+        if capture.samefile(log):
+            raise ValueError("capture must be separate from log")
+        check_capture(capture, kind)
+    return status, observed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("plan", type=Path, help="version 1 QA plan JSON")
+    parser.add_argument("--plan-only", action="store_true", help="validate before collecting evidence")
+    args = parser.parse_args()
+    try:
+        path = args.plan.resolve()
+        plan = read_object(path)
+        validate_plan(plan)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.error(str(error))
+    checks = plan["checks"]
+    if args.plan_only:
+        print(f"Valid plan for {len(checks)} checks. Results were not inspected.")
+        return 0
+    passed = 0
+    for check in checks:
+        key = check["id"]
+        try:
+            status, detail = inspect_result(path.parent / plan["runId"] / key, plan, check)
+        except (OSError, ValueError, RuntimeError) as error:
+            status, detail = "invalid", str(error)
+        print(f"{status.upper()} {key} ({check['runtime']}, {check['build']}): {detail}")
+        passed += status == "pass"
+    print(f"{passed}/{len(checks)} declared passes with supporting files. Review observations and media manually.")
+    return int(passed != len(checks))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

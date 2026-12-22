@@ -24,7 +24,7 @@ Apply the full list for a release or a complete game. For a narrow change select
 
 ## Core-loop coverage
 
-Verify the actual declared loop and its applicable outcomes, including the next legal action. Discrete-action and untimed games use the state and interaction checks in `game-design/references/genre-design.md`; use the corresponding real-input bot assertions for release-ready claims. Do not add timers, loss, or numerical score just for QA, and do not excuse missing required checks by calling them inapplicable.
+Apply the loop cases in `game-qa` against the adopted design. For release-ready gameplay claims, translate those checks into actual browser inputs and observable assertions using the playtest bot reference. Verify the packaged build separately without relying on development hooks.
 
 ## Production release
 
