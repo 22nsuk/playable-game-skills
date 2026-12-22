@@ -10,6 +10,19 @@ export function readRelayHud(selector) {
     return pixel.getImageData(0, 0, 1, 1).data[3] > 0;
   }
 
+  function hasContainment(css) {
+    // Size and anchored containers imply containment. Scroll-state alone does not.
+    return css.contain !== 'none' || css.contentVisibility !== 'visible' ||
+      (css.containerType !== 'normal' && css.containerType !== 'scroll-state');
+  }
+
+  function bodyOverflowUsesViewport(body) {
+    // CSS Overflow §3.3. The viewport is already included in the intersection.
+    const root = getComputedStyle(document.documentElement);
+    return root.overflowX === 'visible' && root.overflowY === 'visible' &&
+      !hasContainment(root) && !hasContainment(body);
+  }
+
   function clipBounds(box) {
     // Client geometry excludes borders and scrollbars. Map it from layout
     // units to the same viewport coordinates as the text, including HUD scale.
@@ -45,6 +58,7 @@ export function readRelayHud(selector) {
       // Ordinary inline text has no client area and does not clip overflow.
       if (!hasBox || css.display === 'inline' || box === document.documentElement) continue;
       if (css.overflowX === 'visible' && css.overflowY === 'visible') continue;
+      if (box === document.body && bodyOverflowUsesViewport(css)) continue;
       const bounds = clipBounds(box);
       if (css.overflowX !== 'visible') {
         left = Math.max(left, bounds.left);

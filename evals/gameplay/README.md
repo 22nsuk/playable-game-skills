@@ -35,7 +35,7 @@ The browser adapter expects the original Vite distribution with local assets and
 
 For Relay's score, timer and required status text, the evaluator checks text ranges against the viewport and the inner bounds of clipping elements. Padding counts as visible space. Borders and scrollbars do not. For absolute or fixed positioning it uses Chromium's `offsetParent` to skip intermediate overflow while checking opacity along the entire ancestor chain. A visible digit inside a `display: contents` wrapper counts. A transparent digit fails. Inspect the captures separately for contrast, partial clipping, overlays, rotated or skewed elements and effects that paint text through other means.
 
-Run `node --test scripts/tests/relay-hud.mjs` after installing Chromium to compare the HUD check with pixels from a controlled layout at several scales.
+Run `node --test scripts/tests/relay-hud.mjs` after installing Chromium to compare the HUD check with painted digits at several scales. The tests also distinguish [body overflow applied to the viewport](https://www.w3.org/TR/css-overflow-3/#overflow-propagation) from clipping at the body itself.
 
 The puzzle adapter excludes top-level tests, .git and .godot from the snapshot. Use a trusted project and the matching Godot 4 editor. Editor plugins and tool scripts may run during import. The evaluator imports resources in the copy with `--headless --import` or `--headless --editor --quit` on older editors without that option. Import and rendered play use separate temporary profiles. Check `import.log` for preparation errors and `play.log` for gameplay. Preserve the stated interfaces and sample layout. An incompatible redesign needs a reviewed adapter or a separate task. The checker cannot detect dishonest diagnostics.
 
