@@ -2,12 +2,14 @@
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +30,24 @@ REQUIRED_THREEJS_SKILLS = {
     "threejs-audio-generator",
 }
 NOISE = {".DS_Store", "__pycache__", "node_modules", "dist", "artifacts", "test-results", "coverage", "playwright-report"}
+
+
+def external_skill_paths(document, installed, siblings):
+    """Resolve links from their containing document, even when the sibling is absent."""
+    for path in validator.referenced_paths(document.read_text(encoding="utf-8")):
+        if not path or Path(path).anchor or urlsplit(path).scheme:
+            continue
+        target = Path(os.path.normpath(document.parent / path))
+        if installed.parent not in target.parents:
+            continue
+        relative = target.relative_to(installed.parent)
+        if relative.parts[0] in siblings:
+            yield relative.as_posix()
+        elif relative.parts[0] == installed.name and not target.exists():
+            # Pack shorthand such as router/scripts/check.py can omit the relative prefix.
+            match = validator.SIBLING_PREFIX.match(path)
+            if match and match[1] != "../" and match[2] in siblings:
+                yield path
 
 
 class PackagingTests(unittest.TestCase):
@@ -92,10 +112,32 @@ class PackagingTests(unittest.TestCase):
                 if p.is_file() and not p.parent.name.startswith(".") and p.parent.name != installed.name
             }
             for document in installed.rglob("*.md"):
-                text = document.read_text(encoding="utf-8")
-                for _, name, resource in validator.sibling_paths(text):
-                    if name in siblings:
-                        self.fail(f"{document.relative_to(installed)} depends on {name}/{resource}")
+                for path in external_skill_paths(document, installed, siblings):
+                    self.fail(f"{document.relative_to(installed)} depends on {path}")
+
+    def test_relative_skill_links_follow_the_document_location(self):
+        with tempfile.TemporaryDirectory() as directory:
+            installed = Path(directory) / "game-design"
+            nested = installed / "references/notes.md"
+            deeper = nested.parent / "examples/notes.md"
+            deeper.parent.mkdir(parents=True)
+            resource = "threejs-gameplay-systems/references/genre-design.md"
+            siblings = {"threejs-gameplay-systems"}
+            for document, link, expected in (
+                (nested, f"[guide](../../{resource})", [resource]),
+                (nested, f"[guide]: <%2E%2E/../{resource}#rules>", [resource]),
+                (nested, f"`../../{resource}`", [resource]),
+                (deeper, f"[guide](../../{resource})", []),
+                (deeper, f"[guide](../../../{resource})", [resource]),
+                (nested, f"[guide](../{resource})", []),
+                (installed / "SKILL.md", f"[guide](../{resource})", [resource]),
+                (nested, f"[guide]({resource})", [resource]),
+                (nested, f"[guide](https://example.org/{resource})", []),
+                (nested, "[design](../SKILL.md#design-first)", []),
+            ):
+                with self.subTest(document=document, link=link):
+                    document.write_text(link, encoding="utf-8")
+                    self.assertEqual(list(external_skill_paths(document, installed, siblings)), expected)
 
     def test_installed_scaffold_creator_is_self_contained(self):
         with tempfile.TemporaryDirectory(prefix="threejs-package-") as directory:

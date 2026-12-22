@@ -44,9 +44,10 @@ LINK_START = re.compile(
 INLINE_TITLE = re.compile(r"""["']|\((?:\\.|[^()\\\n])*\)[ \t]*(?=\)|\n|\Z)""")
 MARKDOWN_ESCAPE = re.compile(rf"\\([{re.escape(string.punctuation)}])")
 SIBLING_PREFIX = re.compile(
-    r"(?<![\w./:-])(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
+    r"(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
     rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
 )
+LITERAL_PREFIX = re.compile(r"(?<![\w./:-])(?:\.\.?/)*" + SIBLING_PREFIX.pattern)
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
@@ -184,24 +185,27 @@ def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
 
 
 def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
-    """Parse each destination once, keeping URL decoding out of literal paths."""
-    cursor = 0
-    for start, end in link_destinations(markdown):
-        yield from literal_sibling_paths(markdown[cursor:start])
-        cursor = end
-        destination = MARKDOWN_ESCAPE.sub(r"\1", markdown[start:end])
-        path = unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
+    for path in referenced_paths(markdown):
         match = SIBLING_PREFIX.match(path)
         if match:
             yield match[1], match[2], path[match.end():]
-    yield from literal_sibling_paths(markdown[cursor:])
 
 
-def literal_sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
+def referenced_paths(markdown: str) -> Iterator[str]:
+    """Parse each destination once, keeping URL decoding out of literal paths."""
+    cursor = 0
+    for start, end in link_destinations(markdown):
+        yield from literal_paths(markdown[cursor:start])
+        cursor = end
+        destination = MARKDOWN_ESCAPE.sub(r"\1", markdown[start:end])
+        yield unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
+    yield from literal_paths(markdown[cursor:])
+
+
+def literal_paths(markdown: str) -> Iterator[str]:
     for line in markdown.splitlines():
-        matches = list(SIBLING_PREFIX.finditer(line))
+        matches = list(LITERAL_PREFIX.finditer(line))
         for match in matches:
-            qualifier, sibling = match.groups()
             before = line[:match.start()]
             rest = line[match.end():]
             if before.endswith(("`", '"', "'")) and before[-1] in rest:
@@ -214,7 +218,7 @@ def literal_sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]
                 resource = resource.partition("#")[0].rstrip(",;:")
                 if resource.endswith(".") and not resource.endswith("/.."):
                     resource = resource[:-1]
-            yield qualifier, sibling, resource
+            yield match[0] + resource
 
 
 def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -> list[str]:
