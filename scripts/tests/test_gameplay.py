@@ -133,6 +133,8 @@ class GameplayTests(unittest.TestCase):
             ("stalled-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
              "if (!this.complete && this.score !== 3) this.elapsed += delta;",
              "Clock did not advance from score 3 to 4"),
+            ("stale-timer", "systems/Hud.ts", "this.setText(this.timerValue, ",
+             "this.setText(this.timerValue, !complete ? '00:00' : ", "Relay timer HUD at frame"),
             ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
         ):
             with self.subTest(name=name):

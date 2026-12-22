@@ -47,6 +47,25 @@ async function loadGame(page, target) {
   }
 }
 
+async function relayState(page) {
+  // Read both values in one browser task so a second cannot roll over between reads.
+  const { diagnostics, displayed } = await page.evaluate(() => {
+    const timer = document.querySelector('#timer-value');
+    const visible = timer?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    return {
+      diagnostics: window.__THREE_GAME_DIAGNOSTICS__,
+      displayed: visible ? timer.innerText.trim() : null,
+    };
+  });
+  const { elapsed, frame } = diagnostics;
+  assert(Number.isFinite(elapsed), 'Invalid clock at frame ' + frame);
+  const expected = [Math.floor(elapsed / 60), Math.floor(elapsed % 60)]
+    .map(n => String(n).padStart(2, '0')).join(':');
+  assert.equal(displayed, expected,
+    `Relay timer HUD at frame ${frame} expected ${expected}, saw ${displayed ?? 'no visible timer'}`);
+  return diagnostics;
+}
+
 async function relay(page) {
   const score = page.locator('#score-value');
   const status = page.locator('#status-line');
@@ -54,10 +73,9 @@ async function relay(page) {
   await expect(score).toBeVisible();
   await expect(score).toHaveText('0');
   await expect(status).toHaveText('Collect relays');
-  const initial = await state(page);
+  const initial = await relayState(page);
   assert.equal(initial.score, 0);
   assert.equal(initial.complete, false);
-  assert(Number.isFinite(initial.elapsed), 'Invalid initial clock');
   let pickupElapsed = initial.elapsed;
   await checkCanvas(page);
   await capture(page, 'start');
@@ -76,8 +94,8 @@ async function relay(page) {
     try {
       const deadline = Date.now() + 12000;
       while (true) {
-        const d = await state(page);
-        assert(Number.isFinite(d.elapsed) && d.elapsed >= lastElapsed,
+        const d = await relayState(page);
+        assert(d.elapsed >= lastElapsed,
           `Invalid clock on the way to pickup ${pickup} (${lastElapsed} -> ${d.elapsed})`);
         if (d.score !== i) {
           assert.equal(d.score, pickup, 'One pickup must count once');
@@ -88,6 +106,10 @@ async function relay(page) {
           // A clock that resumed after contact could already have ticked by this sample.
           assert(lastElapsed > pickupElapsed,
             `Clock did not advance from score ${i} to ${pickup} (${pickupElapsed} -> ${lastElapsed})`);
+          if (final) {
+            assert(Math.floor(lastElapsed) > Math.floor(initial.elapsed),
+              'No visible timer tick observed before completion');
+          }
           pickupElapsed = d.elapsed;
           break;
         }
@@ -125,19 +147,14 @@ async function relay(page) {
   }
   await expect(status).toBeVisible();
   await expect(status, 'Completion HUD').toHaveText(completionText);
-  const end = await state(page);
+  const end = await relayState(page);
   assert.equal(end.elapsed, pickupElapsed, 'Clock continued after the eighth pickup');
-  const timer = page.locator('#timer-value');
-  await expect(timer).toBeVisible();
-  const time = [Math.floor(end.elapsed / 60), Math.floor(end.elapsed % 60)]
-    .map(n => String(n).padStart(2, '0')).join(':');
-  await expect(timer).toHaveText(time);
+  await expect(page.locator('#timer-value')).toBeVisible();
   await page.waitForFunction(frame => window.__THREE_GAME_DIAGNOSTICS__.frame > frame + 5, end.frame);
-  assert.equal((await state(page)).elapsed, end.elapsed, 'Clock continued after completion');
-  await expect(timer).toHaveText(time);
+  assert.equal((await relayState(page)).elapsed, end.elapsed, 'Clock continued after completion');
   await expect(score).toHaveText('8');
   await capture(page, 'finish');
-  return 'Score and clock advanced at each pickup. Completion appeared and the clock stopped at eight.';
+  return 'The HUD timer tracked play and each pickup scored once. Completion appeared and the clock stopped at eight.';
 }
 
 async function flameDodge(page) {
