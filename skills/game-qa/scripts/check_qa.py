@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 RUNTIMES = ("web", "desktop", "simulator", "device", "headless")
 KINDS = ("build", "logic", "play", "motion")
 VISUAL = ("play", "motion")
+WINDOWS_DEVICE = re.compile(r"con|prn|aux|nul|(?:com|lpt)[1-9]")
 
 
 def unique_keys(pairs):
@@ -41,6 +42,9 @@ def identifier(data, field):
     value = text(data, field)
     if not re.fullmatch("[a-z0-9][a-z0-9_-]{0,63}", value):
         raise ValueError(f"invalid {field} {value!r}")
+    # Both identifiers become directory names, including for plans created on Unix.
+    if WINDOWS_DEVICE.fullmatch(value):
+        raise ValueError(f"invalid {field} {value!r}: reserved Windows device name")
     return value
 
 

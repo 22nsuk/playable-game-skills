@@ -133,6 +133,20 @@ class GameQATests(unittest.TestCase):
         (self.directory / "play.jpg").write_bytes(b"\xff\xd8\xff" + bytes(16))
         self.run_check()
 
+    def test_portable_result_directory_names(self):
+        plan = self.plan
+        for name in ("con", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9"):
+            cases = {"runId": dict(runId=name), "id": dict(checks=[dict(self.check, id=name)])}
+            for field, change in cases.items():
+                with self.subTest(field=field, name=name):
+                    self.plan = {**plan, **change}
+                    self.assertIn(f"invalid {field} '{name}'", self.run_check(2, "--plan-only"))
+
+        self.plan = dict(plan, runId="aux-1", checks=[
+            dict(self.check, id=name) for name in ("console", "com0", "com10", "lpt9_test")
+        ])
+        self.run_check(0, "--plan-only")
+
     def test_invalid_plans_and_duplicate_fields(self):
         plan = self.plan
         for change in (dict(version=True), dict(runId="../escape"), dict(checks=[]),
