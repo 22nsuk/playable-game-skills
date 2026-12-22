@@ -13,6 +13,7 @@ import unittest
 
 SKILL = Path(__file__).resolve().parents[2] / "skills/godot4-gdscript"
 GODOT = os.environ.get("GODOT_BIN")
+GODOT_DATA_ENV = {"win32": "APPDATA", "darwin": "HOME"}.get(sys.platform, "XDG_DATA_HOME")
 
 
 class GodotTests(unittest.TestCase):
@@ -26,7 +27,12 @@ class GodotTests(unittest.TestCase):
         self.create = [sys.executable, "-B", "-S", str(self.installed / "scripts/create_game.py")]
 
     def execute(self, *args):
-        return subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8", timeout=40)
+        env = os.environ.copy()
+        if args[0] == GODOT:
+            # Godot keys user:// by project name. Give each launch its own data root.
+            env[GODOT_DATA_ENV] = tempfile.mkdtemp(prefix="profile-", dir=self.root)
+        return subprocess.run(args, cwd=self.root, env=env, capture_output=True,
+                              encoding="utf-8", timeout=40)
 
     def command(self, *args, status=0):
         result = self.execute(*args)
@@ -63,6 +69,9 @@ class GodotTests(unittest.TestCase):
     def test_headless_rules_and_broken_controls(self):
         command = self.engine("--headless")
         self.assert_playthrough(command)
+        logs = list(self.root.rglob("godot.log"))
+        self.assertEqual(len(logs), 1, logs)
+        self.assertIn("PASS Night Ferry", logs[0].read_text(encoding="utf-8"))
         capture = self.root / "headless.png"
         self.command(*command, "--", capture, status=2)
         self.assertFalse(capture.exists())
@@ -100,6 +109,8 @@ class GodotTests(unittest.TestCase):
         self.assertCountEqual(codes, [0, 2], results)
         winner = codes.index(0)
         self.assertIn("PASS Night Ferry", results[winner].stdout)
+        # The two processes share a PNG destination, but never a user:// log.
+        self.assertEqual(len(list(self.root.rglob("godot.log"))), 2)
         self.assertEqual(struct.unpack_from(">II", capture.read_bytes(), 16), sizes[winner])
         self.assertFalse(lock.exists())
 

@@ -26,6 +26,8 @@ The fork at the first lantern offers a northern and a southern route. Leave a la
 
 ## Verify the copy
 
+The commands below use the current profile. Godot stores logs under `user://` by project name, so even a fresh copy can rotate your regular Night Ferry logs. To preserve them, give each Godot process a fresh temporary data directory via `XDG_DATA_HOME` on Linux, `APPDATA` on Windows or `HOME` on macOS. Set it only for that process.
+
 ```sh
 godot --headless --path ./night-ferry --script res://tests/check.gd
 run_dir=$(mktemp -d "$PWD/ferry.XXXXXXXX") &&
