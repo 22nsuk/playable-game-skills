@@ -14,12 +14,16 @@ const JUMP_SPEED := 560.0
 @onready var runner: CharacterBody2D = $Runner
 var state := State.RUNNING
 var jump_requested := false
-var reached_flag := false
+var goal_query := PhysicsShapeQueryParameters2D.new()
 var facing := 1
 var stride := 0.0
 
 
 func _ready() -> void:
+	goal_query.shape = $Runner/CollisionShape2D.shape
+	goal_query.collide_with_areas = true
+	goal_query.collide_with_bodies = false
+	goal_query.collision_mask = $Flag.collision_layer
 	# Draw and collide against the same rectangles.
 	for ledge in LEDGES:
 		var floor_body := StaticBody2D.new()
@@ -30,14 +34,7 @@ func _ready() -> void:
 		floor_body.position = ledge.get_center()
 		floor_body.add_child(collider)
 		add_child(floor_body)
-	$Flag.body_entered.connect(_on_flag_entered)
 	_restart()
-
-
-func _on_flag_entered(body: Node2D) -> void:
-	# Keep the contact even if paused on the arrival tick.
-	if body == runner:
-		reached_flag = true
 
 
 func _restart() -> void:
@@ -47,7 +44,6 @@ func _restart() -> void:
 	facing = 1
 	stride = 0.0
 	jump_requested = false
-	reached_flag = false
 	$View.queue_redraw()
 
 
@@ -62,10 +58,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		jump_requested = true
 
 
+# Query the current pose. Area signals and overlap lists can still describe a previous attempt.
+func at_goal() -> bool:
+	goal_query.transform = $Runner/CollisionShape2D.global_transform
+	for hit in get_world_2d().direct_space_state.intersect_shape(goal_query):
+		if hit.collider == $Flag:
+			return true
+	return false
+
+
 func _physics_process(delta: float) -> void:
 	if state != State.RUNNING:
 		return
-	if reached_flag:
+	if at_goal():
 		state = State.WON
 		$View.queue_redraw()
 		return

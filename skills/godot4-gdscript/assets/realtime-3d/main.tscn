@@ -45,7 +45,7 @@ position = Vector3(0, 0.55, 0)
 shape = SubResource("fox")
 
 [node name="Sun" type="Area3D" parent="."]
-collision_layer = 0
+collision_layer = 4
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape3D" parent="Sun"]

@@ -19,7 +19,7 @@ shape = SubResource("Runner")
 
 [node name="Flag" type="Area2D" parent="."]
 position = Vector2(870, 244)
-collision_layer = 0
+collision_layer = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Flag"]
 shape = SubResource("Goal")

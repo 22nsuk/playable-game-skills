@@ -61,10 +61,41 @@ func check_view(empty: Vector3) -> void:
 		and not has_fox(frame, empty), "Expected visible fox at the new location only")
 
 
+func retry_on_arrival(_body: Node3D) -> void:
+	key(KEY_D, false)
+	key(KEY_W, false)
+	tap(KEY_R)
+
+
+func cross_islands() -> void:
+	var fox: CharacterBody3D = game.fox
+	var start := fox.position
+	key(KEY_D, true)
+	tap(KEY_SPACE)
+	await ticks(15)
+	check(fox.position.y > 1 and fox.position.x > start.x + 1, "Jump right")
+	tap(KEY_SPACE)
+	await ticks(35)
+	key(KEY_D, false)
+	await ticks(8)
+	check(fox.is_on_floor() and fox.position.distance_to(game.MIDDLE) < 0.3,
+		"Reject air jump and land on the middle island")
+	await check_view(game.START)
+
+	key(KEY_D, true)
+	key(KEY_W, true)
+	tap(KEY_SPACE)
+	await ticks(65)
+	key(KEY_D, false)
+	key(KEY_W, false)
+
+
 func run() -> void:
 	create_timer(12.0).timeout.connect(_timeout)
 	var scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
 	game = scene.instantiate()
+	# Inject retry on the first real contact before the game handles the goal.
+	game.get_node("Sun").body_entered.connect(retry_on_arrival, CONNECT_ONE_SHOT)
 	root.add_child(game)
 	var fox: CharacterBody3D = game.fox
 	await ticks(8)
@@ -84,24 +115,10 @@ func run() -> void:
 	await ticks(8)
 	check(fox.is_on_floor() and fox.position.distance_to(start) < 0.05, "Retry after splash")
 
-	key(KEY_D, true)
-	tap(KEY_SPACE)
-	await ticks(15)
-	check(fox.position.y > 1 and fox.position.x > start.x + 1, "Jump right")
-	tap(KEY_SPACE)
-	await ticks(35)
-	key(KEY_D, false)
-	await ticks(8)
-	check(fox.is_on_floor() and fox.position.distance_to(game.MIDDLE) < 0.3,
-		"Reject air jump and land on the middle island")
-	await check_view(game.START)
-
-	key(KEY_D, true)
-	key(KEY_W, true)
-	tap(KEY_SPACE)
-	await ticks(65)
-	key(KEY_D, false)
-	key(KEY_W, false)
+	await cross_islands()
+	check(game.phase == game.Phase.PLAY and fox.position.distance_to(start) < 0.05,
+		"Retry on sun contact must start a fresh attempt")
+	await cross_islands()
 	check(game.phase == game.Phase.WON and fox.position.distance_to(game.FINISH) < 1.5,
 		"Diagonal jump must trigger the sun")
 	var finish := fox.position

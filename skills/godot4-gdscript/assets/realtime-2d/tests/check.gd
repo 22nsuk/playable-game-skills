@@ -52,10 +52,50 @@ func shows_runner(frame: Image, center: Vector2) -> bool:
 		and scarf.r > 0.8 and scarf.g < 0.4 and scarf.b < 0.4
 
 
+func retry_on_arrival(body: Node2D) -> void:
+	if body != game.runner:
+		return
+	game.get_node("Flag").body_entered.disconnect(retry_on_arrival)
+	key(KEY_RIGHT, false)
+	tap(KEY_R)
+
+
+func cross_valley(initial: Image) -> void:
+	var runner: CharacterBody2D = game.runner
+	var start := runner.position
+	var rendered := DisplayServer.get_name() != "headless"
+	key(KEY_RIGHT, true)
+	await ticks(22)
+	tap(KEY_SPACE)
+	await ticks(17)
+	check(runner.position.y < start.y - 80 and runner.velocity.y < 0, "Jump must rise")
+	tap(KEY_SPACE)
+	await ticks(10)
+	check(runner.velocity.y > 0, "No double jump in flight")
+	if rendered:
+		await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		check(shows_runner(frame, runner.position) and not shows_runner(frame, start)
+			and not shows_runner(initial, runner.position), "Expected visible movement")
+
+	# Approach each takeoff point, allowing for extra ticks during screen readback.
+	for edge in [410, 662]:
+		for i in range(65):
+			if runner.position.x >= edge:
+				break
+			await physics_frame
+		check(runner.is_on_floor(), "Land before next jump")
+		tap(KEY_SPACE)
+	await ticks(55)
+	key(KEY_RIGHT, false)
+
+
 func run() -> void:
 	create_timer(12.0).timeout.connect(_timeout)
 	var scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
 	game = scene.instantiate()
+	# Inject retry on the first real contact before the game handles the goal.
+	game.get_node("Flag").body_entered.connect(retry_on_arrival)
 	root.add_child(game)
 	await ticks(4)
 	var runner: CharacterBody2D = game.runner
@@ -86,30 +126,10 @@ func run() -> void:
 	await ticks(4)
 	check(runner.position.is_equal_approx(start) and runner.is_on_floor(), "Retry after fall")
 
-	key(KEY_RIGHT, true)
-	await ticks(22)
-	tap(KEY_SPACE)
-	await ticks(17)
-	check(runner.position.y < start.y - 80 and runner.velocity.y < 0, "Jump must rise")
-	tap(KEY_SPACE)
-	await ticks(10)
-	check(runner.velocity.y > 0, "No double jump in flight")
-	if rendered:
-		await RenderingServer.frame_post_draw
-		var frame := root.get_texture().get_image()
-		check(shows_runner(frame, runner.position) and not shows_runner(frame, start)
-			and not shows_runner(initial, runner.position), "Expected visible movement")
-
-	# Approach each takeoff point, allowing for extra ticks during screen readback.
-	for edge in [410, 662]:
-		for i in range(65):
-			if runner.position.x >= edge:
-				break
-			await physics_frame
-		check(runner.is_on_floor(), "Land before next jump")
-		tap(KEY_SPACE)
-	await ticks(55)
-	key(KEY_RIGHT, false)
+	await cross_valley(initial)
+	check(game.state == game.State.RUNNING and runner.position.is_equal_approx(start),
+		"Retry on flag contact must start a fresh attempt")
+	await cross_valley(initial)
 	check(game.state == game.State.WON, "Touch the flag")
 	var finish := runner.position
 	key(KEY_LEFT, true)

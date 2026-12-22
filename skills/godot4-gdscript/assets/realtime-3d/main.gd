@@ -17,22 +17,24 @@ const GRAVITY := 20.0
 @onready var fox: CharacterBody3D = $Fox
 var phase := Phase.PLAY
 var jump_requested := false
-var reached_sun := false
+var goal_query := PhysicsShapeQueryParameters3D.new()
 
 
 func _ready() -> void:
+	goal_query.shape = $Fox/Shape.shape
+	goal_query.collide_with_areas = true
+	goal_query.collide_with_bodies = false
+	goal_query.collision_mask = $Sun.collision_layer
 	$Lagoon.island(START, 2.1)
 	$Lagoon.island(MIDDLE, 1.8)
 	$Lagoon.island(FINISH, 2.1)
 	if DisplayServer.get_name() != "headless":
 		$Lagoon.decorate(fox, $Sun)
 	$Sun.position = FINISH + Vector3.UP
-	$Sun.body_entered.connect(_on_sun_entered)
 	restart()
 
 
 func restart() -> void:
-	reached_sun = false
 	fox.position = START + Vector3.UP * 0.02
 	fox.velocity = Vector3.ZERO
 	fox.rotation.y = PI / 5
@@ -54,10 +56,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		jump_requested = true
 
 
+# Query the current pose. Area signals and overlap lists can still describe a previous attempt.
+func at_goal() -> bool:
+	goal_query.transform = $Fox/Shape.global_transform
+	for hit in get_world_3d().direct_space_state.intersect_shape(goal_query):
+		if hit.collider == $Sun:
+			return true
+	return false
+
+
 func _physics_process(delta: float) -> void:
 	if phase != Phase.PLAY:
 		return
-	if reached_sun:
+	if at_goal():
 		set_phase(Phase.WON)
 		return
 	var stick := Input.get_vector("left", "right", "forward", "back")
@@ -72,9 +83,3 @@ func _physics_process(delta: float) -> void:
 	fox.move_and_slide()
 	if fox.position.y < -1.45:
 		set_phase(Phase.SPLASH)
-
-
-func _on_sun_entered(body: Node3D) -> void:
-	# A contact during pause belongs to this attempt only.
-	if body == fox:
-		reached_sun = true
