@@ -1,6 +1,7 @@
 """Check editor selection and read-only tool calls without an MCP installation."""
 
 import importlib.util
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -14,6 +15,14 @@ SPEC.loader.exec_module(probe)
 
 
 class EditorTests(unittest.IsolatedAsyncioTestCase):
+    def test_documented_input_sequence_uses_grouped_tool_schema(self):
+        guide = PROBE.parents[1] / "references/godot-ai.md"
+        example = guide.read_text(encoding="utf-8").split("### Sunskip example")[1]
+        args = json.loads(example.split("```json")[1].split("```")[0])
+        self.assertEqual(set(args), {"op", "session_id", "params"})
+        self.assertEqual(args["op"], "input_sequence")
+        self.assertEqual(set(args["params"]), {"steps", "settle_frames"})
+
     def setUp(self):
         self.project = PROBE.parents[1] / "assets/realtime-2d"
         self.session = dict(project_path=str(self.project), session_id="demo@1", editor_pid=52)

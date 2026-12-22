@@ -30,13 +30,20 @@ Use the actual port pair from the dock. The probe assumes the default tool domai
 
 ### Sunskip example
 
-In a disposable running Sunskip project, the following arguments for `game_manage` move the rabbit right for ten frames. Replace ID with the confirmed session. Verify the rabbit changed position and the action was released.
+In a disposable running Sunskip project, the following arguments for `game_manage` move the rabbit right for ten frames. Replace ID with the confirmed session. For [grouped tools](https://github.com/hi-godot/godot-ai/blob/v4.6.2/src/godot_ai/tools/_meta_tool.py#L146-L159), keep `op` and `session_id` at the top level and put operation arguments inside `params`. Verify the rabbit changed position and the action was released.
 
 ```json
-{"session_id":"ID","op":"input_sequence","steps":[
-  {"at_frame":0,"action":"move_right","pressed":true},
-  {"at_frame":10,"action":"move_right","pressed":false}
-],"settle_frames":2}
+{
+  "session_id": "ID",
+  "op": "input_sequence",
+  "params": {
+    "steps": [
+      {"at_frame": 0, "action": "move_right", "pressed": true},
+      {"at_frame": 10, "action": "move_right", "pressed": false}
+    ],
+    "settle_frames": 2
+  }
+}
 ```
 
 Send separate `input_key` press and release pairs for Space, P and R. Check visible lift, the pause message and restoration of the starting position. For deterministic jump and landing assertions run the example's SceneTree script via CLI. The plugin's [test_run](https://github.com/hi-godot/godot-ai/blob/v4.6.2/docs/testing.md) discovers its own synchronous suites and cannot run these asynchronous scripts directly.
