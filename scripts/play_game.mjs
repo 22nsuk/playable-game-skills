@@ -58,7 +58,7 @@ async function relay(page) {
   assert.equal(initial.score, 0);
   assert.equal(initial.complete, false);
   assert(Number.isFinite(initial.elapsed), 'Invalid initial clock');
-  let previousElapsed = initial.elapsed;
+  let pickupElapsed = initial.elapsed;
   await checkCanvas(page);
   await capture(page, 'start');
 
@@ -71,23 +71,27 @@ async function relay(page) {
   for (const [i, [x, z]] of targets.entries()) {
     const pickup = i + 1;
     const final = pickup === targets.length;
+    let lastElapsed = pickupElapsed;
     if (touch) await stick('touchStart');
     try {
       const deadline = Date.now() + 12000;
       while (true) {
         const d = await state(page);
+        assert(Number.isFinite(d.elapsed) && d.elapsed >= lastElapsed,
+          `Invalid clock on the way to pickup ${pickup} (${lastElapsed} -> ${d.elapsed})`);
         if (d.score !== i) {
           assert.equal(d.score, pickup, 'One pickup must count once');
           assert(Math.hypot(x - d.player.position.x, z - d.player.position.z) < 1.6,
             'Score changed away from the expected relay');
           assert.equal(d.complete, final, 'Completion must match the eighth pickup');
           console.log('pickup', d.score, d.player.position, d.elapsed);
-          // Consecutive pickups can share the same whole second on the HUD.
-          assert(Number.isFinite(d.elapsed) && d.elapsed > previousElapsed,
-            `Clock did not advance from score ${i} to ${pickup} (${previousElapsed} -> ${d.elapsed})`);
-          previousElapsed = d.elapsed;
+          // A clock that resumed after contact could already have ticked by this sample.
+          assert(lastElapsed > pickupElapsed,
+            `Clock did not advance from score ${i} to ${pickup} (${pickupElapsed} -> ${lastElapsed})`);
+          pickupElapsed = d.elapsed;
           break;
         }
+        lastElapsed = d.elapsed;
         assert(Date.now() < deadline, 'Unreachable relay ' + pickup);
         const dx = x - d.player.position.x;
         const dz = z - d.player.position.z;
@@ -122,7 +126,7 @@ async function relay(page) {
   await expect(status).toBeVisible();
   await expect(status, 'Completion HUD').toHaveText(completionText);
   const end = await state(page);
-  assert.equal(end.elapsed, previousElapsed, 'Clock continued after the eighth pickup');
+  assert.equal(end.elapsed, pickupElapsed, 'Clock continued after the eighth pickup');
   const timer = page.locator('#timer-value');
   await expect(timer).toBeVisible();
   const time = [Math.floor(end.elapsed / 60), Math.floor(end.elapsed % 60)]

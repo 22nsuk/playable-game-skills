@@ -130,6 +130,9 @@ class GameplayTests(unittest.TestCase):
              "Early completion HUD at pickup 7"),
             ("early-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
              "if (this.score < 7) this.elapsed += delta;", "Clock did not advance from score 7 to 8"),
+            ("stalled-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
+             "if (!this.complete && this.score !== 3) this.elapsed += delta;",
+             "Clock did not advance from score 3 to 4"),
             ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
         ):
             with self.subTest(name=name):
