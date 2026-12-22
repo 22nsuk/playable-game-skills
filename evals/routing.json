@@ -152,8 +152,8 @@
   {
     "id": "r26", "kind": "should",
     "prompt": "Port this Three.js browser game to Godot 4 for Windows. Keep the web source intact.",
-    "input": {"intent": "build", "engine": "godot", "runtime": "native"},
-    "expected": {"intent": "build", "route": "project", "skills": ["game-design"]}
+    "input": {"intent": "build", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "build", "route": "godot", "skills": ["game-design", "godot4-gdscript"]}
   },
   {
     "id": "r27", "kind": "should",
@@ -280,5 +280,71 @@
     "prompt": "기존 Three.js 게임의 렌더링 없는 Node.js 시뮬레이션에서 충돌 규칙만 검증해 줘.",
     "input": {"intent": "verify", "engine": "threejs", "runtime": "headless"},
     "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa"]}
+  },
+  {
+    "id": "r48", "kind": "should",
+    "prompt": "Godot 4로 데스크톱용 턴제 퍼즐을 새로 만들어 줘.",
+    "input": {"intent": "build", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "build", "route": "godot", "skills": ["game-design", "godot4-gdscript"]}
+  },
+  {
+    "id": "r49", "kind": "should",
+    "prompt": "Fix jump buffering in the existing Godot 4.3 GDScript player. Keep 4.3.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["godot4-gdscript"]}
+  },
+  {
+    "id": "r50", "kind": "near-miss",
+    "prompt": "Fix jump buffering in the Godot 4.3 C# game. Keep C#.",
+    "input": {"intent": "edit", "engine": "godot"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r51", "kind": "near-miss",
+    "prompt": "Godot 3.5 GDScript 프로젝트의 점프 오류만 수정하고 버전은 유지해 줘.",
+    "input": {"intent": "edit", "engine": "godot"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r52", "kind": "combo",
+    "prompt": "Playtest the web export of our Godot 4 GDScript game. No fixes.",
+    "input": {"intent": "playtest", "engine": "godot4-gdscript", "runtime": "web"},
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa", "godot4-gdscript"]}
+  },
+  {
+    "id": "r53", "kind": "combo",
+    "prompt": "Godot 4 GDScript 프로젝트의 메뉴를 수정하고 별도로 키보드 회귀 검증까지 해 줘.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "focus": ["ui", "qa"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["godot4-gdscript", "game-qa"]}
+  },
+  {
+    "id": "r54", "kind": "should",
+    "prompt": "Verify the rules of this Godot 4.5 GDScript game headlessly. No changes.",
+    "input": {"intent": "verify", "engine": "godot4-gdscript", "runtime": "headless"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa", "godot4-gdscript"]}
+  },
+  {
+    "id": "r55", "kind": "near-miss",
+    "prompt": "Plan a boss encounter for our Godot 4 GDScript game. Design only.",
+    "input": {"intent": "design", "engine": "godot4-gdscript"},
+    "expected": {"intent": "design", "route": "design", "skills": ["game-design"]}
+  },
+  {
+    "id": "r56", "kind": "near-miss",
+    "prompt": "Change speed in this existing GDScript game. The Godot version isn't known yet.",
+    "input": {"intent": "edit", "engine": "godot"},
+    "expected": {"intent": "edit", "route": "project", "skills": []}
+  },
+  {
+    "id": "r57", "kind": "should",
+    "prompt": "Polish the entire Godot 4 GDScript game for desktop release.",
+    "input": {"intent": "upgrade", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "upgrade", "route": "godot", "skills": ["godot4-gdscript"]}
+  },
+  {
+    "id": "r58", "kind": "near-miss",
+    "prompt": "같은 저장소에 Godot 4 GDScript 게임 두 개가 있어. 어느 쪽인지 정하지 않았는데 저장 기능을 고쳐줘.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
   }
 ]

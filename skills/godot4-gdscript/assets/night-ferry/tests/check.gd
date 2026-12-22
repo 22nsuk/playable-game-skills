@@ -1,0 +1,84 @@
+extends SceneTree
+
+# Run against the configured main scene. Never call the movement code directly.
+var game
+var failed := false
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, detail: String) -> void:
+	if not ok:
+		push_error(detail)
+		failed = true
+
+
+func press(code: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = down
+		# Older headless displays can consume keys before the unhandled stage.
+		if DisplayServer.get_name() == "headless":
+			root.push_unhandled_input(event)
+		else:
+			Input.parse_input_event(event)
+		await process_frame
+
+
+func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 1 or (args.size() == 1 and (
+			DisplayServer.get_name() == "headless" or not args[0].is_absolute_path()
+			or not args[0].ends_with(".png") or FileAccess.file_exists(args[0]))):
+		push_error("Capture needs a rendered display and one new absolute .png path")
+		quit(2)
+		return
+
+	var scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
+	game = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await press(KEY_LEFT)
+	check(game.voyage.wake.is_empty() and game.blocked, "Edge must block input")
+	await press(KEY_RIGHT)
+	await press(KEY_UP)
+	check(game.voyage.boat == Vector2i(1, 2) and game.blocked, "Reef must block input")
+	await press(KEY_RIGHT)
+	await press(KEY_LEFT)
+	check(game.voyage.collected == 1 and game.voyage.wake.size() == 2 and game.blocked,
+		"Collect once and reject a return through the wake")
+	await press(KEY_UP)
+	if args.size() == 1:
+		await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		check(frame != null and not frame.is_empty() and frame.save_png(args[0]) == OK,
+			"Could not save active play")
+
+	# Reach the flag early along the top edge, then box the boat into a dead end.
+	await press(KEY_R)
+	for key in [KEY_UP, KEY_UP, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT, KEY_RIGHT,
+			KEY_RIGHT, KEY_DOWN, KEY_DOWN]:
+		await press(key)
+	check(game.voyage.boat == Vector2i(6, 1) and game.blocked, "Port must stay locked")
+	check(game.voyage.stranded(), "Dead end must be recognized")
+	await press(KEY_R)
+	check(game.voyage.boat == Vector2i(0, 2) and game.voyage.collected == 0
+		and game.voyage.wake.is_empty() and not game.blocked, "Restart must clear the voyage")
+
+	for key in [KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_UP, KEY_RIGHT, KEY_RIGHT, KEY_DOWN,
+			KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_UP]:
+		await press(key)
+	check(game.voyage.collected == 3 and game.voyage.boat == Vector2i(6, 2),
+		"All lanterns must unlock the port")
+	await press(KEY_LEFT)
+	check(game.voyage.boat == Vector2i(6, 2), "Finished voyage must stay complete")
+	await press(KEY_R)
+	await press(KEY_RIGHT)
+	check(game.voyage.boat == Vector2i(1, 2) and game.voyage.collected == 0,
+		"Replay must accept input")
+	if not failed:
+		print("PASS Night Ferry: blocked moves, collection, stranded, restart, port, replay")
+	quit(1 if failed else 0)

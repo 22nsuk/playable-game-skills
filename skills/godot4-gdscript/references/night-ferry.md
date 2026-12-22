@@ -1,0 +1,34 @@
+# Night Ferry
+
+An optional self-contained desktop keyboard puzzle. Copy the starter only for a new project where this example fits. It needs a standard Godot 4 executable and no plugins, imported art, network service or .NET runtime. The engine checks cover Godot 4.0.4 and 4.5.1 with the Compatibility renderer.
+
+## Create and play
+
+Resolve the skill directory from the installed SKILL.md. From the parent of a **new** directory run the following commands.
+
+```sh
+python3 <this-skill-dir>/scripts/create_game.py ./night-ferry
+godot --path ./night-ferry
+```
+
+The creator refuses existing destinations. If Python is unavailable, copy the contents of `assets/night-ferry` from this skill into a fresh directory. Run the copy so editor caches stay outside the installed skill. Open the copied project.godot in the matching editor to extend it.
+
+## Rules and layout
+
+Choose a route through a seven-by-five channel. Collect three lanterns, then dock at the flag. Use arrow keys for one orthogonal move per press. The boat leaves a permanent wake behind it. Edges, reefs, the wake and the locked harbor reject moves without spending a turn. An orange message indicates a blocked move or a dead end. Press R for a fresh voyage at any time. Reaching the harbor ends movement until restart.
+
+The fork at the first lantern offers a northern and a southern route. Leave a lane open for the last lantern and the harbor. A known solution from reset is right twice, up twice, right twice, down four times, right twice, up twice.
+
+- `project.godot` selects the main scene, logical canvas and renderer.
+- `main.tscn` and `main.gd` handle keyboard events and draw the chart. The arrow keys use built-in UI actions in a board with no focusable widgets. Give gameplay its own actions when adding menus or configurable bindings.
+- `voyage.gd` owns the grid, move legality, wake, pickups and completion. Extend this model and its tests together. The example intentionally has no timer or save system.
+- `tests/check.gd` instantiates the configured main scene and injects key presses and releases through the engine. Adapt the assertions and paths when changing the rules.
+
+## Verify the copy
+
+```sh
+godot --headless --path ./night-ferry --script res://tests/check.gd
+godot --path ./night-ferry --script res://tests/check.gd -- "$PWD/active.png"
+```
+
+The second command needs a working display and one unused absolute PNG path with an existing parent. In PowerShell use `(Join-Path $PWD active.png)` after the separator. It captures the first lantern, a rejected backtrack and the next legal move. Check that the boat is one cell above the first lantern and the counter shows 1/3. Both runs require exit 0, the final `PASS Night Ferry` line and no script or engine errors. Apply a timeout in automation. The headless run sends keys directly to the unhandled input stage and covers logic only. The rendered test uses simulated events through the normal engine input path. For desktop input verification also start the ordinary game and use the keyboard through the window.

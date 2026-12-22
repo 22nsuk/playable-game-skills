@@ -1,0 +1,4 @@
+interface:
+  display_name: "Godot 4 GDScript"
+  short_description: "Build and test Godot 4 games with GDScript"
+  default_prompt: "Use $godot4-gdscript to implement the requested gameplay in Godot 4, preserve the project version and verify the result."

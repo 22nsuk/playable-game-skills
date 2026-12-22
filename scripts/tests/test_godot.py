@@ -1,0 +1,80 @@
+"""Exercise an isolated Godot starter. Set GODOT_BIN for the real engine tests."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SKILL = Path(__file__).resolve().parents[2] / "skills/godot4-gdscript"
+GODOT = os.environ.get("GODOT_BIN")
+
+
+class GodotTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="godot trial ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.installed = self.root / "pack" / SKILL.name
+        shutil.copytree(SKILL, self.installed)
+        self.game = self.root / "Sample Game"
+        self.create = [sys.executable, "-B", "-S", str(self.installed / "scripts/create_game.py")]
+
+    def command(self, *args, status=0):
+        result = subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8", timeout=40)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, status, output)
+        return output
+
+    def test_new_copy_only(self):
+        source = self.installed / "assets/night-ferry"
+        (source / ".godot").mkdir()
+        (source / ".godot/cache").touch()
+        self.command(*self.create, self.game)
+        self.assertFalse((self.game / ".godot").exists())
+        for name in ("project.godot", "main.tscn", "main.gd", "voyage.gd", "tests/check.gd"):
+            self.assertEqual((source / name).read_bytes(), (self.game / name).read_bytes())
+        marker = self.game / "main.gd"
+        marker.write_text("user changes")
+        self.assertIn("already exists", self.command(*self.create, self.game, status=2))
+        self.assertEqual(marker.read_text(), "user changes")
+        self.command(*self.create, source / "recursive", status=2)
+        self.assertFalse((source / "recursive").exists())
+
+    def engine(self, *args):
+        self.command(*self.create, self.game)
+        self.assertTrue(self.command(GODOT, "--version").startswith("4."))
+        return [GODOT, *args, "--path", self.game, "--script", "res://tests/check.gd"]
+
+    def assert_playthrough(self, command):
+        output = self.command(*command)
+        self.assertNotIn("ERROR:", output)
+        self.assertIn("PASS Night Ferry", output)
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN to an absolute Godot 4 executable path")
+    def test_headless_rules_and_broken_controls(self):
+        command = self.engine("--headless")
+        self.assert_playthrough(command)
+        capture = self.root / "headless.png"
+        self.command(*command, "--", capture, status=2)
+        self.assertFalse(capture.exists())
+
+        # A broken key binding must fail the real scenario even when the model works.
+        script = self.game / "main.gd"
+        script.write_text(script.read_text(encoding="utf-8").replace('"ui_right"', '"ui_cancel"'),
+                          encoding="utf-8")
+        self.assertIn("All lanterns", self.command(*command, status=1))
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_rendered_play_and_capture(self):
+        capture = self.root / "active play.png"
+        command = [*self.engine("--audio-driver", "Dummy"), "--", capture]
+        self.assert_playthrough(command)
+        image = capture.read_bytes()
+        self.assertTrue(image.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertGreater(len(image), 1024)
+        self.command(*command, status=2)
+        self.assertEqual(capture.read_bytes(), image)

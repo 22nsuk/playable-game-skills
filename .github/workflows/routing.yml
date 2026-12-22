@@ -21,9 +21,39 @@ jobs:
       - name: Check standalone skills and runtime evidence
         run: >-
           python3 -B -m unittest -v
-          scripts.tests.test_packaging.PackagingTests.test_shared_skills_validate_without_siblings
+          scripts.tests.test_packaging.PackagingTests.test_standalone_skills_validate_without_siblings
           scripts.tests.test_packaging.PackagingTests.test_standalone_skill_detects_named_sibling_calls
           scripts.tests.test_packaging.PackagingTests.test_relative_skill_links_follow_the_document_location
           scripts.tests.test_game_qa
       - name: Exercise routing cases and response grading
         run: python3 -B -m unittest -v scripts.tests.test_routing
+
+  godot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        include:
+          - version: '4.0.4'
+            sha512: 815b1664fc1173c09871d9868807ed31be8e7ab4e043aea479f81249440f28c7ce63797cc564ec52f6730e11b98dec82768ee64df36b926ac4f8580bfb208331
+          - version: '4.5.1'
+            sha512: 5bccbed65a94b82c7c319fdb15719ee8113a6e503976cc54e16f1c61fe95f3d74e5e40b8449b5bb89ff7f424574c20af01a4f5ef08b389e4dc338b245185b0b9
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Fetch and verify Godot
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: ${{ matrix.version }}
+          SHA512: ${{ matrix.sha512 }}
+        run: |
+          archive=Godot_v${VERSION}-stable_linux.x86_64.zip
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot/releases/download/$VERSION-stable/$archive" -o "$archive"
+          echo "$SHA512  $archive" | sha512sum -c -
+          unzip -q "$archive"
+      - name: Test the installed starter with and without a display
+        env:
+          GODOT_BIN: ${{ runner.temp }}/Godot_v${{ matrix.version }}-stable_linux.x86_64
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a python3 -B -m unittest -v scripts.tests.test_godot

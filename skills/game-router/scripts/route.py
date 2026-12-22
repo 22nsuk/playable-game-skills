@@ -27,9 +27,20 @@ def recommend(intent, engine, runtime, focus):
     project = runtime in ("native", "headless") or engine not in ("unknown", "threejs", "three.js")
     if not project and (engine == "unknown" or runtime == "unknown"):
         return "resolve", []
-    qa = ["game-qa"] if project else ["game-qa", SPECIALISTS["qa"]]
+    godot = engine == "godot4-gdscript"
+    qa = ["game-qa"]
+    if godot:
+        qa.append("godot4-gdscript")
+    elif not project:
+        qa.append(SPECIALISTS["qa"])
     if intent in ("playtest", "verify"):
         return "qa", qa
+    if godot:
+        skills = ["game-design"] if intent == "build" else []
+        skills.append("godot4-gdscript")
+        if "qa" in focus:
+            skills.append("game-qa")
+        return "godot", skills
     if project:
         if intent == "build":
             return "project", ["game-design"]
@@ -49,7 +60,8 @@ def main():
     parser.add_argument("--intent", required=True,
                         choices=("none", "advice", "design", "build", "upgrade", "edit", "playtest", "verify"))
     parser.add_argument("--engine", default="unknown", type=lambda value: value.strip().lower() or "unknown",
-                        help="Use threejs for Three.js, or the project's engine name.")
+                        help="Use threejs for Three.js, godot4-gdscript for a confirmed Godot 4 GDScript "
+                             "target, godot for other Godot projects, or the project's engine name.")
     parser.add_argument("--runtime", default="unknown", choices=("web", "native", "headless", "unknown"))
     parser.add_argument("--focus", nargs="+", choices=SPECIALISTS, default=[],
                         help="Specialties for a focused edit in task order.")

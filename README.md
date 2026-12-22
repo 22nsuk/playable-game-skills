@@ -1,8 +1,8 @@
 # Three.js Game Skills
 
-Self-contained game development skills for Codex, Claude Code, and Antigravity. Start with [game-router](skills/game-router/SKILL.md) when the project, engine, runtime or scope needs selection. This pack includes a complete production workflow for Three.js browser games. For other engines and native targets, the router uses the project's own tools and any matching skills available to the agent.
+Self-contained game development skills for Codex, Claude Code, and Antigravity. Start with [game-router](skills/game-router/SKILL.md) when the project, engine, runtime or scope needs selection. The pack includes a Three.js browser production workflow and a [Godot 4 GDScript skill](skills/godot4-gdscript/SKILL.md) with a playable 2D starter. For other engines and native targets, the router uses the project's own tools and any matching skills available to the agent.
 
-The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
+The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated Three.js games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
 
 One shared pack serves Codex, Claude Code, and Antigravity. The director preserves your scope and art direction, uses specialist guidance automatically, delegates independent work when the runner supports it, and scales verification to the change. Full games get a complete production pass; a small HUD fix stays a small HUD fix. No particular model or paid API key is required.
 
@@ -77,11 +77,11 @@ A forced process termination such as `SIGKILL` can leave a hidden `.install.*` s
 Open the target project or an empty folder. Name `game-router` in your prompt, use `$game-router` in Codex or `/game-router` in Claude Code. For example:
 
 ```text
-Use game-router to fix input focus in orchard/, our Godot 4 game.
+Use game-router to fix input focus in orchard/, our Godot 4 GDScript game.
 Leave the Three.js demo in examples/ alone.
 ```
 
-The router preserves the selected game and engine version. It distinguishes planning, focused changes, whole-game work and checks without repairs. If you delegate a new game's engine choice, it selects a suitable stack before continuing. Dedicated Godot and Unity production skills are not bundled.
+The router preserves the selected game and engine version. It distinguishes planning, focused changes, whole-game work and checks without repairs. If you delegate a new game's engine choice, it selects a suitable stack before continuing. For existing Godot projects the router checks the active scene, engine version and scripting language. It keeps Godot 3, C# and unresolved versions or languages on the project's own workflow.
 
 For rules, balance or level design, you can use [game-design](skills/game-design/SKILL.md) before choosing an engine. It works on its own. For example:
 
@@ -92,7 +92,9 @@ one legal move, a rejected move and the next choice. Design only.
 
 For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. For playtests and build verification, [game-qa](skills/game-qa/SKILL.md) works independently with the project's tools. Try `Use game-qa to test retry on the Windows export and report the result without changing the game.`
 
-When upgrading an existing installation, refresh the router, director, gameplay and browser QA skills together with `game-design` and `game-qa`. The local installer skips existing folders by default. Review local changes before using `--force`.
+When upgrading an existing installation, refresh the router and affected specialists together with `game-design`, `game-qa` and `godot4-gdscript`. The local installer skips existing folders by default. Review local changes before using `--force`.
+
+For an existing Godot 4 GDScript game, try `Use godot4-gdscript to fix pause and resume in harbor/. Keep Godot 4.3 and test the existing scene.` For a fresh example, see [Night Ferry](#godot-4-gdscript).
 
 For a known Three.js browser game, you can start directly with the director:
 
@@ -194,7 +196,8 @@ Provider notes:
 
 - Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets.
 - Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine.
-- Use `game-qa` for playtesting, build checks and evidence review across engines. The following entries cover the Three.js workflow.
+- Use `game-qa` for playtesting, build checks and evidence review across engines.
+- Use `godot4-gdscript` for Godot 4.x GDScript scenes, input, physics, gameplay and engine checks. The following entries cover the Three.js workflow.
 - Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
 - Use `threejs-aaa-graphics-builder` when screenshots look basic or the game needs stronger models, materials, lighting, world detail, surface shaders, or render polish.
@@ -268,6 +271,20 @@ python3 <game-qa-dir>/scripts/check_qa.py artifacts/qa.json
 
 A failed, blocked, mismatched or missing result prevents a successful coverage check. This helper checks records and supporting files. It cannot run a game, judge play or replace platform-specific verification.
 
+### Godot 4 GDScript
+
+The skill guides existing 2D and 3D projects and includes [Night Ferry](skills/godot4-gdscript/references/night-ferry.md), a small desktop puzzle with no plugins or external assets. Installing the skill does not install Godot. Use a matching Godot 4 executable in place of `godot` if needed. Run these commands from the repository with a new destination.
+
+```sh
+python3 skills/godot4-gdscript/scripts/create_game.py ../night-ferry
+godot --headless --path ../night-ferry --script res://tests/check.gd
+godot --path ../night-ferry
+```
+
+Use the arrow keys to collect three lanterns without crossing your wake, then reach the flag. Press R to restart. The creator refuses existing destinations. For existing games, follow the project's own layout and commands. The example's tests belong to the example.
+
+Keep [headless checks, rendered input and exports](skills/godot4-gdscript/references/verification.md) separate. A web export still uses the Godot workflow. In the optional routing CLI, use `--engine godot4-gdscript` for a confirmed match, and `--engine godot` for other Godot workflows.
+
 ### Three.js browser games
 
 For a complete Three.js browser game, add the following checks. Narrow edits use the affected subset.
@@ -296,6 +313,7 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 
 - `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation. Use web, native or headless for the runtime. Native QA records further distinguish desktop, simulator and device.
 - `threejs-game-director`: main entrypoint for complete game builds: scope and quality bar, phase-gated specialist routing, bounded delegation, continuity notes, asset recovery, current-run evidence.
+- `godot4-gdscript` handles the Godot 4 GDScript implementation and verification steps. New builds start with `game-design`. Verification-only tasks start with `game-qa`.
 - `game-design` owns the shared design brief, core loop contract, level plan, genre patterns and playtest criteria.
 - `game-qa` owns the shared playtest workflow and target-specific evidence checks. For Three.js web verification, the router lists it before `threejs-qa-release`.
 - `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.
@@ -366,7 +384,9 @@ npm run validate:skills
 npm run test:helpers
 ```
 
-Check a newly generated scaffold outside the skills directory:
+The Godot engine tests run when `GODOT_BIN` points to an absolute Godot 4 executable and a display is available. Without the variable, only the engine-dependent tests are skipped. CI verifies the downloaded Linux archives and runs both headless and rendered tests under Xvfb on Godot 4.0.4 and 4.5.1. To run locally on Linux with Xvfb installed, use `GODOT_BIN=/absolute/path/to/godot xvfb-run -a python3 -B -m unittest -v scripts.tests.test_godot`.
+
+Check a newly generated Three.js scaffold outside the skills directory:
 
 ```bash
 python3 skills/threejs-gameplay-systems/scripts/create_threejs_game.py ../my-threejs-game
