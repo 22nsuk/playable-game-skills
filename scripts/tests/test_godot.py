@@ -1,5 +1,6 @@
 """Exercise an isolated Godot starter. Set GODOT_BIN for the real engine tests."""
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -24,8 +25,11 @@ class GodotTests(unittest.TestCase):
         self.game = self.root / "Sample Game"
         self.create = [sys.executable, "-B", "-S", str(self.installed / "scripts/create_game.py")]
 
+    def execute(self, *args):
+        return subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8", timeout=40)
+
     def command(self, *args, status=0):
-        result = subprocess.run(args, cwd=self.root, capture_output=True, encoding="utf-8", timeout=40)
+        result = self.execute(*args)
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, status, output)
         return output
@@ -79,6 +83,51 @@ class GodotTests(unittest.TestCase):
                 self.assert_playthrough([*command, "--resolution", resolution, "--", capture])
                 # Check the PNG dimensions so a silently ignored resize cannot pass.
                 self.assertEqual(struct.unpack_from(">II", capture.read_bytes(), 16), size)
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_concurrent_captures_preserve_the_winning_image(self):
+        command = self.engine("--audio-driver", "Dummy")
+        capture = self.root / "shared.png"
+        lock = self.root / "shared.png.lock"
+        sizes = [(960, 600), (1440, 900)]
+
+        def render(size):
+            return self.execute(*command, "--resolution", "%dx%d" % size, "--", capture)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(render, sizes))
+        codes = [result.returncode for result in results]
+        self.assertCountEqual(codes, [0, 2], results)
+        winner = codes.index(0)
+        self.assertIn("PASS Night Ferry", results[winner].stdout)
+        self.assertEqual(struct.unpack_from(">II", capture.read_bytes(), 16), sizes[winner])
+        self.assertFalse(lock.exists())
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_reserved_capture_is_left_alone(self):
+        command = self.engine("--audio-driver", "Dummy")
+        capture = self.root / "reserved.png"
+        lock = self.root / "reserved.png.lock"
+        lock.mkdir()
+        self.command(*command, "--", capture, status=2)
+        self.assertFalse(capture.exists())
+        self.assertTrue(lock.is_dir())
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_capture_written_after_startup_is_preserved(self):
+        command = self.engine("--audio-driver", "Dummy")
+        capture = self.root / "late.png"
+        # Model another writer finishing after preflight, before this run saves.
+        with (self.game / "main.gd").open("a", encoding="utf-8") as script:
+            script.write(
+                "\nfunc _ready() -> void:\n"
+                "\tvar file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)\n"
+                '\tfile.store_string("earlier evidence")\n'
+                "\tfile.close()\n"
+            )
+        self.command(*command, "--", capture, status=2)
+        self.assertEqual(capture.read_bytes(), b"earlier evidence")
+        self.assertFalse((self.root / "late.png.lock").exists())
 
     @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
     def test_rendered_play_and_capture(self):

@@ -40,6 +40,26 @@ func shows_ferry(frame: Image, cell: Vector2i) -> bool:
 		and hull.r > 0.8 and hull.g < 0.7 and hull.b < 0.6
 
 
+func save_capture(frame: Image, path: String) -> int:
+	# Concurrent runs may both have passed the startup check. Only the process
+	# that creates this directory can check and write the destination.
+	var lock := path + ".lock"
+	if DirAccess.make_dir_absolute(lock) != OK:
+		push_error("Cannot reserve capture path. Use a fresh output directory: " + path)
+		return 2
+
+	var status := 0
+	if FileAccess.file_exists(path):
+		push_error("Capture already exists: " + path)
+		status = 2
+	elif frame == null or frame.is_empty() or frame.save_png(path) != OK:
+		push_error("Could not save active play: " + path)
+		status = 1
+	if DirAccess.remove_absolute(lock) != OK:
+		push_warning("Could not remove capture lock: " + lock)
+	return status
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 1 or (args.size() == 1 and (
@@ -75,8 +95,10 @@ func run() -> void:
 		var frame := root.get_texture().get_image()
 		check(frame != null and not frame.is_empty() and shows_ferry(frame, destination)
 			and not shows_ferry(frame, start), "Expected ferry to move on screen")
-		check(frame != null and not frame.is_empty() and frame.save_png(args[0]) == OK,
-			"Could not save active play")
+		var status := save_capture(frame, args[0])
+		if status != 0:
+			quit(status)
+			return
 
 	# Reach the flag early along the top edge, then box the boat into a dead end.
 	await press(KEY_R)

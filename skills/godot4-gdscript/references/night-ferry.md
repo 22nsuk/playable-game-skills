@@ -28,7 +28,17 @@ The fork at the first lantern offers a northern and a southern route. Leave a la
 
 ```sh
 godot --headless --path ./night-ferry --script res://tests/check.gd
-godot --path ./night-ferry --script res://tests/check.gd -- "$PWD/active.png"
+run_dir=$(mktemp -d "$PWD/ferry.XXXXXXXX") &&
+  godot --path ./night-ferry --script res://tests/check.gd -- "$run_dir/active.png"
 ```
 
-The second command needs a working display and one unused absolute PNG path with an existing parent. In PowerShell use `(Join-Path $PWD active.png)` after the separator. After the first lantern, a rejected backtrack and the next legal move, the test checks the sail and hull at both the starting and destination cells against the opening frame. Inspect the saved image for the wake, the boat one cell above the first lantern and the 1/3 counter. Update the sample points and color checks if you change the artwork. Both runs require exit 0, the final `PASS Night Ferry` line and no script or engine errors. Apply a timeout in automation. The headless run sends keys directly to the unhandled input stage and covers logic only. The rendered test uses simulated events through the normal engine input path. For desktop input verification also start the ordinary game and use the keyboard through the window.
+The rendered run needs a working display and an unused absolute PNG path with an existing parent. Use a fresh directory for each run. The equivalent PowerShell commands follow.
+
+```powershell
+$runDir = New-Item -ItemType Directory -Path (Join-Path $PWD ([guid]::NewGuid().ToString())) -ErrorAction Stop
+godot --path ./night-ferry --script res://tests/check.gd -- (Join-Path $runDir.FullName active.png)
+```
+
+The runner reserves the destination with a sibling directory such as `active.png.lock` while saving. If another run has reserved or written that path, the conflicting run exits with code 2. An interrupted save can leave a lock or incomplete image. Use a fresh directory and keep other runs' files intact.
+
+After the first lantern, a rejected backtrack and the next legal move, the test checks the sail and hull at both the starting and destination cells against the opening frame. Inspect the saved image for the wake, the boat one cell above the first lantern and the 1/3 counter. Update the sample points and color checks if you change the artwork. Both runs require exit 0, the final `PASS Night Ferry` line and no script or engine errors. Apply a timeout in automation. The headless run sends keys directly to the unhandled input stage and covers logic only. The rendered test uses simulated events through the normal engine input path. For desktop input verification also start the ordinary game and use the keyboard through the window.
