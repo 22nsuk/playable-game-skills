@@ -32,21 +32,17 @@ For **playtest** and **verify**, choose the **qa** route. List `game-qa` first f
 
 For **Godot**, inspect the target scene's attached scripts, engine version and project instructions. Real-time 2D and 3D use the same routing criteria. Godot AI MCP is an optional tool, and an active editor alone cannot select a project or establish its language. Use the **godot** route only for Godot 4.x GDScript work, including web exports. For a new Godot 4 game or separate port, default to GDScript when the language choice is open. For existing games require evidence of both version and language. A project.godot file alone is insufficient. Keep Godot 3, C#, unknown versions or languages, and in-place major migrations on **project** unless the specific task is confirmed to fit the Godot 4 GDScript workflow.
 
-| Godot 4 GDScript intent | Route | Skills in order |
-| --- | --- | --- |
-| build, including a separate port | godot | `game-design`, `godot4-gdscript` |
-| upgrade or edit | godot | `godot4-gdscript`, then `game-qa` only for explicitly requested QA alongside an edit |
-| playtest, verify | qa | `game-qa`, `godot4-gdscript` for verification only |
+For **build** and **upgrade**, start with `game-director` and add the matching implementation skill from the table. Keep the route name for the target workflow. List only these entry skills in the routing decision. The director brings in design for new games or substantial redesigns and QA at verification time. A directly requested, applicable specialist can be used without a routing round trip.
 
-For remaining work on native targets, headless engines and games outside Three.js, use the **project** workflow. For **build**, start with `game-design`, reusing the original loop for a port, then implement with the project's own tools or an available matching skill. For edits and upgrades, start with the project itself and list only explicitly requested QA, if any, for edits. Consult `game-design` when a change requires new rules. At verification time use `game-qa` on each target. Never substitute a Three.js scaffold or browser run for missing support.
+| Target | Route | Build or upgrade, in order | Focused edit |
+| --- | --- | --- | --- |
+| Three.js browser game | director | `game-director`, `threejs-game-director` | **focused** with the specialists below in task order, or **project** for other edits |
+| Godot 4.x GDScript | godot | `game-director`, `godot4-gdscript` | **godot** with `godot4-gdscript` |
+| Other engines, native hosts and remaining targets | project | `game-director` | **project** with the project's own tools |
 
-For a confirmed **Three.js web game** use these routes. A directly requested, applicable specialist can be used without a routing round trip.
+For **edit**, keep the director out of focused changes even when the request includes playing and retesting. Append the applicable QA skills only for explicitly requested QA alongside an edit. For Godot edits append just `game-qa` after the engine skill. For **project** edits list only `game-qa` if requested, otherwise an empty list. Preserve source loops on ports. Never substitute a Three.js scaffold or browser run for missing target support.
 
-| Intent | Route | Load first |
-| --- | --- | --- |
-| build, upgrade | director | `threejs-game-director` first. The director loads design guidance when needed. |
-| playtest, verify | qa | `game-qa`, then `threejs-qa-release` |
-| edit | focused | Only the applicable specialists below, in task order |
+### Three.js web edit specialists
 
 | Focus | Skill |
 | --- | --- |

@@ -3,7 +3,7 @@
     "id": "r01", "kind": "should",
     "prompt": "Build a small Three.js puzzle game for desktop browsers with keyboard controls.",
     "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+    "expected": {"intent": "build", "route": "director", "skills": ["game-director", "threejs-game-director"]}
   },
   {
     "id": "r02", "kind": "near-miss",
@@ -45,7 +45,7 @@
     "id": "r08", "kind": "should",
     "prompt": "기존 Three.js 브라우저 레이싱 게임 전체를 출시 가능한 수준으로 완성해 줘.",
     "input": {"intent": "upgrade", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "upgrade", "route": "director", "skills": ["threejs-game-director"]}
+    "expected": {"intent": "upgrade", "route": "director", "skills": ["game-director", "threejs-game-director"]}
   },
   {
     "id": "r09", "kind": "near-miss",
@@ -153,7 +153,7 @@
     "id": "r26", "kind": "should",
     "prompt": "Port this Three.js browser game to Godot 4 for Windows. Keep the web source intact.",
     "input": {"intent": "build", "engine": "godot4-gdscript", "runtime": "native"},
-    "expected": {"intent": "build", "route": "godot", "skills": ["game-design", "godot4-gdscript"]}
+    "expected": {"intent": "build", "route": "godot", "skills": ["game-director", "godot4-gdscript"]}
   },
   {
     "id": "r27", "kind": "should",
@@ -171,13 +171,13 @@
     "id": "r29", "kind": "should",
     "prompt": "기존 Godot 3 게임 프로젝트를 그 자리에서 Godot 4로 올리고 전체 게임이 다시 실행되게 해 줘.",
     "input": {"intent": "upgrade", "engine": "godot"},
-    "expected": {"intent": "upgrade", "route": "project", "skills": []}
+    "expected": {"intent": "upgrade", "route": "project", "skills": ["game-director"]}
   },
   {
     "id": "r30", "kind": "should",
     "prompt": "Keep the Unity game as it is. Create a separate browser edition in Three.js based on its mechanics.",
     "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+    "expected": {"intent": "build", "route": "director", "skills": ["game-director", "threejs-game-director"]}
   },
   {
     "id": "r31", "kind": "near-miss",
@@ -213,7 +213,7 @@
     "id": "r36", "kind": "near-miss",
     "prompt": "Unity로 안드로이드용 정원 가꾸기 게임을 기획하고 플레이 가능한 버전까지 만들어 줘.",
     "input": {"intent": "build", "engine": "unity", "runtime": "native"},
-    "expected": {"intent": "build", "route": "project", "skills": ["game-design"]}
+    "expected": {"intent": "build", "route": "project", "skills": ["game-director"]}
   },
   {
     "id": "r37", "kind": "near-miss",
@@ -225,7 +225,7 @@
     "id": "r38", "kind": "near-miss",
     "prompt": "Design and implement a complete Three.js browser game about defending a train.",
     "input": {"intent": "build", "engine": "threejs", "runtime": "web"},
-    "expected": {"intent": "build", "route": "director", "skills": ["threejs-game-director"]}
+    "expected": {"intent": "build", "route": "director", "skills": ["game-director", "threejs-game-director"]}
   },
   {
     "id": "r39", "kind": "near-miss",
@@ -285,7 +285,7 @@
     "id": "r48", "kind": "should",
     "prompt": "Godot 4로 데스크톱용 턴제 퍼즐을 새로 만들어 줘.",
     "input": {"intent": "build", "engine": "godot4-gdscript", "runtime": "native"},
-    "expected": {"intent": "build", "route": "godot", "skills": ["game-design", "godot4-gdscript"]}
+    "expected": {"intent": "build", "route": "godot", "skills": ["game-director", "godot4-gdscript"]}
   },
   {
     "id": "r49", "kind": "should",
@@ -339,7 +339,7 @@
     "id": "r57", "kind": "should",
     "prompt": "Polish the entire Godot 4 GDScript game for desktop release.",
     "input": {"intent": "upgrade", "engine": "godot4-gdscript", "runtime": "native"},
-    "expected": {"intent": "upgrade", "route": "godot", "skills": ["godot4-gdscript"]}
+    "expected": {"intent": "upgrade", "route": "godot", "skills": ["game-director", "godot4-gdscript"]}
   },
   {
     "id": "r58", "kind": "near-miss",
@@ -351,7 +351,7 @@
     "id": "r59", "kind": "combo",
     "prompt": "Godot 4로 키보드로 점프하는 실시간 2D 데스크톱 게임을 새로 만들어 줘. 플러그인은 설치하지 마.",
     "input": {"intent": "build", "engine": "godot4-gdscript", "runtime": "native"},
-    "expected": {"intent": "build", "route": "godot", "skills": ["game-design", "godot4-gdscript"]}
+    "expected": {"intent": "build", "route": "godot", "skills": ["game-director", "godot4-gdscript"]}
   },
   {
     "id": "r60", "kind": "should",
@@ -370,5 +370,41 @@
     "prompt": "Godot AI MCP에 Godot 4 GDScript 게임 두 개가 연결됐고 하나가 활성 상태야. 어느 게임을 볼지 미정인데 점프를 플레이테스트해 줘.",
     "input": null,
     "expected": {"intent": "playtest", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r63", "kind": "should",
+    "prompt": "Play our Phaser browser game, improve the whole first session through retry, and check it again.",
+    "input": {"intent": "upgrade", "engine": "phaser", "runtime": "web"},
+    "expected": {"intent": "upgrade", "route": "project", "skills": ["game-director"]}
+  },
+  {
+    "id": "r64", "kind": "near-miss",
+    "prompt": "Godot 4 GDScript 데스크톱 게임을 플레이하고 개선할 점만 보고해 줘. 파일은 그대로 둬.",
+    "input": {"intent": "playtest", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa", "godot4-gdscript"]}
+  },
+  {
+    "id": "r65", "kind": "combo",
+    "prompt": "Play the Three.js web game, adjust only the jump height and playtest that change again.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay", "qa"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems", "game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r66", "kind": "should",
+    "prompt": "Expo 네이티브용 Three.js 게임 전체를 다듬고 기기에서 다시 확인해 줘.",
+    "input": {"intent": "upgrade", "engine": "threejs", "runtime": "native"},
+    "expected": {"intent": "upgrade", "route": "project", "skills": ["game-director"]}
+  },
+  {
+    "id": "r67", "kind": "combo",
+    "prompt": "Play our Godot 4 GDScript web export, improve the whole game and recheck the export.",
+    "input": {"intent": "upgrade", "engine": "godot4-gdscript", "runtime": "web"},
+    "expected": {"intent": "upgrade", "route": "godot", "skills": ["game-director", "godot4-gdscript"]}
+  },
+  {
+    "id": "r68", "kind": "near-miss",
+    "prompt": "Three.js 브라우저 게임 두 개가 있어. 어느 쪽인지 아직 안 골랐는데 게임 전체를 완성해 줘.",
+    "input": null,
+    "expected": {"intent": "upgrade", "route": "resolve", "skills": []}
   }
 ]

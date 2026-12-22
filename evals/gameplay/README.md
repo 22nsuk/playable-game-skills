@@ -47,6 +47,15 @@ Keep failures and retries. Tests use an injected Godot keyboard, a desktop Chrom
 
 ## Compare two attempts
 
+For work led by the [shared director](../../skills/game-director/SKILL.md), keep the [play record](../../skills/game-director/references/play-record.md) with the working game. Run the same evaluator on the unchanged input and each candidate in separate output directories. For example, after a second Relay submission, check that both input modes are still covered.
+
+```sh
+python3 skills/game-qa/scripts/check_qa.py artifacts/relay-01/qa.json
+python3 skills/game-qa/scripts/check_qa.py artifacts/relay-02/qa.json --baseline-plan artifacts/relay-01/qa.json
+```
+
+The second command checks the new results against the earlier scope. Keep failed or blocked attempts for diagnosis. The checker does not rate the requested change.
+
 1. Record the request, starting source revision, skill and evaluator revisions, host, model, settings, run budget and allowed tools. Keep them fixed except for the proposed change. Record automatic skill selection separately from explicit loading. Save each attempt's diff, evidence directory, elapsed time, interventions and any missing checks.
 2. Compare the submitted game with the unchanged baseline on the same routes. A regression or missing required check blocks a recommendation. A baseline can pass every automated check without satisfying the requested improvement.
 3. Hide variant labels and review equivalent moments. For each question in the last column record **better**, **same**, **worse** or **insufficient evidence** with a specific visible cue or interaction and artifact reference. Use unpaused recordings for timing claims. Report ties and disagreements. Use repeated paired attempts for variable outcomes, and record human feedback separately.

@@ -5,7 +5,7 @@ description: "Build, extend, debug and test Godot 4.x GDScript games. Use for sc
 
 # Godot 4 GDScript
 
-Keep the requested game, engine version, language, platform and scope. Use the project's own entry points and tools. Use this skill independently or after the shared design and QA guidance.
+Keep the requested game, engine version, language, platform and scope. Use the project's own entry points and tools. This skill works independently. When a shared director is active, use its existing plan and contribute Godot implementation and evidence to the same pass.
 
 ## Confirm the target
 
@@ -18,6 +18,7 @@ Keep the requested game, engine version, language, platform and scope. Use the p
 
 - **Design or advice only.** Provide the requested answer and stop. For an existing design, carry the adopted loop, inputs, expected feedback, level layout and applicable outcomes into implementation and tests.
 - **Focused edit.** Trace the active scene instance from input through the authoritative state to the feedback. Change that path and the affected tests. Avoid recreating the scene, changing renderer or reorganizing unrelated nodes.
+- **Whole-game work.** Play the existing scene or first playable version before expanding it. After each improvement replay the original input and a variation, such as a different route or a restart during contact. Preserve working mechanics and verify the requested export separately.
 - **New game or separate port.** Establish the brief, loop contract and first encounter or board before growing content. For a port, keep the source intact. Choose a starting point by genre and perspective. See [Night Ferry](references/night-ferry.md) for a discrete puzzle or [real-time 2D and 3D](references/realtime.md) for movement and traversal. Use examples only in a new directory when they fit.
 - **Playtest, evidence review or verification only.** Use [verification](references/verification.md) for the requested checks. Report observations and blockers. Avoid repairs, scaffolding, source changes, publication and unrequested export work.
 

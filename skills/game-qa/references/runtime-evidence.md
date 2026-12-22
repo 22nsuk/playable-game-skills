@@ -26,7 +26,7 @@ Create a fresh UTF-8 plan such as `artifacts/qa.json` before running. Keep block
   "checks": [
     {"id":"rules","runtime":"headless","target":"Garden rules suite","build":"development","kind":"logic","expected":"Reject occupied tiles without spending a plank"},
     {"id":"bridge","runtime":"web","target":"Chrome 1280x720 keyboard","build":"release","kind":"play","expected":"Build once and plant on the far bank","url":"http://127.0.0.1:4188/"},
-    {"id":"resume","runtime":"device","target":"Android 15 Pixel 8 garden 482","build":"release","kind":"play","expected":"Resume with the bridge intact"}
+    {"id":"resume","runtime":"device","target":"Android 15 Pixel 8 garden","build":"release","kind":"play","expected":"Resume with the bridge intact"}
   ]
 }
 ```
@@ -61,4 +61,19 @@ For each entry, put `result.json` and its own evidence files under `<plan direct
 - `play` additionally requires `input` describing the player actions and an active-play PNG or JPEG `capture`. `motion` requires an unpaused WebM or MP4 `capture`. Use both checks when both claims matter. Neither can use the headless runtime.
 - Web play and motion require an HTTP(S) `url` in the plan and matching `verifiedUrl` in the result. Use the exact observed URL including query and trailing slash. Check the served build independently.
 
+Both result and baseline comparisons preserve every field inside a check, including custom settings. JSON types and values must match at every level. Object key order may vary. Array order matters. The numbers `1`, `1.0` and `1e0` are equal, while `true` and `"1"` are distinct from each of them. Use finite JSON numbers. The checker rejects `NaN`, `Infinity` and `-Infinity`.
+
 Exit 0 means the requested plan validation or declared evidence check succeeded. Exit 1 indicates failed, unrun, missing or invalid results. Exit 2 indicates an invalid plan or invocation. The helper reads only declared checks. It compares identifiers and fields, checks local files and sniffs media headers. It cannot authenticate provenance, interpret logs, decode media, detect omitted requirements or judge gameplay. Inspect the contents and retain any platform-specific verification requirements. A successful logic or build check never fills a missing play check.
+
+## Preserve coverage between runs
+
+For repeated verification of the same requirements, save the earlier plan intact. Put the build identity in `revision` and keep the target description stable. Give the new attempt a fresh run ID. From the project, check coverage before playing and check the new results afterward.
+
+```sh
+python3 <this-skill-dir>/scripts/check_qa.py artifacts/next/qa.json --baseline-plan artifacts/first/qa.json --plan-only
+python3 <this-skill-dir>/scripts/check_qa.py artifacts/next/qa.json --baseline-plan artifacts/first/qa.json
+```
+
+Each earlier check must remain under its original ID with the same fields. Order may change and new checks are welcome. Only an explicit numeric port on the same `localhost`, `127.0.0.1` or `[::1]` URL may differ between plans. Keep each run's own verified URL exact. A reused run ID, changed check or dropped case is a plan error (exit 2). For an intentional change of scope, document the reason and establish a new baseline.
+
+This option reads only the earlier declarations. Validate the earlier results separately, including any failures or unavailable checks. Replay the same action and a relevant variation. Compare actual inputs, settings, state, cues and continuation before judging an improvement. Matching plans alone cannot establish that these were comparable.

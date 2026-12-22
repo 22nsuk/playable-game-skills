@@ -2,11 +2,13 @@
 
 For game tasks where the engine, target project, runtime or scope needs selection, start from `skills/game-router/SKILL.md`. Keep the requested project and engine version. Use the project's own workflow for native targets and other engines. The default stack and browser evidence below apply to Three.js web games.
 
+For whole-game builds, ports and broad upgrades, use `skills/game-director/SKILL.md` across engines with the relevant target workflow. Play existing games before editing when possible. For new games establish a playable comparison scene. Improve one observed problem at a time and replay the original path and a meaningful variation. Keep one shared plan and verification pass.
+
 For gameplay design or critique, use `skills/game-design/SKILL.md` across engines. A design-only request ends with the requested plan or critique. New builds and substantial redesigns carry the same loop contract into implementation and QA.
 
 For confirmed Godot 4.x GDScript work, use `skills/godot4-gdscript/SKILL.md`. Preserve the project's version, active scene and scripting language. Keep Godot 3, C# and migration tasks on their own project workflows. Use the optional puzzle, real-time 2D or 3D examples only in a new destination. Godot AI MCP is optional. Match the editor to the requested project before using it. Keep headless rules, rendered input and exported build evidence separate.
 
-For broad requests to build, upgrade, polish, or finish a Three.js browser game, start from `skills/threejs-game-director/SKILL.md`. It routes work across the specialist skills. A focused request can go directly to the relevant specialist.
+For broad requests to build, upgrade, polish, or finish a Three.js browser game, add `skills/threejs-game-director/SKILL.md` for browser specialists and production checks. It also remains a direct entry point. A focused request can go directly to the relevant specialist.
 
 The same skill pack serves Codex, Claude Code, and Antigravity. Keep skills in `skills/<name>/` with matching frontmatter and `agents/openai.yaml`. Installation and validation discover skills independently of engine and prefix. The user's requested scope, art style, constraints, and prior decisions take precedence over skill defaults. Use the runner's available tools.
 

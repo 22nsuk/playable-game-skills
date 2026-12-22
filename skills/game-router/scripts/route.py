@@ -35,18 +35,19 @@ def recommend(intent, engine, runtime, focus):
         qa.append(SPECIALISTS["qa"])
     if intent in ("playtest", "verify"):
         return "qa", qa
+    if intent in ("build", "upgrade"):
+        if godot:
+            return "godot", ["game-director", "godot4-gdscript"]
+        if project:
+            return "project", ["game-director"]
+        return "director", ["game-director", "threejs-game-director"]
     if godot:
-        skills = ["game-design"] if intent == "build" else []
-        skills.append("godot4-gdscript")
+        skills = ["godot4-gdscript"]
         if "qa" in focus:
             skills.append("game-qa")
         return "godot", skills
     if project:
-        if intent == "build":
-            return "project", ["game-design"]
         return "project", qa if "qa" in focus else []
-    if intent in ("build", "upgrade"):
-        return "director", ["threejs-game-director"]
     if focus:
         skills = [SPECIALISTS[key] for key in dict.fromkeys(focus) if key != "qa"]
         if "qa" in focus:

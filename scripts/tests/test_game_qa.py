@@ -84,6 +84,87 @@ class GameQATests(unittest.TestCase):
             self.record(check)
         self.assertIn("7/7", self.run_check())
 
+    def test_replay_preserves_coverage_and_checks_new_evidence(self):
+        baseline = self.root / "first plan.json"
+        write(baseline, self.plan)
+        args = ("--baseline-plan", baseline)
+        self.assertIn("new runId", self.run_check(2, *args, "--plan-only"))
+        retry = dict(self.check, url="HTTP://localhost:49211/Game/")
+        extra = dict(self.check, id="other", expected="cancel keeps inventory")
+        self.plan.update(runId="pass-2", revision="build 8", checks=[extra, retry])
+        self.run_check(0, *args, "--plan-only")
+        self.record(extra)
+        self.assertIn("INVALID retry", self.run_check(1, *args))
+        self.record(retry, verifiedUrl=self.check["url"])
+        self.assertIn("verifiedUrl differs", self.run_check(1, *args))
+        self.record(retry, status="not-run", observed="target unavailable")
+        self.assertIn("NOT-RUN retry", self.run_check(1, *args))
+        self.record(retry)
+        self.assertIn("2/2", self.run_check(0, *args))
+
+    def test_replay_rejects_dropped_or_changed_checks(self):
+        baseline = self.root / "baseline.json"
+        write(baseline, self.plan)
+        args = ("--baseline-plan", baseline, "--plan-only")
+        self.plan.update(runId="pass-2", checks=[dict(self.check, id="different")])
+        self.assertIn("missing baseline check: retry", self.run_check(2, *args))
+        for field, value in (("kind", "motion"), ("expected", "starts"), ("build", "development"),
+                             ("target", "Chrome desktop"), ("url", "HTTP://localhost:4188/Game/?debug"),
+                             ("url", "HTTP://localhost:49000/game/"), ("url", "HTTP://other:4188/Game/")):
+            with self.subTest(field=field, value=value):
+                self.plan["checks"] = [{**self.check, field: value}]
+                self.assertIn("changed baseline check: retry", self.run_check(2, *args))
+        write(baseline, dict(self.plan, checks=[]))
+        self.assertIn("nonempty array", self.run_check(2, *args))
+
+    def test_only_explicit_loopback_ports_can_change(self):
+        baseline = self.root / "baseline.json"
+        self.plan["runId"] = "pass-2"
+        for host, code in (("localhost", 0), ("127.0.0.1", 0), ("[::1]", 0),
+                           ("localhost.example", 2), ("example.org", 2)):
+            with self.subTest(host=host):
+                old = dict(self.check, url=f"http://{host}:4188/Game/?level=1#start")
+                write(baseline, dict(self.plan, runId="pass-1", checks=[old]))
+                self.check["url"] = old["url"].replace(":4188", ":49211")
+                self.run_check(code, "--baseline-plan", baseline, "--plan-only")
+
+    def test_custom_fields_match_by_json_type_and_value(self):
+        baseline = self.root / "baseline.json"
+        args = ("--baseline-plan", baseline, "--plan-only")
+        for original, changed in (
+            (1, True), (False, 0), (0.0, False), (True, 1.0), (1, 2),
+            ([{"active": True}], [{"active": 1}]), ([1, 2], [2, 1]),
+            ({"value": None}, {}), ("1", 1),
+        ):
+            with self.subTest(original=original, changed=changed):
+                earlier = dict(self.check, settings={"checkpoint": original})
+                write(baseline, dict(self.plan, runId="baseline", checks=[earlier]))
+                self.check["settings"] = {"checkpoint": changed}
+                self.assertIn("changed baseline check: retry", self.run_check(2, *args))
+                self.record(earlier)
+                self.assertIn("check differs from plan", self.run_check(1))
+
+    def test_custom_numbers_preserve_value_across_json_encodings(self):
+        baseline = self.root / "baseline.json"
+        args = ("--baseline-plan", baseline, "--plan-only")
+        self.check["settings"] = {"enabled": True, "checkpoint": 1}
+        earlier = dict(self.check, settings={"checkpoint": "NUMBER", "enabled": True})
+        write(baseline, dict(self.plan, runId="baseline", checks=[earlier]))
+        self.record(earlier)
+        report = self.directory / "result.json"
+        # Keep the original number tokens intact until the checker reads them.
+        originals = {p: p.read_text() for p in (baseline, report)}
+        for number, matches in (("1.0", True), ("1e0", True), ("1.0000000000000001", False)):
+            with self.subTest(number=number):
+                for path, raw in originals.items():
+                    path.write_text(raw.replace('"NUMBER"', number))
+                if matches:
+                    self.run_check(0, *args)
+                    self.run_check()
+                else:
+                    self.assertIn("changed baseline check: retry", self.run_check(2, *args))
+                    self.assertIn("check differs from plan", self.run_check(1))
+
     def test_missing_failed_and_blocked_targets_remain_visible(self):
         checks = self.plan["checks"]
         for key in ("missing", "broken", "blocked"):
@@ -149,6 +230,10 @@ class GameQATests(unittest.TestCase):
 
     def test_invalid_plans_and_duplicate_fields(self):
         plan = self.plan
+        for number in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(number=number):
+                self.plan = dict(plan, checks=[dict(self.check, checkpoint=number)])
+                self.assertIn("invalid JSON number", self.run_check(2, "--plan-only"))
         for change in (dict(version=True), dict(runId="../escape"), dict(checks=[]),
                        dict(checks=[self.check, self.check]), dict(checks=[None])):
             with self.subTest(change=change):

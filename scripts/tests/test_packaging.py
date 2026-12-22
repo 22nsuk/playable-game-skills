@@ -68,6 +68,7 @@ class PackagingTests(unittest.TestCase):
         names = {entry.parent.name for entry in SKILLS.glob("*/SKILL.md")}
         self.assertLessEqual(REQUIRED_THREEJS_SKILLS, names)
         self.assertIn("game-router", names)
+        self.assertIn("game-director", names)
         self.assertIn("game-design", names)
         self.assertIn("game-qa", names)
         self.assertIn("godot4-gdscript", names)
@@ -75,6 +76,7 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(openai_yaml=name):
                 self.assertTrue((SKILLS / name / "agents/openai.yaml").is_file())
         for relative in (
+            "game-director/references/play-record.md",
             "game-design/references/genre-design.md",
             "game-qa/references/runtime-evidence.md",
             "game-qa/scripts/check_qa.py",
