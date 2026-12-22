@@ -31,7 +31,9 @@ func press(code: Key) -> void:
 func shows_ferry(frame: Image, cell: Vector2i) -> bool:
 	# Sample inside the sail and hull, away from antialiased edges and the wake.
 	var center: Vector2 = game.ORIGIN + Vector2(cell) * game.STEP
-	var transform: Transform2D = game.get_global_transform_with_canvas()
+	# The viewport texture includes stretching but excludes the window's black bars.
+	var pixel_scale := Vector2(frame.get_size()) / root.get_visible_rect().size
+	var transform: Transform2D = game.get_global_transform_with_canvas().scaled(pixel_scale)
 	var sail := frame.get_pixelv(Vector2i(transform * (center + Vector2(-7, -2))))
 	var hull := frame.get_pixelv(Vector2i(transform * (center + Vector2(0, 10))))
 	return sail.r > 0.8 and sail.g > 0.8 and sail.b > 0.8 \

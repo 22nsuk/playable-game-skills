@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,17 @@ class GodotTests(unittest.TestCase):
         script.write_text(script.read_text(encoding="utf-8").replace('"ui_right"', '"ui_cancel"'),
                           encoding="utf-8")
         self.assertIn("All lanterns", self.command(*command, status=1))
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_rendered_ferry_at_scaled_resolutions(self):
+        command = self.engine("--audio-driver", "Dummy")
+        # A wider window leaves bars outside the captured viewport texture.
+        for resolution, size in (("1920x1200", (1920, 1200)), ("1280x720", (1152, 720))):
+            with self.subTest(resolution=resolution):
+                capture = self.root / f"{resolution}.png"
+                self.assert_playthrough([*command, "--resolution", resolution, "--", capture])
+                # Check the PNG dimensions so a silently ignored resize cannot pass.
+                self.assertEqual(struct.unpack_from(">II", capture.read_bytes(), 16), size)
 
     @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
     def test_rendered_play_and_capture(self):
