@@ -126,16 +126,25 @@ class GameplayTests(unittest.TestCase):
             self.assertNotEqual((path / "penultimate.png").read_bytes(), (path / "finish.png").read_bytes())
 
         # Same release and score text. Change only how Chromium paints the digit.
+        # The digit sits outside the narrow strong. Its overflow clips the digit
+        # only when strong itself establishes the absolute containing block.
+        absolute_score = """
+            .hud-metric:first-child { position: relative }
+            .hud-metric:first-child strong { width: 24px; overflow: hidden }
+            #score-value { position: absolute; left: 44px; top: 24px }
+        """
         for name, css, status in (
-            ("transparent-score", "color: transparent", "fail"),
-            ("boxless-score", "display: contents", "pass"),
+            ("transparent-score", "#score-value { color: transparent }", "fail"),
+            ("boxless-score", "#score-value { display: contents }", "pass"),
+            ("escaping-score", absolute_score, "pass"),
+            ("clipped-score", absolute_score + ".hud-metric:first-child strong { position: relative }", "fail"),
         ):
             with self.subTest(name=name):
                 dist = shutil.copytree(game / "dist", self.root / f"build-{name}")
                 index = dist / "index.html"
                 html = index.read_text(encoding="utf-8")
                 self.assertIn("</head>", html)
-                style = f"<style>#score-value {{ {css} }}</style>"
+                style = f"<style>{css}</style>"
                 index.write_text(html.replace("</head>", style + "</head>"), encoding="utf-8")
                 folder = self.replay("relay", dist, name, status)
                 if status == "fail":

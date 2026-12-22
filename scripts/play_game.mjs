@@ -65,11 +65,18 @@ function readRelayHud(selector) {
 
     // Intersect the text range with the viewport and clipping ancestors.
     let left = 0, top = 0, right = innerWidth, bottom = innerHeight;
+    let nextClip = node.parentElement;
     for (let box = node.parentElement; box; box = box.parentElement) {
       const css = getComputedStyle(box);
-      if (css.display === 'contents') continue;
-      if (css.opacity === '0' || css.contentVisibility === 'hidden') return false;
-      if (css.overflowX === 'visible' && css.overflowY === 'visible') continue;
+      const hasBox = css.display !== 'contents';
+      if (hasBox && (css.opacity === '0' || css.contentVisibility === 'hidden')) return false;
+
+      // Follow the containing block for overflow. Check opacity on the full DOM path.
+      // Chromium reports a null offsetParent for viewport-fixed elements.
+      if (box !== nextClip) continue;
+      const positioned = hasBox && (css.position === 'absolute' || css.position === 'fixed');
+      nextClip = positioned ? box.offsetParent : box.parentElement;
+      if (!hasBox || (css.overflowX === 'visible' && css.overflowY === 'visible')) continue;
       const bounds = box.getBoundingClientRect();
       if (css.overflowX !== 'visible') {
         left = Math.max(left, bounds.left);
