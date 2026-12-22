@@ -98,6 +98,7 @@ class GameplayTests(unittest.TestCase):
         candidate.write_text("invalid candidate test")
         both = self.replay("night-ferry", game, "both", "pass") / "night-ferry"
         self.assertNotEqual((both / "fork.png").read_bytes(), (both / "play.png").read_bytes())
+        self.assertNotEqual((both / "fork.png").read_bytes(), (both / "blocked.png").read_bytes())
         self.assertEqual(candidate.read_text(), "invalid candidate test")
         rules = game / "voyage.gd"
         rules.write_text(rules.read_text().replace("REEFS := [", "REEFS := [Vector2i(2, 3), "))
@@ -119,7 +120,10 @@ class GameplayTests(unittest.TestCase):
             subprocess.run([npm, "run", "build"], cwd=game, check=True, timeout=90)
             return self.replay("relay", game / "dist", name, status)
 
-        build_and_play("healthy", "pass")
+        healthy = build_and_play("healthy", "pass")
+        for mode in ("keyboard", "touch"):
+            path = healthy / f"relay-{mode}"
+            self.assertNotEqual((path / "penultimate.png").read_bytes(), (path / "finish.png").read_bytes())
         for name, path, before, after, message in (
             ("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "", "Relay tuning panel exposed"),
             ("late", "game/Game.ts", "this.score >= this.pickups.length",
@@ -135,6 +139,9 @@ class GameplayTests(unittest.TestCase):
              "Clock did not advance from score 3 to 4"),
             ("stale-timer", "systems/Hud.ts", "this.setText(this.timerValue, ",
              "this.setText(this.timerValue, !complete ? '00:00' : ", "Relay timer HUD at frame"),
+            ("hidden-score", "systems/Hud.ts", "this.setText(this.scoreValue,",
+             "this.scoreValue.style.opacity = score === 7 ? '0' : '1'; this.setText(this.scoreValue,",
+             "Visible score at pickup 7"),
             ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
         ):
             with self.subTest(name=name):

@@ -66,13 +66,22 @@ async function relayState(page) {
   return diagnostics;
 }
 
+async function expectHudText(locator, text, message) {
+  // Keep the exact copy contract while allowing CSS to capitalize visible text.
+  await expect(locator, message).toHaveText(text);
+  await expect.poll(() => locator.evaluate(element =>
+    element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      ? element.innerText.trim().replace(/\s+/g, ' ').toLowerCase() : null
+  ), { message }).toBe(text.toLowerCase());
+  await expect(locator, message).toBeInViewport();
+}
+
 async function relay(page) {
   const score = page.locator('#score-value');
   const status = page.locator('#status-line');
   const completionText = 'Relay grid online';
-  await expect(score).toBeVisible();
-  await expect(score).toHaveText('0');
-  await expect(status).toHaveText('Collect relays');
+  await expectHudText(score, '0', 'Starting score');
+  await expectHudText(status, 'Collect relays', 'Starting HUD');
   const initial = await relayState(page);
   assert.equal(initial.score, 0);
   assert.equal(initial.complete, false);
@@ -133,7 +142,7 @@ async function relay(page) {
       for (const key of held) await page.keyboard.up(key);
       held = [];
     }
-    await expect(score).toHaveText(String(pickup));
+    await expectHudText(score, String(pickup), 'Visible score at pickup ' + pickup);
     if (!final) {
       // Sample now. Retrying a negative assertion could wait out a premature message.
       const hint = (await status.innerText()).trim().replace(/\s+/g, ' ');
@@ -144,15 +153,15 @@ async function relay(page) {
       await checkCanvas(page);
       await capture(page, 'play');
     }
+    if (pickup === targets.length - 1) await capture(page, 'penultimate');
   }
-  await expect(status).toBeVisible();
-  await expect(status, 'Completion HUD').toHaveText(completionText);
+  await expectHudText(status, completionText, 'Completion HUD');
   const end = await relayState(page);
   assert.equal(end.elapsed, pickupElapsed, 'Clock continued after the eighth pickup');
   await expect(page.locator('#timer-value')).toBeVisible();
   await page.waitForFunction(frame => window.__THREE_GAME_DIAGNOSTICS__.frame > frame + 5, end.frame);
   assert.equal((await relayState(page)).elapsed, end.elapsed, 'Clock continued after completion');
-  await expect(score).toHaveText('8');
+  await expectHudText(score, '8', 'Final score');
   await capture(page, 'finish');
   return 'The HUD timer tracked play and each pickup scored once. Completion appeared and the clock stopped at eight.';
 }

@@ -92,6 +92,15 @@ one legal move, a rejected move and the next choice. Design only.
 
 For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. For playtests and build verification, [game-qa](skills/game-qa/SKILL.md) works independently with the project's tools. Try `Use game-qa to test retry on the Windows export and report the result without changing the game.`
 
+Use [game-feel](skills/game-feel/SKILL.md) on its own or with an engine specialist to improve a particular interaction. Try this in an existing game.
+
+```text
+Use game-feel to fix jump response immediately after retry.
+Keep the jump height and level layout. Compare retry from the ground and in midair.
+```
+
+The [response tests](skills/game-feel/references/response-tests.md) cover timing, movement, rejection, recovery and cues with reduced motion or muted sound. Expect a comparison of what the game accepted, what the player could perceive and what they could do next.
+
 For whole games, ports and broad upgrades, start with [game-director](skills/game-director/SKILL.md). It coordinates one play and improvement cycle with the chosen engine workflow. Try this in a project you want to improve.
 
 ```text
@@ -102,7 +111,7 @@ first session, then replay both routes and check restart. No paid assets.
 
 For an existing game, expect an initial playthrough before changes when possible. For a new game, the first playable scene serves as the comparison point. Each pass addresses an observed problem, repeats the same input and tries a second path. The [play record](skills/game-director/references/play-record.md) keeps decisions, evidence and remaining work together. For a fixed request, state any limit on time or attempts.
 
-When upgrading an existing installation, refresh the router and affected specialists together with `game-director`, `game-design`, `game-qa` and `godot4-gdscript`. The local installer skips existing folders by default. Review local changes before using `--force`.
+When upgrading an existing installation, refresh the router and affected specialists together with `game-director`, `game-design`, `game-feel`, `game-qa` and `godot4-gdscript`. The local installer skips existing folders by default. Review local changes before using `--force`.
 
 For an existing Godot 4 GDScript game, try `Use godot4-gdscript to fix pause and resume in harbor/. Keep Godot 4.3 and test the existing scene.` For new examples, see [Godot starters](#godot-4-gdscript).
 
@@ -207,6 +216,7 @@ Provider notes:
 - Use `game-router` to select the project and workflow, including for mixed repositories, engine comparisons, ports and games with multiple targets.
 - Use `game-director` to coordinate a whole build, port or broad upgrade across design, implementation and repeated play.
 - Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine.
+- Use `game-feel` for control response, timing, movement weight and readable action feedback.
 - Use `game-qa` for playtesting, build checks and evidence review across engines.
 - Use `godot4-gdscript` for Godot 4.x GDScript scenes, input, physics, gameplay and engine checks. The following entries cover the Three.js workflow.
 - Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
@@ -338,10 +348,11 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 ## Skill System
 
 - `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation. Use web, native or headless for the runtime. Native QA records further distinguish desktop, simulator and device.
-- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. Design and QA load at the relevant phase.
+- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. Design, response tuning and QA load at the relevant phase.
 - `threejs-game-director` remains the direct Three.js web entry point and owns browser specialists, premium criteria, asset recovery and browser evidence.
 - `godot4-gdscript` handles the Godot 4 GDScript implementation and verification steps. Verification-only tasks start with `game-qa`.
 - `game-design` owns the shared design brief, core loop contract, level plan, genre patterns and playtest criteria.
+- `game-feel` leads focused response tuning across engines. Use `--focus feel` on router edits. The matching engine workflow supplies implementation details, including [Three.js examples](skills/threejs-gameplay-systems/references/game-feel.md) and [Godot movement](skills/godot4-gdscript/references/realtime.md).
 - `game-qa` owns the shared playtest workflow and target-specific evidence checks. For Three.js web verification, the router lists it before `threejs-qa-release`.
 - `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.
 - `threejs-aaa-graphics-builder`: visual scorecard with calibration anchors, technical art budgets, PBR/surface shader cookbook, asset architecture, models, materials, lighting, render polish.

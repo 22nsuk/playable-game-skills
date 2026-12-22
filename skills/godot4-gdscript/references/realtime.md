@@ -10,6 +10,14 @@ Start with the existing player, active camera, InputMap, physics tick rate and c
 4. Match static shapes to visible walkable surfaces. Give sensors a mask that includes the player layer and filter contacts by body. Commit pickup or completion once and handle contact on the pause tick. Both cached overlaps and pending area signals can outlive a teleport. For a stationary goal, the examples query the player's current collision shape against the goal area during physics processing. Test retry on arrival, then finish again.
 5. Make pause ownership explicit. For a whole tree pause keep the resume UI processing. A movement-only gate is sufficient only if all relevant enemies, timers and interactions respect it. Restore position, velocity, contact state, animation and camera together before accepting the next attempt.
 
+## Compare control response
+
+Trace a discrete press in `_unhandled_input`, its decision in `_physics_process`, the resulting pose after `move_and_slide()` and a rendered frame after `RenderingServer.frame_post_draw`. Compare physics ticks separately from render frames. A tick count alone cannot establish when the player saw a change.
+
+- Before changing speed, try a turn with the camera fixed. Compare the body's velocity, sprite or mesh facing and camera catch-up. Keep jump reach and landing points intact when tuning only presentation.
+- Compare retry then jump in the same tick with jump then retry. The starters keep only the fresh press. At a goal, verify that a retry clears completion feedback as well as position. Test a new crossing.
+- Trigger a short cue from a state transition or a signal once. Reset active tweens, audio and offsets along with the attempt. Give a reduced-motion player a stable pose, marker or label that still communicates contact.
+
 ## 2D
 
 Use pixels and positive Y down. For side views, set horizontal velocity from `Input.get_axis`, apply positive gravity and jump with negative Y. Estimate the time to the apex as jump speed divided by gravity, then test approach speed and landing width in-engine. Reject air jumps unless designed. For top-down movement use `Input.get_vector` with floating motion mode and no platform gravity. Check diagonal speed, corners and sliding.

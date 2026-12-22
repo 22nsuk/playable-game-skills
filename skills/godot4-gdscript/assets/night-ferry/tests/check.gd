@@ -60,14 +60,22 @@ func save_capture(frame: Image, path: String) -> int:
 	return status
 
 
+func capture_fork(path: String) -> int:
+	await RenderingServer.frame_post_draw
+	var frame := root.get_texture().get_image()
+	check(frame != null and not frame.is_empty() and shows_ferry(frame, Vector2i(2, 2)),
+		"Expected ferry at first lantern")
+	return save_capture(frame, path)
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() > 2 or (args.size() == 2 and args[0] == args[1]):
-		push_error("Use distinct paths for the movement and optional fork captures")
+	if args.size() > 3:
+		push_error("Expected movement, optional fork and optional blocked captures")
 		quit(2)
 		return
 	for path in args:
-		if (DisplayServer.get_name() == "headless" or not path.is_absolute_path()
+		if (args.count(path) > 1 or DisplayServer.get_name() == "headless" or not path.is_absolute_path()
 				or not path.ends_with(".png") or FileAccess.file_exists(path)):
 			push_error("Capture needs a rendered display and a new absolute .png path")
 			quit(2)
@@ -90,19 +98,26 @@ func run() -> void:
 	await press(KEY_UP)
 	check(game.voyage.boat == Vector2i(1, 2) and game.blocked, "Reef must block input")
 	await press(KEY_RIGHT)
-	if args.size() == 2:
-		await RenderingServer.frame_post_draw
-		var fork := root.get_texture().get_image()
-		check(fork != null and not fork.is_empty() and shows_ferry(fork, Vector2i(2, 2)),
-			"Expected ferry at first lantern")
-		var saved := save_capture(fork, args[1])
+	check(game.voyage.boat == Vector2i(2, 2) and game.voyage.collected == 1
+		and not game.blocked, "First lantern must clear the reef rejection")
+	if args.size() >= 2:
+		var saved := await capture_fork(args[1])
 		if saved != 0:
 			quit(saved)
 			return
+	var wake: Array = game.voyage.wake.duplicate()
 	await press(KEY_LEFT)
-	check(game.voyage.collected == 1 and game.voyage.wake.size() == 2 and game.blocked,
+	check(game.voyage.boat == Vector2i(2, 2) and game.voyage.collected == 1
+		and game.voyage.wake == wake and wake.size() == 2 and game.blocked,
 		"Collect once and reject a return through the wake")
+	if args.size() == 3:
+		var saved := await capture_fork(args[2])
+		if saved != 0:
+			quit(saved)
+			return
 	await press(KEY_UP)
+	check(game.voyage.boat == destination and game.voyage.collected == 1
+		and not game.blocked, "Next legal move must clear the wake rejection")
 	if args.size() >= 1:
 		await RenderingServer.frame_post_draw
 		var frame := root.get_texture().get_image()

@@ -6,7 +6,7 @@ import argparse
 import json
 
 
-SPECIALISTS = {
+WEB_SPECIALISTS = {
     "gameplay": "threejs-gameplay-systems",
     "graphics": "threejs-aaa-graphics-builder",
     "vfx": "threejs-aaa-vfx-builder",
@@ -15,7 +15,6 @@ SPECIALISTS = {
     "model": "threejs-3d-generator",
     "image": "threejs-image-generator",
     "audio": "threejs-audio-generator",
-    "qa": "threejs-qa-release",
 }
 
 
@@ -32,7 +31,7 @@ def recommend(intent, engine, runtime, focus):
     if godot:
         qa.append("godot4-gdscript")
     elif not project:
-        qa.append(SPECIALISTS["qa"])
+        qa.append("threejs-qa-release")
     if intent in ("playtest", "verify"):
         return "qa", qa
     if intent in ("build", "upgrade"):
@@ -41,19 +40,20 @@ def recommend(intent, engine, runtime, focus):
         if project:
             return "project", ["game-director"]
         return "director", ["game-director", "threejs-game-director"]
+    skills = ["game-feel"] if "feel" in focus else []
+    route = "project"
     if godot:
-        skills = ["godot4-gdscript"]
-        if "qa" in focus:
-            skills.append("game-qa")
-        return "godot", skills
-    if project:
-        return "project", qa if "qa" in focus else []
-    if focus:
-        skills = [SPECIALISTS[key] for key in dict.fromkeys(focus) if key != "qa"]
-        if "qa" in focus:
-            skills.extend(qa)
-        return "focused", skills
-    return "project", []
+        route = "godot"
+        skills.append("godot4-gdscript")
+    elif not project and focus:
+        route = "focused"
+        web = [WEB_SPECIALISTS[key] for key in dict.fromkeys(focus) if key in WEB_SPECIALISTS]
+        if not web and "feel" in focus:
+            web.append(WEB_SPECIALISTS["gameplay"])
+        skills.extend(web)
+    if "qa" in focus:
+        skills.extend(skill for skill in qa if skill not in skills)
+    return route, skills
 
 
 def main():
@@ -64,7 +64,7 @@ def main():
                         help="Use threejs for Three.js, godot4-gdscript for a confirmed Godot 4 GDScript "
                              "target, godot for other Godot projects, or the project's engine name.")
     parser.add_argument("--runtime", default="unknown", choices=("web", "native", "headless", "unknown"))
-    parser.add_argument("--focus", nargs="+", choices=SPECIALISTS, default=[],
+    parser.add_argument("--focus", nargs="+", choices=["feel", *WEB_SPECIALISTS, "qa"], default=[],
                         help="Specialties for a focused edit in task order.")
     args = parser.parse_args()
     if args.focus and args.intent != "edit":

@@ -290,14 +290,14 @@
   {
     "id": "r49", "kind": "should",
     "prompt": "Fix jump buffering in the existing Godot 4.3 GDScript player. Keep 4.3.",
-    "input": {"intent": "edit", "engine": "godot4-gdscript", "focus": ["gameplay"]},
-    "expected": {"intent": "edit", "route": "godot", "skills": ["godot4-gdscript"]}
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "focus": ["feel"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["game-feel", "godot4-gdscript"]}
   },
   {
     "id": "r50", "kind": "near-miss",
     "prompt": "Fix jump buffering in the Godot 4.3 C# game. Keep C#.",
-    "input": {"intent": "edit", "engine": "godot"},
-    "expected": {"intent": "edit", "route": "project", "skills": []}
+    "input": {"intent": "edit", "engine": "godot", "focus": ["feel"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-feel"]}
   },
   {
     "id": "r51", "kind": "near-miss",
@@ -406,5 +406,65 @@
     "prompt": "Three.js 브라우저 게임 두 개가 있어. 어느 쪽인지 아직 안 골랐는데 게임 전체를 완성해 줘.",
     "input": null,
     "expected": {"intent": "upgrade", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r69", "kind": "should",
+    "prompt": "Three.js 웹 레이싱 게임에서 방향을 바꿀 때 조작이 너무 둔해. 최고 속도는 유지하면서 손맛을 개선해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["feel"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-feel", "threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r70", "kind": "combo",
+    "prompt": "Tune jump response after retry in our Godot 4 GDScript desktop platformer. Then playtest the repair from both ground and air.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "runtime": "native", "focus": ["feel", "qa"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["game-feel", "godot4-gdscript", "game-qa"]}
+  },
+  {
+    "id": "r71", "kind": "should",
+    "prompt": "Unity 안드로이드 퍼즐에서 불가능한 배치가 성공한 것처럼 보여. 규칙을 유지하고 거절 피드백을 개선해 줘.",
+    "input": {"intent": "edit", "engine": "unity", "runtime": "native", "focus": ["feel"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-feel"]}
+  },
+  {
+    "id": "r72", "kind": "combo",
+    "prompt": "Our Three.js web game loses hit feedback with reduced motion. Improve just the HUD cue, then playtest it.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["feel", "ui", "qa"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-feel", "threejs-game-ui-designer", "game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r73", "kind": "near-miss",
+    "prompt": "Playtest how our Godot 4 GDScript desktop game's jump feels after retry. Report only.",
+    "input": {"intent": "playtest", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "playtest", "route": "qa", "skills": ["game-qa", "godot4-gdscript"]}
+  },
+  {
+    "id": "r74", "kind": "combo",
+    "prompt": "Tune the weight of impacts in the Phaser web game and verify it with audio muted.",
+    "input": {"intent": "edit", "engine": "phaser", "runtime": "web", "focus": ["feel", "qa"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-feel", "game-qa"]}
+  },
+  {
+    "id": "r75", "kind": "near-miss",
+    "prompt": "Three.js 브라우저 게임에서 점프에 스페이스 키 바인딩만 추가해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r76", "kind": "near-miss",
+    "prompt": "같은 폴더에 Unity 게임이 두 개야. 어느 쪽인지 정하지 않았는데 타격감을 개선해 줘.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r77", "kind": "combo",
+    "prompt": "In the Three.js browser game improve the feel of steering through movement tuning and camera response. Playtest it too.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["feel", "gameplay", "qa"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-feel", "threejs-gameplay-systems", "game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r78", "kind": "near-miss",
+    "prompt": "Why does hitstop make a heavy attack feel stronger? Explain only.",
+    "input": {"intent": "advice", "engine": "unknown", "runtime": "unknown"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
   }
 ]
