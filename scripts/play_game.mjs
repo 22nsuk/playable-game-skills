@@ -47,16 +47,58 @@ async function loadGame(page, target) {
   }
 }
 
+// Runs in Chromium. Read the clock and diagnostics in one task so a second
+// cannot roll over between reads. A display:contents wrapper has no own box.
+function readRelayHud(selector) {
+  function hasInk(fill) {
+    if (fill.startsWith('rgb(')) return true; // Chromium serializes opaque sRGB this way.
+    // Let the browser parse alpha, including wide-gamut colors.
+    const pixel = new OffscreenCanvas(1, 1).getContext('2d');
+    pixel.fillStyle = fill;
+    pixel.fillRect(0, 0, 1, 1);
+    return pixel.getImageData(0, 0, 1, 1).data[3] > 0;
+  }
+
+  function visibleRun(node) {
+    const style = getComputedStyle(node.parentElement);
+    if (style.visibility !== 'visible' || !hasInk(style.webkitTextFillColor || style.color)) return false;
+
+    // Intersect the text range with the viewport and clipping ancestors.
+    let left = 0, top = 0, right = innerWidth, bottom = innerHeight;
+    for (let box = node.parentElement; box; box = box.parentElement) {
+      const css = getComputedStyle(box);
+      if (css.display === 'contents') continue;
+      if (css.opacity === '0' || css.contentVisibility === 'hidden') return false;
+      if (css.overflowX === 'visible' && css.overflowY === 'visible') continue;
+      const bounds = box.getBoundingClientRect();
+      if (css.overflowX !== 'visible') {
+        left = Math.max(left, bounds.left);
+        right = Math.min(right, bounds.right);
+      }
+      if (css.overflowY !== 'visible') {
+        top = Math.max(top, bounds.top);
+        bottom = Math.min(bottom, bounds.bottom);
+      }
+    }
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].some(rect =>
+      Math.max(left, rect.left) < Math.min(right, rect.right) &&
+      Math.max(top, rect.top) < Math.min(bottom, rect.bottom));
+  }
+
+  const diagnostics = window.__THREE_GAME_DIAGNOSTICS__;
+  const element = document.querySelector(selector);
+  if (!element) return { diagnostics, displayed: null };
+  const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+    if (node.data.trim() && !visibleRun(node)) return { diagnostics, displayed: null };
+  }
+  return { diagnostics, displayed: element.innerText.trim().replace(/\s+/g, ' ') };
+}
+
 async function relayState(page) {
-  // Read both values in one browser task so a second cannot roll over between reads.
-  const { diagnostics, displayed } = await page.evaluate(() => {
-    const timer = document.querySelector('#timer-value');
-    const visible = timer?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-    return {
-      diagnostics: window.__THREE_GAME_DIAGNOSTICS__,
-      displayed: visible ? timer.innerText.trim() : null,
-    };
-  });
+  const { diagnostics, displayed } = await page.evaluate(readRelayHud, '#timer-value');
   const { elapsed, frame } = diagnostics;
   assert(Number.isFinite(elapsed), 'Invalid clock at frame ' + frame);
   const expected = [Math.floor(elapsed / 60), Math.floor(elapsed % 60)]
@@ -66,22 +108,19 @@ async function relayState(page) {
   return diagnostics;
 }
 
-async function expectHudText(locator, text, message) {
+async function expectHudText(page, selector, text, message) {
   // Keep the exact copy contract while allowing CSS to capitalize visible text.
-  await expect(locator, message).toHaveText(text);
-  await expect.poll(() => locator.evaluate(element =>
-    element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-      ? element.innerText.trim().replace(/\s+/g, ' ').toLowerCase() : null
-  ), { message }).toBe(text.toLowerCase());
-  await expect(locator, message).toBeInViewport();
+  await expect(page.locator(selector), message).toHaveText(text);
+  await expect.poll(async () => {
+    const { displayed } = await page.evaluate(readRelayHud, selector);
+    return displayed?.toLowerCase();
+  }, { message }).toBe(text.toLowerCase());
 }
 
 async function relay(page) {
-  const score = page.locator('#score-value');
-  const status = page.locator('#status-line');
   const completionText = 'Relay grid online';
-  await expectHudText(score, '0', 'Starting score');
-  await expectHudText(status, 'Collect relays', 'Starting HUD');
+  await expectHudText(page, '#score-value', '0', 'Starting score');
+  await expectHudText(page, '#status-line', 'Collect relays', 'Starting HUD');
   const initial = await relayState(page);
   assert.equal(initial.score, 0);
   assert.equal(initial.complete, false);
@@ -142,10 +181,10 @@ async function relay(page) {
       for (const key of held) await page.keyboard.up(key);
       held = [];
     }
-    await expectHudText(score, String(pickup), 'Visible score at pickup ' + pickup);
+    await expectHudText(page, '#score-value', String(pickup), 'Visible score at pickup ' + pickup);
     if (!final) {
       // Sample now. Retrying a negative assertion could wait out a premature message.
-      const hint = (await status.innerText()).trim().replace(/\s+/g, ' ');
+      const hint = (await page.locator('#status-line').innerText()).trim().replace(/\s+/g, ' ');
       assert.notEqual(hint.toLowerCase(), completionText.toLowerCase(),
         'Early completion HUD at pickup ' + pickup);
     }
@@ -155,13 +194,12 @@ async function relay(page) {
     }
     if (pickup === targets.length - 1) await capture(page, 'penultimate');
   }
-  await expectHudText(status, completionText, 'Completion HUD');
+  await expectHudText(page, '#status-line', completionText, 'Completion HUD');
   const end = await relayState(page);
   assert.equal(end.elapsed, pickupElapsed, 'Clock continued after the eighth pickup');
-  await expect(page.locator('#timer-value')).toBeVisible();
   await page.waitForFunction(frame => window.__THREE_GAME_DIAGNOSTICS__.frame > frame + 5, end.frame);
   assert.equal((await relayState(page)).elapsed, end.elapsed, 'Clock continued after completion');
-  await expectHudText(score, '8', 'Final score');
+  await expectHudText(page, '#score-value', '8', 'Final score');
   await capture(page, 'finish');
   return 'The HUD timer tracked play and each pickup scored once. Completion appeared and the clock stopped at eight.';
 }

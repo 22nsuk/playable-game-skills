@@ -124,6 +124,25 @@ class GameplayTests(unittest.TestCase):
         for mode in ("keyboard", "touch"):
             path = healthy / f"relay-{mode}"
             self.assertNotEqual((path / "penultimate.png").read_bytes(), (path / "finish.png").read_bytes())
+
+        # Same release and score text. Change only how Chromium paints the digit.
+        for name, css, status in (
+            ("transparent-score", "color: transparent", "fail"),
+            ("boxless-score", "display: contents", "pass"),
+        ):
+            with self.subTest(name=name):
+                dist = shutil.copytree(game / "dist", self.root / f"build-{name}")
+                index = dist / "index.html"
+                html = index.read_text(encoding="utf-8")
+                self.assertIn("</head>", html)
+                style = f"<style>#score-value {{ {css} }}</style>"
+                index.write_text(html.replace("</head>", style + "</head>"), encoding="utf-8")
+                folder = self.replay("relay", dist, name, status)
+                if status == "fail":
+                    for mode in ("keyboard", "touch"):
+                        log = (folder / f"relay-{mode}/play.log").read_text(encoding="utf-8")
+                        self.assertIn("Starting score", log)
+
         for name, path, before, after, message in (
             ("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "", "Relay tuning panel exposed"),
             ("late", "game/Game.ts", "this.score >= this.pickups.length",
