@@ -50,6 +50,7 @@ async function loadGame(page, target) {
 async function relay(page) {
   const score = page.locator('#score-value');
   const status = page.locator('#status-line');
+  const completionText = 'Relay grid online';
   await expect(score).toBeVisible();
   await expect(score).toHaveText('0');
   await expect(status).toHaveText('Collect relays');
@@ -66,20 +67,22 @@ async function relay(page) {
   const targets = [[4.5, 3.8], [8.2, 1.4], [8, -3], [3, -4.8],
     [-3, -5], [-8, -4], [-7.5, 3.5], [-1.5, 4.7]];
   for (const [i, [x, z]] of targets.entries()) {
+    const pickup = i + 1;
+    const final = pickup === targets.length;
     if (touch) await stick('touchStart');
     try {
       const deadline = Date.now() + 12000;
       while (true) {
         const d = await state(page);
         if (d.score !== i) {
-          assert.equal(d.score, i + 1, 'One pickup must count once');
+          assert.equal(d.score, pickup, 'One pickup must count once');
           assert(Math.hypot(x - d.player.position.x, z - d.player.position.z) < 1.6,
             'Score changed away from the expected relay');
-          assert.equal(d.complete, i === 7, 'Completion must match the eighth pickup');
+          assert.equal(d.complete, final, 'Completion must match the eighth pickup');
           console.log('pickup', d.score, d.player.position, d.elapsed);
           break;
         }
-        assert(Date.now() < deadline, 'Unreachable relay ' + (i + 1));
+        assert(Date.now() < deadline, 'Unreachable relay ' + pickup);
         const dx = x - d.player.position.x;
         const dz = z - d.player.position.z;
         if (touch) {
@@ -98,14 +101,20 @@ async function relay(page) {
       for (const key of held) await page.keyboard.up(key);
       held = [];
     }
-    await expect(score).toHaveText(String(i + 1));
-    if (i === 0) {
+    await expect(score).toHaveText(String(pickup));
+    if (!final) {
+      // Sample now. Retrying a negative assertion could wait out a premature message.
+      const hint = (await status.innerText()).trim().replace(/\s+/g, ' ');
+      assert.notEqual(hint.toLowerCase(), completionText.toLowerCase(),
+        'Early completion HUD at pickup ' + pickup);
+    }
+    if (pickup === 1) {
       await checkCanvas(page);
       await capture(page, 'play');
     }
   }
   await expect(status).toBeVisible();
-  await expect(status, 'Completion HUD').toHaveText('Relay grid online');
+  await expect(status, 'Completion HUD').toHaveText(completionText);
   const end = await state(page);
   assert(end.elapsed > initial.elapsed, 'Clock never advanced');
   const timer = page.locator('#timer-value');

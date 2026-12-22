@@ -22,7 +22,7 @@ FERRY = ROOT / "skills/godot4-gdscript/assets/night-ferry"
 QA = ROOT / "skills/game-qa/scripts/check_qa.py"
 EXPECTED = {
     "night-ferry": "Rendered boat moves, invalid moves rejected, both forks finish, restart accepts input.",
-    "relay": "Collect eight distinct relays, show completion and stop the clock.",
+    "relay": "Collect eight distinct relays. Show completion only on the eighth pickup and stop the clock.",
     "flame-dodge": "Enter a match, move, pause, resume and release a charged shot.",
 }
 

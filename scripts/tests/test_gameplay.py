@@ -124,6 +124,10 @@ class GameplayTests(unittest.TestCase):
             ("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "", "Relay tuning panel exposed"),
             ("late", "game/Game.ts", "this.score >= this.pickups.length",
              "this.score > this.pickups.length", "Completion must match"),
+            # Custom hints are legal. Only the seventh pickup shows completion too soon.
+            ("early", "systems/Hud.ts", "complete ? 'Relay grid online' : 'Collect relays'",
+             "complete || score === 7 ? 'Relay grid online' : score ? 'Keep going' : 'Collect relays'",
+             "Early completion HUD at pickup 7"),
             ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
         ):
             with self.subTest(name=name):
