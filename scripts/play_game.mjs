@@ -1,0 +1,214 @@
+// Called by evaluate_gameplay.py against an isolated static production build.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { chromium, expect } from '@playwright/test';
+import { PNG } from 'pngjs';
+
+const [game, mode, url, folder] = process.argv.slice(2);
+const touch = mode === 'touch';
+const state = page => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__);
+const capture = (page, name) => page.screenshot({ path: join(folder, name + '.png') });
+
+async function checkCanvas(page) {
+  const canvas = page.locator('#game-canvas');
+  await expect(canvas).toBeVisible();
+  const { data } = PNG.sync.read(await canvas.screenshot());
+  const colors = new Set();
+  for (let i = 0; i < data.length; i += 4 * 61) {
+    colors.add(data.readUInt32BE(i) & 0xf8f8f800);
+  }
+  assert(colors.size > 8, 'Blank or nearly uniform gameplay canvas');
+}
+
+async function finger(page, selector) {
+  const control = page.locator(selector);
+  await expect(control).toBeInViewport();
+  const box = await control.boundingBox();
+  const session = await page.context().newCDPSession(page);
+  return (type, x = 0, y = 0) => session.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: type === 'touchEnd' ? [] : [{
+      x: box.x + box.width * (0.5 + 0.4 * x),
+      y: box.y + box.height * (0.5 + 0.4 * y),
+    }],
+  });
+}
+
+async function relay(page) {
+  const score = page.locator('#score-value');
+  const status = page.locator('#status-line');
+  await expect(score).toBeVisible();
+  await expect(score).toHaveText('0');
+  await expect(status).toHaveText('Collect relays');
+  const initial = await state(page);
+  assert.equal(initial.score, 0);
+  assert.equal(initial.complete, false);
+  assert.equal(await page.evaluate(() => !!window.__THREE_GAME_TEST_HOOKS__), false);
+  await checkCanvas(page);
+  await capture(page, 'start');
+
+  // Steer by observation. The game continues to simulate between input events.
+  const stick = touch && await finger(page, '#touch-stick');
+  const keys = ['KeyD', 'KeyA', 'KeyS', 'KeyW'];
+  let held = [];
+  const targets = [[4.5, 3.8], [8.2, 1.4], [8, -3], [3, -4.8],
+    [-3, -5], [-8, -4], [-7.5, 3.5], [-1.5, 4.7]];
+  for (const [i, [x, z]] of targets.entries()) {
+    if (touch) await stick('touchStart');
+    try {
+      const deadline = Date.now() + 12000;
+      while (true) {
+        const d = await state(page);
+        if (d.score !== i) {
+          assert.equal(d.score, i + 1, 'One pickup must count once');
+          assert(Math.hypot(x - d.player.position.x, z - d.player.position.z) < 1.6,
+            'Score changed away from the expected relay');
+          assert.equal(d.complete, i === 7, 'Completion must match the eighth pickup');
+          console.log('pickup', d.score, d.player.position, d.elapsed);
+          break;
+        }
+        assert(Date.now() < deadline, 'Unreachable relay ' + (i + 1));
+        const dx = x - d.player.position.x;
+        const dz = z - d.player.position.z;
+        if (touch) {
+          const length = Math.max(1, Math.hypot(dx, dz));
+          await stick('touchMove', dx / length, dz / length);
+        } else {
+          const wanted = keys.filter((_, k) => [dx, -dx, dz, -dz][k] > 0.55);
+          for (const key of held) if (!wanted.includes(key)) await page.keyboard.up(key);
+          for (const key of wanted) if (!held.includes(key)) await page.keyboard.down(key);
+          held = wanted;
+        }
+        await page.waitForFunction(frame => window.__THREE_GAME_DIAGNOSTICS__.frame > frame, d.frame);
+      }
+    } finally {
+      if (touch) await stick('touchEnd');
+      for (const key of held) await page.keyboard.up(key);
+      held = [];
+    }
+    await expect(score).toHaveText(String(i + 1));
+    if (i === 0) {
+      await checkCanvas(page);
+      await capture(page, 'play');
+    }
+  }
+  await expect(status).toBeVisible();
+  await expect(status, 'Completion HUD').toHaveText('Relay grid online');
+  const end = await state(page);
+  assert(end.elapsed > initial.elapsed, 'Clock never advanced');
+  const timer = page.locator('#timer-value');
+  await expect(timer).toBeVisible();
+  const time = [Math.floor(end.elapsed / 60), Math.floor(end.elapsed % 60)]
+    .map(n => String(n).padStart(2, '0')).join(':');
+  await expect(timer).toHaveText(time);
+  await page.waitForFunction(frame => window.__THREE_GAME_DIAGNOSTICS__.frame > frame + 5, end.frame);
+  assert.equal((await state(page)).elapsed, end.elapsed, 'Clock continued after completion');
+  await expect(timer).toHaveText(time);
+  await expect(score).toHaveText('8');
+  await capture(page, 'finish');
+  return 'All eight pickups counted individually, completion visible and clock stopped.';
+}
+
+async function flameDodge(page) {
+  const activate = async () => {
+    const button = page.locator('#menu button:focus');
+    await expect(button).toBeInViewport();
+    if (touch) await button.tap();
+    else await page.keyboard.press('Enter');
+  };
+  await expect(page.locator('[data-intent="start"]:focus')).toBeVisible();
+  await capture(page, 'start');
+  for (const screen of ['teamSelect', 'versus', 'match']) {
+    await activate();
+    await expect.poll(async () => (await state(page)).screen).toBe(screen);
+    console.log('entered', screen);
+  }
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.phase === 'play');
+  await expect(page.locator('#hud')).toBeVisible();
+  await expect(page.locator('#touch-controls')).toBeVisible({ visible: touch });
+  const start = await state(page);
+  assert.equal(start.inputMode, mode);
+  assert.equal(start.cameraMode, touch ? 'behind' : 'side');
+  assert.equal(start.team, 'flares');
+  assert(start.player.hasBall);
+  const stick = touch && await finger(page, '#touch-stick');
+  if (touch) await stick('touchStart', 0, 1);
+  else await page.keyboard.down('KeyA');
+  try {
+    await page.waitForFunction(x => window.__THREE_GAME_DIAGNOSTICS__.player.position.x < x - 0.4,
+      start.player.position.x);
+  } finally {
+    if (touch) await stick('touchEnd');
+    else await page.keyboard.up('KeyA');
+  }
+  await checkCanvas(page);
+  await capture(page, 'play');
+  if (touch) await page.locator('#btn-pause').tap();
+  else await page.keyboard.press('Escape');
+  const resume = page.locator('[data-intent="resume"]');
+  await expect(resume).toBeInViewport();
+  const paused = await state(page);
+  assert.equal(paused.screen, 'paused');
+  await capture(page, 'pause');
+  await page.waitForFunction(frame => window.__THREE_GAME_DIAGNOSTICS__.frame > frame + 3, paused.frame);
+  const still = await state(page);
+  assert.equal(still.elapsed, paused.elapsed);
+  assert.deepEqual(still.player.position, paused.player.position);
+  console.log('paused', paused.elapsed, paused.player.position);
+  if (touch) await resume.tap();
+  else await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.waitForFunction(t => window.__THREE_GAME_DIAGNOSTICS__.elapsed > t, paused.elapsed);
+  const shoot = touch && await finger(page, '#btn-throw');
+  if (touch) await shoot('touchStart');
+  else await page.keyboard.down('KeyJ');
+  try {
+    await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.player.charge > 0.3);
+    console.log('charged', (await state(page)).player.charge);
+  } finally {
+    if (touch) await shoot('touchEnd');
+    else await page.keyboard.up('KeyJ');
+  }
+  await page.waitForFunction(() => {
+    const { ball } = window.__THREE_GAME_DIAGNOSTICS__;
+    return ball.mode === 'shot' && ball.ownerTeam === 0;
+  });
+  console.log('shot', (await state(page)).ball);
+  await capture(page, 'shot');
+  return 'Default team started, moved, froze under pause, resumed and launched a charged shot.';
+}
+
+let browser;
+try {
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  console.log('Chromium', browser.version(), game, mode);
+} catch (error) {
+  console.error(error);
+  process.exit(2);
+}
+const errors = [];
+let page;
+try {
+  page = await browser.newPage({
+    viewport: touch ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    hasTouch: touch, isMobile: touch, serviceWorkers: 'block',
+  });
+  page.setDefaultTimeout(12000);
+  await page.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__?.frame > 2);
+  const observed = await ({ relay, 'flame-dodge': flameDodge })[game](page);
+  const verifiedUrl = page.url();
+  assert.equal(verifiedUrl, url);
+  await page.close();
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ observed, verifiedUrl }));
+} catch (error) {
+  console.error(error, errors);
+  process.exitCode = 1;
+  if (page && !page.isClosed()) await capture(page, 'failure').catch(console.error);
+} finally {
+  await browser.close();
+}

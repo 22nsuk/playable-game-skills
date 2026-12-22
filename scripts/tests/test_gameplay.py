@@ -1,0 +1,106 @@
+"""Test the evaluator with clean builds and intentionally broken disposable copies."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+CLI = ROOT / "scripts/evaluate_gameplay.py"
+FERRY = ROOT / "skills/godot4-gdscript/assets/night-ferry"
+
+
+class GameplayTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="play trial ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def evaluate(self, *args, code=0, **env):
+        run = subprocess.run([sys.executable, "-B", CLI, *args], cwd=self.root,
+                             env={**os.environ, **env}, capture_output=True,
+                             encoding="utf-8", timeout=230)
+        if run.returncode != code:
+            logs = [path.read_text(encoding="utf-8", errors="replace")[-2000:]
+                    for path in self.root.glob("*/*/*/play.log")]
+            self.fail(f"Expected exit {code}, got {run.returncode}\n" + run.stdout + run.stderr + "\n".join(logs))
+        return run.stdout
+
+    def replay(self, game, artifact, name, status, **env):
+        out = self.root / name
+        output = self.evaluate(game, artifact, "--out", out, code=int(status != "pass"), **env)
+        plan = json.loads((out / "qa.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(plan["checks"]), 1 if game == "night-ferry" else 2)
+        for check in plan["checks"]:
+            self.assertIn(status.upper() + " " + check["id"], output)
+        return out / plan["runId"]
+
+    def test_tasks_and_unavailable_runtime(self):
+        tasks = json.loads(self.evaluate("--prompts"))
+        self.assertEqual(set(tasks), {"night-ferry", "relay", "flame-dodge"})
+        self.assertTrue(all(isinstance(prompt, str) and prompt.strip() for prompt in tasks.values()))
+        first = self.replay("night-ferry", FERRY, "missing", "not-run", GODOT_BIN="")
+        report = first / "night-ferry/result.json"
+        original = report.read_bytes()
+        self.evaluate("night-ferry", FERRY, "--out", first.parent, code=2, GODOT_BIN="")
+        self.assertEqual(original, report.read_bytes())
+
+    def test_reject_wrong_input_and_nested_output(self):
+        source = self.root / "candidate"
+        shutil.copytree(FERRY, source)
+        self.evaluate("relay", source, "--out", self.root / "bad", code=2)
+        self.evaluate("night-ferry", source, "--out", source / "bad", code=2)
+        self.assertFalse((source / "bad").exists())
+
+    @unittest.skipUnless(os.environ.get("GODOT_BIN"), "set GODOT_BIN and provide a display")
+    def test_fork_loss_despite_passing_northern_route(self):
+        game = self.root / "project"
+        shutil.copytree(FERRY, game)
+        # An evaluator must supply its own assertions, even if the submission replaces them.
+        candidate = game / "tests/check.gd"
+        candidate.write_text("invalid candidate test")
+        both = self.replay("night-ferry", game, "both", "pass") / "night-ferry"
+        self.assertNotEqual((both / "fork.png").read_bytes(), (both / "play.png").read_bytes())
+        self.assertEqual(candidate.read_text(), "invalid candidate test")
+        rules = game / "voyage.gd"
+        rules.write_text(rules.read_text().replace("REEFS := [", "REEFS := [Vector2i(2, 3), "))
+        folder = self.replay("night-ferry", game, "north-only", "fail")
+        log = (folder / "night-ferry/play.log").read_text(encoding="utf-8")
+        self.assertIn("north lanterns=3 boat=(6, 2)", log)
+        self.assertIn("All lanterns must unlock the port via south", log)
+
+    @unittest.skipUnless(os.environ.get("GAMEPLAY_WEB") == "1", "opt in to npm ci and Chromium")
+    def test_release_and_regressions(self):
+        game = self.root / "relay"
+        create = ROOT / "skills/threejs-gameplay-systems/scripts/create_threejs_game.py"
+        subprocess.run([sys.executable, "-B", create, game], check=True)
+        npm = shutil.which("npm")
+        subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                       cwd=game, check=True, timeout=120)
+
+        def build_and_play(name, status):
+            subprocess.run([npm, "run", "build"], cwd=game, check=True, timeout=90)
+            return self.replay("relay", game / "dist", name, status)
+
+        build_and_play("healthy", "pass")
+        for name, path, before, after, message in (
+            ("late", "game/Game.ts", "this.score >= this.pickups.length",
+             "this.score > this.pickups.length", "Completion must match"),
+            ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
+        ):
+            with self.subTest(name=name):
+                script = game / "src" / path
+                original = script.read_text(encoding="utf-8")
+                self.assertIn(before, original)
+                script.write_text(original.replace(before, after), encoding="utf-8")
+                try:
+                    folder = build_and_play(name, "fail")
+                    for mode in ("keyboard", "touch"):
+                        log = (folder / f"relay-{mode}/play.log").read_text(encoding="utf-8")
+                        self.assertIn(message, log)
+                finally:
+                    script.write_text(original, encoding="utf-8")

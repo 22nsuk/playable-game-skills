@@ -1,0 +1,53 @@
+# Evaluating playable results
+
+Give an agent one [request](requests.json) and a disposable source project. Keep this directory, the evaluator, expected routes and evaluator tests out of the agent's workspace. For Night Ferry omit the starter's tests when preparing a blind task. For an existing project preserve its own development tools. Public cases are for development. Use fresh tasks before drawing conclusions about generalization.
+
+## Run the evaluator
+
+Run from the pack root. Use Python 3.10+, Node 22.12+ for web builds and a compatible Godot 4 for the puzzle. Use trusted inputs only. The evaluator executes game code and is not a sandbox. It snapshots the input, uses a new browser profile or Godot data directory per launch, and refuses an existing output directory. Keep inputs stable until the snapshot finishes. Use a fresh output path for every attempt.
+
+```sh
+npm run --silent eval:gameplay -- --prompts
+npm ci --ignore-scripts
+npx playwright install chromium
+
+# Baseline for a Three.js web submission
+python3 skills/threejs-gameplay-systems/scripts/create_threejs_game.py ../relay
+(cd ../relay && npm ci && npm run build)
+npm run eval:gameplay -- relay ../relay/dist --out artifacts/relay-01
+
+# Baseline for a rendered Godot source submission on Linux
+GODOT_BIN=/absolute/path/to/godot xvfb-run -a python3 -B scripts/evaluate_gameplay.py night-ferry skills/godot4-gdscript/assets/night-ferry --out artifacts/ferry-01
+
+# Optional local submission, using an existing production build
+npm run eval:gameplay -- flame-dodge ../flame-dodge/dist --out artifacts/flame-01
+```
+
+For a candidate, substitute its built directory or project. With a display, omit `xvfb-run -a`. On Windows use `$env:GODOT_BIN` and `python -B scripts/evaluate_gameplay.py` if python3 is unavailable. Keep the private Flame Dodge project, game assets and evidence local. Only the request and replay adapter are shared. A missing private submission has no score. CI never needs it.
+
+| Case | Automatic acceptance checks | Inspect separately |
+| --- | --- | --- |
+| Night Ferry | The evaluator supplies the pack's own [input test](../../skills/godot4-gdscript/assets/night-ferry/tests/check.gd) in the copy. Check a visible move, rejected moves, locked port, restart, both complete paths and replay. | Inspect `fork.png` and `play.png`. Can a newcomer see the two options after collecting the first lantern? Does the change preserve the challenge? |
+| Relay | Steer by keyboard and emulated touch to all eight locations in a static release. Check score transitions, completion HUD, stopped simulation clock and absence of development hooks. | Is the last pickup distinguishable from the previous seven? Check the full mobile HUD for clipping or wrapping. |
+| Flame Dodge | Enter through the focused menus, choose the default team, verify camera mode, retreat, freeze play, resume and charge a shot. Check the side view with keyboard and the portrait view with touch. | Can a player locate resume and return to play without losing their place? Inspect Korean typography, court visibility and button spacing. A single shot does not establish campaign completion. |
+
+The browser adapter expects the original Vite distribution with local assets and read-only diagnostics. It serves a temporary copy on loopback, sends keyboard or Chromium touch events, reads game state and checks the canvas and UI. It never invokes state-setting hooks. The puzzle adapter excludes top-level tests, .git and .godot from the snapshot. Preserve the stated interfaces and sample layout. An incompatible redesign needs a reviewed adapter or a separate task. The checker cannot detect dishonest diagnostics.
+
+## Read the results
+
+The [game-qa format](../../skills/game-qa/references/runtime-evidence.md) records a fresh run ID, a digest of the submitted files, the requested checks, observations, logs and captures. Recheck any run with `python3 skills/game-qa/scripts/check_qa.py artifacts/relay-01/qa.json`. Inspect the input log, images and errors for each target. The temporary server and the command paths in logs expire after the run. Reproduce with the top-level command and the original submission.
+
+- **PASS** covers the scripted behavior in this build and environment. Read every required row. Never award gameplay credit from a build alone.
+- **FAIL** means the run contradicted an assertion or reported a runtime error. Check the first failing observation in play.log. Investigate evaluator errors separately before attributing a failure to the game.
+- **NOT RUN** means a prerequisite, timeout or missing observation prevented the check. Invalid evidence also prevents acceptance. Exit 0 requires all planned checks to pass, 1 indicates incomplete or failing evidence and 2 indicates a setup or usage error.
+
+Keep failures and retries. Tests use an injected Godot keyboard, a desktop Chromium viewport and Chromium touch emulation. These observations cannot establish exported Godot behavior, hardware performance, physical controls or human enjoyment.
+
+## Compare two attempts
+
+1. Record the request, starting source revision, skill and evaluator revisions, host, model, settings, run budget and allowed tools. Keep them fixed except for the proposed change. Record automatic skill selection separately from explicit loading. Save each attempt's diff, evidence directory, elapsed time, interventions and any missing checks.
+2. Compare the submitted game with the unchanged baseline on the same routes. A regression or missing required check blocks a recommendation. A baseline can pass every automated check without satisfying the requested improvement.
+3. Hide variant labels and review equivalent moments. For each question in the last column record **better**, **same**, **worse** or **insufficient evidence** with a specific visible cue or interaction and artifact reference. Use unpaused recordings for timing claims. Report ties and disagreements. Use repeated paired attempts for variable outcomes, and record human feedback separately.
+4. Extend the suite with an independent public task, a target-specific driver and a known failure it must detect. Reuse the shared QA plan. Avoid adding game-specific controls to the generic evidence checker.
+
+For local controls, run `GAMEPLAY_WEB=1 python3 -B -m unittest -v scripts.tests.test_gameplay` after installing Chromium. This opts into installing locked dependencies and building disposable web projects. Set GODOT_BIN and provide a display to include the puzzle. The web checks reject missing completion and stale HUD text independently. The puzzle check rejects a blocked southern fork even when the northern solution still works.

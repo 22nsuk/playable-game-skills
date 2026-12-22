@@ -388,6 +388,10 @@ The response is an array of objects such as `{"id":"example","intent":"playtest"
 
 The offline check tests routing policy on supplied facts. The blind batch includes the actual skill instructions, so it measures application after loading. Neither checks automatic host selection, project inspection or gameplay. The evaluation commands never contact a model or a paid provider.
 
+### Evaluating playable results
+
+Use [gameplay evaluations](evals/gameplay/README.md) to replay submissions independently of routing. Run `npm run --silent eval:gameplay -- --prompts` for the public requests. Night Ferry and the Three.js relay starter have positive and negative controls in CI. A third case accepts a local Flame Dodge production build without distributing the project. The evaluator produces game-qa evidence per target. Compare the requested improvements separately using the review questions and paired runs.
+
 ### Running checks
 
 Validate this workflow repository:
