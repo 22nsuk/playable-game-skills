@@ -44,5 +44,14 @@ test('compare local frames at fit and original size without sending files', asyn
   await expect(page.locator('output').first()).toContainText('Cannot read');
   await expect(views.first().locator('img')).toHaveCount(0);
   await expect(views.last().locator('img')).toHaveCount(1);
+  await inputs.last().setInputFiles(capture(960, 540));
+  await expect(page.locator('output')).toHaveText(['Cannot read this image', '960 × 540']);
+  await expect(warning).toBeEmpty();
+  await inputs.first().setInputFiles(a);
+  await expect(warning).toContainText('Dimensions differ');
+  await inputs.last().setInputFiles([]);
+  await expect(warning).toBeEmpty();
+  await inputs.last().setInputFiles(capture(800, 600));
+  await expect(warning).toContainText('Dimensions differ');
   assert.deepEqual(requests, []);
 });

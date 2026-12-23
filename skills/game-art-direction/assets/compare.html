@@ -51,9 +51,8 @@
 <p role="status" id="warning"></p>
 <p>What draws your eye first? Can you distinguish the choices without color? Return to full color and check the next action in play.</p>
 <script>
-  const frames = [...document.querySelectorAll('figure')];
   const warning = document.querySelector('#warning');
-  for (const [index, frame] of frames.entries()) {
+  for (const frame of document.querySelectorAll('figure')) {
     const input = frame.querySelector('input');
     const view = frame.querySelector('.view');
     const info = frame.querySelector('output');
@@ -71,8 +70,8 @@
         view.replaceChildren(image);
         view.scrollTo(0, 0);
         info.textContent = image.naturalWidth + ' × ' + image.naturalHeight;
-        const other = frames[1 - index].querySelector('output').textContent;
-        if (other && other !== info.textContent) {
+        const [a, b] = document.querySelectorAll('.view img');
+        if (a && b && (a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight)) {
           warning.textContent = 'Dimensions differ. Check the original framing before comparing scale.';
         }
       } catch {
