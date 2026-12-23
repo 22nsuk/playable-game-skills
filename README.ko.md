@@ -8,6 +8,10 @@ Codex, Claude Code, Antigravity에서 게임을 설계하고 제작한 뒤 직�
 
 ## 설치와 업데이트
 
+**[v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0)으로 고정하려면** 릴리스의 ZIP 또는 tar.gz 파일을 풀고 해당 폴더에서 Bash로 `bash install.sh --codex`를 실행하세요. Claude Code는 `--claude`, Antigravity는 `--antigravity`를 사용합니다. 평가 도구까지 필요하면 `git clone --branch v0.2.0 --depth 1 https://github.com/22nsuk/playable-game-skills.git`으로 전체 소스를 받으세요.
+
+### 기본 브랜치의 최신 버전 설치
+
 기존 설치본을 수정했다면 먼저 백업하세요. 다음 명령은 전체 스킬을 전역에 설치합니다. 사용하는 에이전트에 해당하는 명령만 실행하세요.
 
 ```bash

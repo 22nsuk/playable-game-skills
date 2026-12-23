@@ -1,5 +1,16 @@
 # Project history
 
+## [v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0) — 2026-12-23
+
+First official release of Playable Game Skills. This establishes a versioned snapshot of the 18 skills in the independent repository.
+
+- Start with `game-router` and use the shared director, design, art direction, asset production, game feel and QA skills across engines.
+- Build with ten Three.js specialists or the Godot 4 GDScript skill. Try Relay in the browser, Night Ferry for turn-based play, or Sunskip and Foxglove Isles for real-time 2D and 3D.
+- Check routing decisions in English and Korean. Replay games with real input and keep evidence separate for each runtime.
+- Install the same pack for Codex, Claude Code and Antigravity. Existing installations retain their skill names and installer records. Follow the [migration guide](MIGRATION.md) if you still track the archived repository.
+
+The release archives contain `skills/`, `install.sh` and `LICENSE`. Use the full source checkout for the evaluation suite. The skill files are unchanged from the [last shared revision](https://github.com/22nsuk/playable-game-skills/commit/94bfc8ecaa5d0e3a682cf20b0ce720ad2c546215).
+
 ## Independent repository
 
 Playable Game Skills continues development at [22nsuk/playable-game-skills](https://github.com/22nsuk/playable-game-skills). The move preserves Git history, the original license, skill names and the local installer's existing management files. See [migration instructions](MIGRATION.md) for updates to existing installations.

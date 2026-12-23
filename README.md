@@ -19,6 +19,10 @@ The pack includes dedicated support for [Three.js browser games](skills/threejs-
 
 ## Install
 
+To install **[v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0)**, extract the release ZIP or tarball and run `bash install.sh --codex` from the extracted folder. Use `--claude` or `--antigravity` for the other agents. For the full source at that version, clone with `git clone --branch v0.2.0 --depth 1 https://github.com/22nsuk/playable-game-skills.git`.
+
+### Track the default branch
+
 Choose the command for your agent. These examples install all skills globally. Review existing skills with matching names before using unattended installation. Use a single installation method per destination.
 
 Install all skills for Codex:
