@@ -1,6 +1,6 @@
 // Runs in Chromium. Read the clock and diagnostics in one task so a second
-// cannot roll over between reads. A display:contents wrapper has no own box.
-export function readRelayHud(selector) {
+// cannot roll over between reads.
+export async function readRelayHud(selector) {
   function hasInk(fill) {
     if (fill.startsWith('rgb(')) return true; // Chromium serializes opaque sRGB this way.
     // Let the browser parse alpha, including wide-gamut colors.
@@ -10,103 +10,90 @@ export function readRelayHud(selector) {
     return pixel.getImageData(0, 0, 1, 1).data[3] > 0;
   }
 
-  function hasContainment(css) {
-    // Size and anchored containers imply containment. Scroll-state alone does not.
-    return css.contain !== 'none' || css.contentVisibility !== 'visible' ||
-      (css.containerType !== 'normal' && css.containerType !== 'scroll-state');
+  function overlaps(a, b) {
+    return Math.max(a.left, b.left) < Math.min(a.right, b.right) &&
+      Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom);
   }
 
-  function bodyOverflowUsesViewport(body) {
-    // CSS Overflow §3.3. The viewport is already included in the intersection.
-    const root = getComputedStyle(document.documentElement);
-    return root.overflowX === 'visible' && root.overflowY === 'visible' &&
-      !hasContainment(root) && !hasContainment(body);
-  }
-
-  function establishesContainingBlock(css, position) {
-    const absolute = position === 'absolute';
-    if (absolute && css.position !== 'static') return true;
-    if (css.contentVisibility === 'auto' || /\b(layout|paint|strict|content)\b/.test(css.contain)) return true;
-
-    const effects = ['transform', 'translate', 'rotate', 'scale', 'perspective',
-      'filter', 'backdrop-filter', 'offset-path'];
-    if (css.transformStyle === 'preserve-3d' || effects.some(prop => css.getPropertyValue(prop) !== 'none')) {
-      return true;
+  // Chromium clips the observed box against its ancestors. Its own text can
+  // also be clipped inside its border, or spill out of a zero-width label.
+  function clipContents(text, box, bounds, css) {
+    const paint = css.contentVisibility === 'auto' || /\b(paint|strict|content)\b/.test(css.contain);
+    function margin(overflow) {
+      if (overflow === 'visible' && !paint) return Infinity;
+      if (overflow === 'clip' || overflow === 'visible') return parseFloat(css.overflowClipMargin) || 0;
+      return 0; // Scroll containers clip at the inner edge even with a clip margin.
     }
-    return css.willChange.split(/,\s*/).some(prop => effects.includes(prop) ||
-      prop === 'transform-style' || prop === 'contain' || (absolute && prop === 'position'));
-  }
 
-  function containingBlock(box, position) {
-    // CSSOM View also returns body and effective zoom boundaries as offset
-    // parents. Only those ambiguous results need a containing-block search.
-    const parent = box.offsetParent;
-    if (!parent || (parent !== document.body && parent.currentCSSZoom === box.currentCSSZoom)) return parent;
-    for (let ancestor = parent; ancestor; ancestor = ancestor.parentElement) {
-      const css = getComputedStyle(ancestor);
-      if (css.display !== 'contents' && establishesContainingBlock(css, position)) return ancestor;
+    const x = margin(css.overflowX);
+    const y = margin(css.overflowY);
+    if (Number.isFinite(x)) {
+      const scale = box.offsetWidth ? bounds.width / box.offsetWidth : 1;
+      const left = bounds.left + box.clientLeft * scale;
+      text.left = Math.max(text.left, left - x * scale);
+      text.right = Math.min(text.right, left + (box.clientWidth + x) * scale);
     }
-    return null;
+    if (Number.isFinite(y)) {
+      const scale = box.offsetHeight ? bounds.height / box.offsetHeight : 1;
+      const top = bounds.top + box.clientTop * scale;
+      text.top = Math.max(text.top, top - y * scale);
+      text.bottom = Math.min(text.bottom, top + (box.clientHeight + y) * scale);
+    }
   }
 
-  function clipBounds(box) {
-    // Client geometry excludes borders and scrollbars. Map it from layout
-    // units to the same viewport coordinates as the text, including HUD scale.
-    const bounds = box.getBoundingClientRect();
-    const scaleX = box.offsetWidth ? bounds.width / box.offsetWidth : 1;
-    const scaleY = box.offsetHeight ? bounds.height / box.offsetHeight : 1;
-    const left = bounds.left + box.clientLeft * scaleX;
-    const top = bounds.top + box.clientTop * scaleY;
-    return {
-      left, top,
-      right: left + box.clientWidth * scaleX,
-      bottom: top + box.clientHeight * scaleY,
+  function visibleRect(rect, start, entries) {
+    const text = {
+      left: Math.max(0, rect.left), right: Math.min(innerWidth, rect.right),
+      top: Math.max(0, rect.top), bottom: Math.min(innerHeight, rect.bottom),
     };
+    // IntersectionObserver accepts elements, not text nodes. Use the first
+    // real box overlapping the run, including when a wrapper has no box.
+    for (let box = start; box; box = box.parentElement) {
+      const css = getComputedStyle(box);
+      if (css.display === 'contents') continue;
+      const entry = entries.get(box);
+      if (!entry) return false;
+      if (css.display !== 'inline' && box !== document.documentElement) {
+        clipContents(text, box, entry.boundingClientRect, css);
+      }
+      if (text.left >= text.right || text.top >= text.bottom) return false;
+      if (overlaps(text, entry.boundingClientRect)) return overlaps(text, entry.intersectionRect);
+    }
+    return true;
   }
 
-  function visibleRun(node) {
+  function visibleRun(node, entries) {
     const style = getComputedStyle(node.parentElement);
     if (style.visibility !== 'visible' || !hasInk(style.webkitTextFillColor || style.color)) return false;
-
-    // Intersect the text range with the viewport and clipping ancestors.
-    let left = 0, top = 0, right = innerWidth, bottom = innerHeight;
-    let nextClip = node.parentElement;
     for (let box = node.parentElement; box; box = box.parentElement) {
       const css = getComputedStyle(box);
-      const hasBox = css.display !== 'contents';
-      if (hasBox && (css.opacity === '0' || css.contentVisibility === 'hidden')) return false;
-
-      // Follow the containing block for overflow. Check opacity on the full DOM path.
-      if (box !== nextClip) continue;
-      const positioned = hasBox && (css.position === 'absolute' || css.position === 'fixed');
-      nextClip = positioned ? containingBlock(box, css.position) : box.parentElement;
-      // Ordinary inline text has no client area and does not clip overflow.
-      if (!hasBox || css.display === 'inline' || box === document.documentElement) continue;
-      if (css.overflowX === 'visible' && css.overflowY === 'visible') continue;
-      if (box === document.body && bodyOverflowUsesViewport(css)) continue;
-      const bounds = clipBounds(box);
-      if (css.overflowX !== 'visible') {
-        left = Math.max(left, bounds.left);
-        right = Math.min(right, bounds.right);
-      }
-      if (css.overflowY !== 'visible') {
-        top = Math.max(top, bounds.top);
-        bottom = Math.min(bottom, bounds.bottom);
-      }
+      if (css.display !== 'contents' && (css.opacity === '0' || css.contentVisibility === 'hidden')) return false;
     }
     const range = document.createRange();
     range.selectNodeContents(node);
-    return [...range.getClientRects()].some(rect =>
-      Math.max(left, rect.left) < Math.min(right, rect.right) &&
-      Math.max(top, rect.top) < Math.min(bottom, rect.bottom));
+    return [...range.getClientRects()].some(rect => visibleRect(rect, node.parentElement, entries));
   }
 
-  const diagnostics = window.__THREE_GAME_DIAGNOSTICS__;
+  // Observe after the game has updated this frame's HUD, including labels
+  // that are replaced wholesale on each animation frame.
+  await new Promise(requestAnimationFrame);
   const element = document.querySelector(selector);
-  if (!element) return { diagnostics, displayed: null };
+  if (!element) return { diagnostics: window.__THREE_GAME_DIAGNOSTICS__, displayed: null };
+  // Use Chromium's actual clip chain, including containing blocks, paint
+  // containment and viewport propagation. Never insert probes into the HUD.
+  const entries = await new Promise(resolve => {
+    const observer = new IntersectionObserver(records => {
+      observer.disconnect();
+      resolve(new Map(records.map(record => [record.target, record])));
+    });
+    for (let box = element; box; box = box.parentElement) observer.observe(box);
+    for (const child of element.querySelectorAll('*')) observer.observe(child);
+  });
+
+  const diagnostics = window.__THREE_GAME_DIAGNOSTICS__;
   const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
-    if (node.data.trim() && !visibleRun(node)) return { diagnostics, displayed: null };
+    if (node.data.trim() && !visibleRun(node, entries)) return { diagnostics, displayed: null };
   }
   return { diagnostics, displayed: element.innerText.trim().replace(/\s+/g, ' ') };
 }

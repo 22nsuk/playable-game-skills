@@ -84,6 +84,56 @@ test('Relay HUD visibility agrees with painted digits at overflow edges', async 
     });
   }
 
+  // Keep the text and its position constant. Only the ancestor's clip changes.
+  for (const [name, rule, visible] of [
+    ['layout containment allows overflow', 'contain: layout', true],
+    ['paint containment clips visible overflow', 'contain: paint', false],
+    ['combined containment clips', 'contain: style paint', false],
+    ['content implies paint containment', 'contain: content', false],
+    ['strict implies paint containment', 'contain: strict', false],
+    ['auto content visibility implies paint containment', 'content-visibility: auto', false],
+    ['paint containment respects clip margin', 'contain: paint; overflow-clip-margin: 80px', true],
+    ['hidden overflow is stricter than clip margin',
+      'contain: paint; overflow: hidden; overflow-clip-margin: 80px', false],
+    ['overflow clip respects clip margin', 'overflow: clip; overflow-clip-margin: 80px', true],
+    ['clip path clips visible overflow', 'clip-path: inset(0)', false],
+  ]) {
+    await t.test(name, async () => {
+      await page.setContent(`<!doctype html>
+        <style>
+          body { margin: 0; background: black; pointer-events: none }
+          main { position: relative; width: 48px; height: 48px; overflow: visible; ${rule} }
+          span { position: absolute; left: 96px; top: 8px; color: white; font: 32px/1 sans-serif }
+        </style>
+        <main><span id="score-value">7</span></main>
+      `);
+      await checkDigit(visible);
+    });
+  }
+
+  // The element can be visible when its own text is not, or have no box at all.
+  for (const [name, rule, visible] of [
+    ['visible text outside its own box', 'text-indent: 96px', true],
+    ['zero-width box with visible text', 'width: 0', true],
+    ['overflow hides indented text', 'text-indent: 96px; overflow: hidden', false],
+    ['paint containment hides indented text', 'text-indent: 96px; contain: paint', false],
+    ['clip margin allows indented text', 'text-indent: 96px; contain: paint; overflow-clip-margin: 80px', true],
+    ['boxless label with visible text', 'display: contents', true],
+    ['transparent fill', 'color: transparent', false],
+  ]) {
+    await t.test(name, async () => {
+      await page.setContent(`<!doctype html>
+        <style>
+          body { margin: 0; background: black; pointer-events: none }
+          main { height: 48px; color: white; font: 32px/1 sans-serif }
+          span { display: block; width: 48px; height: 48px; white-space: nowrap; ${rule} }
+        </style>
+        <main><span id="score-value">7</span></main>
+      `);
+      await checkDigit(visible);
+    });
+  }
+
   // A zoom boundary can also be an offset parent without establishing the
   // containing block. The outer clip must still apply after skipping it.
   for (const [name, rule, visible] of [
@@ -109,4 +159,25 @@ test('Relay HUD visibility agrees with painted digits at overflow edges', async 
       await checkDigit(visible);
     });
   }
+
+  await t.test('timer and diagnostics agree when each frame replaces the HUD', async () => {
+    await page.setContent('<!doctype html><main></main>');
+    await page.evaluate(() => {
+      const main = document.querySelector('main');
+      let frame = 0;
+      function tick() {
+        window.__THREE_GAME_DIAGNOSTICS__ = { frame: ++frame };
+        main.innerHTML = '<span id="timer-value"><b>' + frame + '</b></span>';
+        requestAnimationFrame(tick);
+      }
+      tick();
+    });
+    let previous = 0;
+    for (let i = 0; i < 5; i++) {
+      const { diagnostics, displayed } = await page.evaluate(readRelayHud, '#timer-value');
+      assert.ok(diagnostics.frame > previous);
+      assert.equal(displayed, String(diagnostics.frame));
+      previous = diagnostics.frame;
+    }
+  });
 });
