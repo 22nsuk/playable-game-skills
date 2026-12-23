@@ -57,6 +57,22 @@ class BalanceTests(unittest.TestCase):
                       self.data(45, 100, change=[-5, 0], baseline={"successes": 50, "trials": 100})):
             self.assertNotIn("trials per version", self.check(limit).stdout)
 
+    def test_unanimous_results_reach_the_end_of_the_scale(self):
+        # Rounding used to put the upper end for 10/10 at 99.99999999999999%.
+        none = {"successes": 0, "trials": 10}
+        for data in (self.data(10, 10, target=[100, 100]), self.data(0, 10, target=[0, 0]),
+                     self.data(10, 10, change=[100, 100], baseline=none)):
+            with self.subTest(data=data):
+                output = self.check(data).stdout
+                self.assertIn("UNDECIDED rate level", output)
+                self.assertIn("as a control beside other rates", output)
+                self.assertIn("separate deterministic test", output)
+        self.assertIn("FAIL rate level", self.check(self.data(9, 10, target=[100, 100])).stdout)
+        for successes, target in ((10, [90, 100]), (0, [0, 10])):
+            with self.subTest(successes=successes):
+                self.assertIn("Collect more trials", self.check(self.data(successes, 10, target=target)).stdout)
+                self.assertEqual(0, self.check(self.data(successes * 10, 100, target=target)).returncode)
+
     def test_change_compares_with_the_baseline(self):
         baseline = {"successes": 560, "trials": 1000}
         for successes, change, code, verdict in (

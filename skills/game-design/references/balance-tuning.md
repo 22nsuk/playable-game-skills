@@ -51,10 +51,10 @@ python3 <this-skill-dir>/scripts/check_balance.py artifacts/balance.json
 python3 <this-skill-dir>/scripts/check_balance.py artifacts/balance-2.json --previous artifacts/balance.json
 ```
 
-- `target` is a percentage range. `change` is a range of percentage points against `baseline`. Use one of the two per rate.
+- `target` is a percentage range. `change` is a range of percentage points against `baseline`. Use one of the two per rate. A single value such as `[100, 100]` can fail but never pass. Check an exact rule as a control when the file has other rates. If it is the only thing to verify, use a separate deterministic test, because the helper needs at least one rate.
 - **PASS** means the whole 95% interval lies inside the range. **FAIL** means it lies outside. **UNDECIDED** means the sample cannot tell, and the helper suggests whether to move the value or add plays.
 - A failed control stops the judgement of every rate.
-- `--previous` rejects a file that drops an earlier row or changes its expectation. It reads only the ids and expectations of the earlier file, so that file can be the plan written before the first run. Start a new file series when the user changes the target.
+- `--previous` rejects a file that drops an earlier row or changes its expectation. It reads only the ids and expectations of the earlier file, so that file can be the plan written before the first run. Start a new file series when the user changes the target or an exact rule moves to `controls`.
 
 Exit 0 means every row passed, 1 means a row failed or stayed undecided and 2 means the input was invalid. The intervals assume independent plays, including between a version and its baseline. Results from shared seeds need a paired analysis. The helper cannot tell whether the counts are real or whether the metric matters to players.
 

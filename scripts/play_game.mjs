@@ -183,8 +183,8 @@ async function flameDodge(page) {
       console.log('entered', screen);
     }
   }
-  const kept = entered.reduce((count, screen) => count + (screen === menus[count]), 0);
-  assert.equal(kept, menus.length, `Expected ${menus.join(' > ')}, entered ${entered.join(' > ')}`);
+  assert.deepEqual(entered.filter(screen => menus.includes(screen)), menus,
+    `Expected ${menus.join(' > ')}, entered ${entered.join(' > ')}`);
   await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.phase === 'play');
   await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('#touch-controls')).toBeVisible({ visible: touch });
