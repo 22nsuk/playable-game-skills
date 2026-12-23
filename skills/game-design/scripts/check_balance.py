@@ -91,7 +91,8 @@ def judge(value, low, high, limits, variance, trials):
     if high < first or low > last:
         return "FAIL", "Change the game or take the evidence to the user."
     if first == last:
-        return "UNDECIDED", "No sample can prove one exact value. Check an exact rule as a control."
+        return "UNDECIDED", ("No sample can prove one exact value. Check an exact rule as a control beside "
+                             "other rates, or alone in a separate deterministic test.")
     crossed = [value - first] if low < first else []
     if high > last:
         crossed.append(last - value)

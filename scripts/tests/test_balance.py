@@ -65,7 +65,8 @@ class BalanceTests(unittest.TestCase):
             with self.subTest(data=data):
                 output = self.check(data).stdout
                 self.assertIn("UNDECIDED rate level", output)
-                self.assertIn("as a control", output)
+                self.assertIn("as a control beside other rates", output)
+                self.assertIn("separate deterministic test", output)
         self.assertIn("FAIL rate level", self.check(self.data(9, 10, target=[100, 100])).stdout)
         for successes, target in ((10, [90, 100]), (0, [0, 10])):
             with self.subTest(successes=successes):
