@@ -482,7 +482,7 @@ The [manifest reference](skills/threejs-game-director/references/evidence-manife
 
 The shared orchestration policy incorporates [OpenAI's model guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra) on instruction conflicts, delegation, momentum, and proportionate checks. [Native async tools](https://developers.openai.com/api/docs/guides/async-tool-calling) and [steering](https://developers.openai.com/api/docs/guides/steering) remain hosting-application capabilities, not requirements of this pack.
 
-## Original Three.js demos
+## Demos
 
 These games come from the original Three.js project by Majid Manzarpour. For runnable examples in this pack, see the [starter projects](#starter-projects).
 
@@ -495,7 +495,7 @@ These games come from the original Three.js project by Majid Manzarpour. For run
 | Tide Singer | [Watch on X](https://x.com/majidmanzarpour/status/2065570428723007555) | [tidesinger.netlify.app](https://tidesinger.netlify.app) |
 | Ripcore | [Watch on X](https://x.com/majidmanzarpour/status/2066687620709544070) | [ripcore.netlify.app](https://ripcore.netlify.app) |
 
-## Origins and license
+## License
 
 Playable Game Skills is maintained by [22nsuk](https://github.com/22nsuk) as an independent project. It grew from [Three.js Game Skills](https://github.com/majidmanzarpour/threejs-game-skills) by [Majid Manzarpour](https://x.com/majidmanzarpour). The [previous fork](https://github.com/22nsuk/threejs-game-skills) preserves the original review discussions. See the [project history](CHANGELOG.md) for the work that introduced the shared workflows and Godot support.
 

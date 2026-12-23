@@ -18,6 +18,12 @@ npx skills check -g --source 22nsuk/playable-game-skills
 - For future updates use `npx skills update -g --source 22nsuk/playable-game-skills` or the corresponding project command with `-p`. Updating only the old source will keep following the old repository. Do not remove same-named skills after switching sources.
 - The check and update examples use Skills CLI 1.12.2. Older clients may have different options. Check `npx skills --help`.
 
+To test a project lock without touching installed skills, copy only the migrated `skills-lock.json` into an empty test project. Run the following there, keeping the agent selection appropriate for your project. The frozen restore uses the recorded commit.
+
+```bash
+npx skills install --frozen-lockfile -a codex claude-code antigravity
+```
+
 ## Git checkout and Bash installer
 
 Check `git status` and `git remote -v` first. If the working tree is clean, `origin` points to the previous fork and your local `main` ends at or before the shared commit, run

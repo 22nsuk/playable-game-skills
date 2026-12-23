@@ -18,12 +18,11 @@ jobs:
           persist-credentials: false
       - name: Validate the installed skill layout
         run: python3 -B -S scripts/validate_skills.py skills
-      - name: Check standalone skills and runtime evidence
+      - name: Check installation, upgrades, standalone skills and runtime evidence
         run: >-
           python3 -B -m unittest -v
-          scripts.tests.test_packaging.PackagingTests.test_standalone_skills_validate_without_siblings
-          scripts.tests.test_packaging.PackagingTests.test_standalone_skill_detects_named_sibling_calls
-          scripts.tests.test_packaging.PackagingTests.test_relative_skill_links_follow_the_document_location
+          scripts.tests.test_skill_pack
+          scripts.tests.test_packaging
           scripts.tests.test_game_qa
           scripts.tests.test_godot_ai
       - name: Exercise routing cases and response grading
