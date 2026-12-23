@@ -8,6 +8,8 @@ For gameplay design or critique, use `skills/game-design/SKILL.md` across engine
 
 Use `skills/game-art-direction/SKILL.md` for game visual identity, art briefs, creative screenshot critique and distinguishing roles at play size. A brief or critique alone ends with that deliverable. For implementation, carry the visual decisions into the chosen engine and compare the same playable moment plus a difficult variation in the existing verification pass.
 
+Use `skills/game-asset-production/SKILL.md` for asset inventories, sourcing, production, import and replacement. Respect plan-only and file-only scope. Carry the same source, permission, cost and recovery record into the target workflow. Inspect one representative asset in play before expanding the set.
+
 Use `skills/game-feel/SKILL.md` for control response, movement weight, action timing and readable feedback across engines. Pair it with the project's implementation workflow. Compare an accepted action with a rejection, interruption or variation and the next action. Keep tests and evidence in the existing play pass.
 
 For confirmed Godot 4.x GDScript work, use `skills/godot4-gdscript/SKILL.md`. Preserve the project's version, active scene and scripting language. Keep Godot 3, C# and migration tasks on their own project workflows. Use the optional puzzle, real-time 2D or 3D examples only in a new destination. Godot AI MCP is optional. Match the editor to the requested project before using it. Keep headless rules, rendered input and exported build evidence separate.

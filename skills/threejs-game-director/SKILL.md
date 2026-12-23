@@ -27,6 +27,7 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | 4. Interface | HUD, menus, overlays, responsive and touch UI | `threejs-game-ui-designer` |
 | 5. Triage & perf | Blank canvas, render/shader/NaN/runtime bugs, mobile input, profiling | `threejs-debug-profiler` |
 | 6. QA & ship | Loop checks and target verdicts, then browser captures, canvas pixels, motion, bot and production checks | `game-qa` and `threejs-qa-release` |
+| Asset production | Source, reuse, delivery requirements and integration checks across media | `game-asset-production` |
 | Asset: 3D | Generated characters, vehicles, weapons, buildings, rigs, animation | `threejs-3d-generator` |
 | Asset: 2D | Concepts, textures, skies, logos, icons, GUI art, image-to-3D inputs | `threejs-image-generator` |
 | Asset: Audio | SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
@@ -51,6 +52,8 @@ Every visible surface that exists in the design is authored, not just the hero: 
 Score the result with the 10-category scorecard in `threejs-aaa-graphics-builder/references/visual-scorecard.md`, using its anchors and the inspector's measured metrics rather than a personal rubric. Premium means no category below 2 and an average of at least 2.3.
 
 ## Asset sourcing
+
+Apply `game-asset-production` once when producing or replacing assets. Reuse its record and the approved brief. Keep the browser quality bar and provider recovery below. Check URLs and dependent resources in a clean production build under the intended base path. Confirm the asset renders or sounds in play, including after replay. Keep shared textures and audio alive until their last consumer releases them.
 
 ```bash
 sh <director-skill-dir>/scripts/probe_asset_credentials.sh

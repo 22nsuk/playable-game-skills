@@ -104,8 +104,8 @@
   {
     "id": "r18", "kind": "combo",
     "prompt": "For a Three.js browser game, create an enemy concept image, then generate a rigged model from it. Route only.",
-    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["image", "model"]},
-    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-image-generator", "threejs-3d-generator"]}
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets", "image", "model"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-asset-production", "threejs-image-generator", "threejs-3d-generator"]}
   },
   {
     "id": "r19", "kind": "should",
@@ -550,5 +550,101 @@
     "prompt": "Update the silhouette language for allies and opponents and improve hit timing in the same Three.js web encounter. Keep the rest of the game unchanged.",
     "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["art", "feel"]},
     "expected": {"intent": "edit", "route": "focused", "skills": ["game-art-direction", "game-feel", "threejs-aaa-graphics-builder", "threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r93", "kind": "should",
+    "prompt": "엔진을 고르기 전에 등대 퍼즐 게임의 에셋 제작 목록과 우선순위만 정리해 줘. 파일은 만들지 마.",
+    "input": {"intent": "assets"},
+    "expected": {"intent": "assets", "route": "assets", "skills": ["game-asset-production"]}
+  },
+  {
+    "id": "r94", "kind": "should",
+    "prompt": "Prepare an engine-independent sprite sheet and frame metadata for my puzzle game from my four supplied drawings. Deliver files only.",
+    "input": {"intent": "assets"},
+    "expected": {"intent": "assets", "route": "assets", "skills": ["game-asset-production"]}
+  },
+  {
+    "id": "r95", "kind": "should",
+    "prompt": "게임에 쓰는 이 음원 팩의 출처와 이용 조건 기록, 필요한 크레딧 목록만 정리해 줘.",
+    "input": {"intent": "assets"},
+    "expected": {"intent": "assets", "route": "assets", "skills": ["game-asset-production"]}
+  },
+  {
+    "id": "r96", "kind": "combo",
+    "prompt": "Godot 4 GDScript 데스크톱 게임에서 내가 준 캐릭터 시트를 잘라 적용하고 이동과 재시작을 플레이테스트해 줘.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "runtime": "native", "focus": ["assets", "qa"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["game-asset-production", "godot4-gdscript", "game-qa"]}
+  },
+  {
+    "id": "r97", "kind": "should",
+    "prompt": "Replace the tree models in our Unity Android game with the supplied local meshes. No uploads.",
+    "input": {"intent": "edit", "engine": "unity", "runtime": "native", "focus": ["assets"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-asset-production"]}
+  },
+  {
+    "id": "r98", "kind": "combo",
+    "prompt": "Generate a pickup chime for the Three.js browser game and connect it to the existing pickup event.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets", "audio"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-asset-production", "threejs-audio-generator"]}
+  },
+  {
+    "id": "r99", "kind": "combo",
+    "prompt": "Three.js 웹 게임에서 인벤토리 아이콘 이미지를 새로 생성하고 메뉴에 적용한 뒤 브라우저에서 검증해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets", "image", "ui", "qa"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-asset-production", "threejs-image-generator", "threejs-game-ui-designer", "game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r100", "kind": "combo",
+    "prompt": "Unify the visual identity of one Three.js web game scene and import the supplied local scenery set into it.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets", "art", "assets"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-art-direction", "game-asset-production", "threejs-aaa-graphics-builder"]}
+  },
+  {
+    "id": "r101", "kind": "combo",
+    "prompt": "Phaser 웹 게임에서 획득 반응의 타이밍을 개선하고 새 스프라이트 시트를 만들어 적용해 줘.",
+    "input": {"intent": "edit", "engine": "phaser", "runtime": "web", "focus": ["feel", "assets"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-asset-production", "game-feel"]}
+  },
+  {
+    "id": "r102", "kind": "should",
+    "prompt": "Use the existing checkpoint to recover the pending model generation job for my Three.js browser game. Don't resubmit.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets", "model"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-asset-production", "threejs-3d-generator"]}
+  },
+  {
+    "id": "r103", "kind": "near-miss",
+    "prompt": "Give me a style guide for the game's sprites. No asset list or production.",
+    "input": {"intent": "art"},
+    "expected": {"intent": "art", "route": "art", "skills": ["game-art-direction"]}
+  },
+  {
+    "id": "r104", "kind": "near-miss",
+    "prompt": "Godot 4 GDScript 데스크톱 게임의 내보낸 빌드에서 텍스처가 빠지는지만 검사해 줘. 수정하지 마.",
+    "input": {"intent": "verify", "engine": "godot4-gdscript", "runtime": "native"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa", "godot4-gdscript"]}
+  },
+  {
+    "id": "r105", "kind": "near-miss",
+    "prompt": "Explain the difference between a sprite sheet and an atlas for games. No production plan.",
+    "input": {"intent": "advice"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r106", "kind": "near-miss",
+    "prompt": "이 저장소의 두 Unity 게임 중 어디에 넣을지 아직 미정이야. 제공한 효과음을 가져와 적용해 줘.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r107", "kind": "none",
+    "prompt": "Prepare a product icon set for the checkout page of our bookstore website.",
+    "input": {"intent": "none"},
+    "expected": {"intent": "none", "route": "none", "skills": []}
+  },
+  {
+    "id": "r108", "kind": "should",
+    "prompt": "Replace the hero mesh of our Three.js browser game using this ready-made GLB, with all its local textures.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-asset-production", "threejs-aaa-graphics-builder"]}
   }
 ]

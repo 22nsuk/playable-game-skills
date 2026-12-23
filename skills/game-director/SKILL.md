@@ -34,6 +34,8 @@ Inspect the project's own acceptance tests and launch instructions. Identify whi
 
 For new games and changes to visual identity or scene readability, use `game-art-direction` before expanding the asset set. Translate the player's next decision into a visual hierarchy, a distinctive motif and a rule for separating important roles. Carry the same brief into the engine, UI and asset work. On ports preserve the adopted identity and check it at the destination scale. Keep the comparison in the play pass below.
 
+When sourcing, creating or adapting game assets, use `game-asset-production` within this plan. Prioritize the assets needed for the first decision and reuse approved work. Confirm the source, permissions and delivery format. Check one representative piece in play before expanding a family. Carry job IDs and verification into the same project record. Keep provider operations and runtime imports with the relevant specialists.
+
 ## Play, improve and replay
 
 Follow this loop until the agreed outcome is demonstrated or a real constraint stops progress. For repeatable checks, failed attempts or a handoff use the [play record and examples](references/play-record.md).

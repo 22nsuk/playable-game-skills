@@ -71,4 +71,18 @@ For [art direction](../../skills/game-art-direction/references/visual-brief.md),
 
 For [game feel](../../skills/game-feel/references/response-tests.md), compare the action decision, visible cue and next available control at the same point in both runs. These stills cover sampled states. Check transient cues, control recovery and sound in play. For motion preferences, use the scaffold's live reduced-motion test and replay the affected interaction with the actual preference enabled. Record missing observations separately.
 
-For local controls, run `GAMEPLAY_WEB=1 python3 -B -m unittest -v scripts.tests.test_gameplay` after installing Chromium. This opts into installing locked dependencies and building disposable web projects. Set GODOT_BIN and provide a display to include the puzzle. The web checks reject an exposed tuning panel, missing completion, premature completion text, hidden score and stale HUD text independently. The puzzle checks exercise valid and broken SVG imports and reject a blocked southern fork even when the northern solution still works.
+## One asset in two games
+
+Use [the original lantern SVG](lantern.svg) supplied with this exercise as the local master. It has a 64 × 64 viewport and no external dependencies. Give [the asset production skill](../../skills/game-asset-production/SKILL.md) this brief in fresh copies of the two starters. Keep the same evaluator, inputs and baseline plans as above.
+
+> Use this local lantern for collectibles in Night Ferry and Relay. Show the same mark in each counter. Preserve the game rules, pickup locations, controls, text, hit areas and diagnostics. No external generation. Deliver the Godot source and a production web build with a short source and import record.
+
+- **Night Ferry.** Verify a fresh import. Inspect the remaining lights and first filled slot in `fork.png`. Reject a return through the wake in `blocked.png`. The count must stay at one. Check the next move in `play.png` and both routes in the log.
+- **Relay.** Inspect the production output for the referenced asset or its bundled derivative. In keyboard and touch `play.png`, compare a remaining pickup and the small counter mark. Check that the final count and mark survive in `finish.png` with no active pickup left.
+- **Negative control.** In a disposable build hide only the counter icon, leaving the source and score text intact. Require the visual review to fail even if the gameplay evaluator passes. Record a missing or inconclusive view as unverified.
+
+Keep the asset verdict separate from the gameplay result. Report the master, derivatives, target references and visible evidence for each use. The automated adapters protect behavior and capture frames. They do not identify the artwork.
+
+## Local controls
+
+Run `GAMEPLAY_WEB=1 python3 -B -m unittest -v scripts.tests.test_gameplay` after installing Chromium. This opts into installing locked dependencies and building disposable web projects. Set GODOT_BIN and provide a display to include the puzzle. The web checks reject an exposed tuning panel, missing completion, premature completion text, hidden score and stale HUD text independently. The puzzle checks exercise valid and broken SVG imports and reject a blocked southern fork even when the northern solution still works.
