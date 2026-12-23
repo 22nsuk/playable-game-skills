@@ -21,7 +21,7 @@ Reproduce first, with the same command and URL the user had, and read the consol
 
 ## Profile
 
-Profile the production preview when user-facing performance matters. Baseline one fixed scenario, classify the bottleneck (CPU, GPU draw, fragment, vertex, memory, or network), change one thing, and re-measure the same scenario, confirming visuals and playability held. The playbook lists the metrics to baseline and the optimizations in order of payoff.
+Profile the production preview when user-facing performance matters. Baseline one fixed scenario, classify the bottleneck (CPU, GPU draw, fragment, vertex, memory, or network), change one thing, and re-measure the same scenario, confirming visuals and playability held. When other programs load the computer, measure anyway and alternate the builds as described in `game-qa/references/runtime-evidence.md`. The playbook lists the metrics to baseline and the optimizations in order of payoff.
 
 ## Report
 

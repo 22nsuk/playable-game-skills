@@ -2,6 +2,21 @@
 
 Read the relevant section for the selected asset. Use actual consumer settings and an adjacent working asset as the starting point. Test the smallest important detail in the hardest expected state.
 
+## Illustrations, portraits and generated images
+
+Try the hardest picture first, usually the one with the most characters, hands or props. Check its returned size and aspect ratio against the final frame before requesting the rest. A requested size is not always honored.
+
+Open every picture at full size. Then crop closely into each hand, face, held object and piece of lettering.
+
+- **Bodies.** Follow each arm from shoulder to hand and each leg from hip to foot. Match every limb to one body. Check left and right, joint direction, visible finger count, gaze and whether a grip touches its object. Apply the same logic to creatures and machines with their own anatomy.
+- **Scene.** Look for repeated light sources, floating or merged objects, broken perspective and unintended scale. Check edges for baked borders or bars and inspect the result after every planned crop.
+- **Identity.** Compare hair, clothing, marks, numbers and handedness with the approved reference. Mirrored use can reverse lettering or an emblem.
+- **Set.** Use a contact sheet last, to compare style, light, proportions and framing across the family.
+
+Prevent errors through composition when the story allows it. Frame people from the chest up, place hands outside the frame or behind an object, or use separate simple poses. Keep hands visible when the action needs them, and review them more closely.
+
+For one local defect, edit that area and check the whole picture again. If the defect returns, change the pose or framing. After two rejected versions, offer a few different compositions before producing more variations of the same one. Keep the last accepted file until its replacement passes. Record each picture as accepted or to redo, with the reason.
+
 ## Sprites, tiles and interface art
 
 - Record the visible extent, canvas, pivot, pixels per world unit or UI scale, alpha convention, filtering and intended backgrounds. Keep text, hit areas and accessible labels independent of decoration.

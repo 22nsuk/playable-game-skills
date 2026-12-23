@@ -109,6 +109,15 @@ one legal move, a rejected move and the next choice. Design only.
 
 For a design request, expect a plan or critique and proposed playtest criteria. For a new game, carry the same brief, loop contract and encounter or board plan into implementation. For playtests and build verification, [game-qa](skills/game-qa/SKILL.md) works independently with the project's tools. Try `Use game-qa to test retry on the Windows export and report the result without changing the game.`
 
+To tune difficulty, state the change you want and add your own results.
+
+```text
+Use game-design to make the later levels of this game a little harder. Keep level 1 as it is.
+I won level 1 three times out of three and level 5 once in four tries.
+```
+
+The [balance guide](skills/game-design/references/balance-tuning.md) sets a target first, checks the bot or simulation and compares with the version you have now. Its [helper](skills/game-design/scripts/check_balance.py) reports PASS, FAIL or UNDECIDED from recorded counts. The [tutorial and story guide](skills/game-design/references/tutorials-and-story.md) covers lessons players complete by doing and stories that can grow.
+
 Use [game-art-direction](skills/game-art-direction/SKILL.md) for a visual brief or creative critique before choosing an engine. For an edit, pair it with the project's tools.
 
 ```text
@@ -127,7 +136,7 @@ Keep the original files and rules. Use local tools only.
 Show the source and runtime paths and verify the pickup and the next move.
 ```
 
-The [production record](skills/game-asset-production/references/production-record.md) follows reuse, credits, permitted costs and pending jobs. The [media checks](skills/game-asset-production/references/media-checks.md) cover sprites, materials, models, animation and audio. An inventory alone stops before creation. A file delivery alone leaves the game unchanged. Try the [two-engine exercise](evals/gameplay/README.md#one-asset-in-two-games) without a provider.
+The [production record](skills/game-asset-production/references/production-record.md) follows reuse, credits, permitted costs and pending jobs. The [media checks](skills/game-asset-production/references/media-checks.md) cover illustrations and generated images, sprites, materials, models, animation and audio. An inventory alone stops before creation. A file delivery alone leaves the game unchanged. Try the [two-engine exercise](evals/gameplay/README.md#one-asset-in-two-games) without a provider.
 
 Use [game-feel](skills/game-feel/SKILL.md) on its own or with an engine specialist to improve a particular interaction. Try this in an existing game.
 
@@ -387,10 +396,10 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 ## Skill System
 
 - `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation. Use web, native or headless for the runtime. Native QA records further distinguish desktop, simulator and device.
-- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. Design, art direction, asset production, response tuning and QA load at the relevant phase.
+- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. A table in the director names the design, art direction, asset production, response tuning or QA skill to load before each kind of decision, and again after a long session is compacted.
 - `threejs-game-director` remains the direct Three.js web entry point and owns browser specialists, premium criteria, asset recovery and browser evidence.
 - `godot4-gdscript` handles the Godot 4 GDScript implementation and verification steps. Verification-only tasks start with `game-qa`.
-- `game-design` owns the shared design brief, core loop contract, level plan, genre patterns and playtest criteria.
+- `game-design` owns the shared design brief, core loop contract, level plan, genre patterns, balance targets, tutorials, story structure and playtest criteria. Use `--intent edit --focus design` to retune difficulty or balance in a known project.
 - `game-art-direction` guides visual identity and readability. Use `--intent art` for a brief or critique alone and `--intent edit --focus art` with the project facts for implementation. Specific asset jobs and isolated rendering fixes stay with their specialists.
 - `game-asset-production` handles asset inventories and delivery. Use `--intent assets` for a standalone inventory or engine-independent files. Use `--intent edit --focus assets` with the project facts for integration. Add the relevant specialties, for example `--focus assets image model` for a Three.js web concept followed by model generation.
 - `game-feel` leads focused response tuning across engines. Use `--focus feel` on router edits. The matching engine workflow supplies implementation details, including [Three.js examples](skills/threejs-gameplay-systems/references/game-feel.md) and [Godot movement](skills/godot4-gdscript/references/realtime.md).
@@ -411,6 +420,7 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 
 - `skills/`: the full public package. Each skill owns its required `SKILL.md`, `references/`, `scripts/`, and `assets/`.
 - [Genre design patterns](skills/game-design/references/genre-design.md) cover real-time, discrete, open-ended and hybrid play. The former gameplay reference points here for older links.
+- `skills/game-design/scripts/check_balance.py`: judges recorded success rates against targets set before the runs. It rejects widened targets and stops when an instrument check fails. It needs only Python 3 and runs no game.
 - `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold for empty projects. Includes development-only test hooks, a seeded RNG, visual and bot test templates, and a production preview smoke test.
 - `skills/threejs-aaa-vfx-builder/assets/vfx-kit/`: drop-in strict-TypeScript VFX starter kit (deterministic timeline curves, procedural seamless 4-channel noise atlas & 2D curl flowmap, parametric VFX geometry, camera-facing lightning/trails, NaN-safe depth-softened shaders, and optical `ImpactPostPass`).
 - `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`: packaged browser/canvas inspection helper: pixel metrics and render-budget rows. `--manifest` captures every declared viewport/state in one browser and prints one summary line per capture; explicit `--state` captures require an awaited matching acknowledgment.
@@ -425,6 +435,8 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 ### Adding a skill
 
 Place each skill directly in `skills/<name>/` with a matching `name` in `SKILL.md` and an `agents/openai.yaml`. Use lowercase letters and digits separated by single hyphens, up to 64 characters. No engine prefix or registration step is required. Keep one flat directory per skill so sibling paths resolve the same way after installation. An empty pack or a visible category folder without its own `SKILL.md` fails validation and installation.
+
+Open each `description` with one sentence of at most 100 characters that names the task and the nearest exclusion. Some hosts show only about that much. Put triggers and details after it. The validator checks the length of the opening sentence.
 
 In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. Paths starting with `../` or `skills/` catch missing siblings. Directory links such as `../router/assets/` must point to a directory. An unqualified path like `my-game/scripts/player.gd` is checked only if `my-game` is a skill in the pack.
 

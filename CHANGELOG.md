@@ -1,5 +1,17 @@
 # Project history
 
+## Unreleased
+
+These changes come from reviewing the skills actually loaded during a long multi-feature upgrade of an existing game. The guidance applies to any engine and genre.
+
+- `game-director` names the specialist to load before each kind of decision and asks for a reload after the context is compacted. It checks rules and measuring tools before long verification runs.
+- `game-design` adds guides for [balance tuning](skills/game-design/references/balance-tuning.md) and for [tutorials and story](skills/game-design/references/tutorials-and-story.md). A small helper judges recorded rates and refuses widened targets or failed instrument checks.
+- `game-asset-production` reviews every generated image at full size, including limbs, hands, props and edges. A contact sheet can no longer approve a picture.
+- `game-feel` tests brief action windows across neighboring states. `game-qa` checks that a new screen or mode leaves ordinary play unchanged and compares measurements in alternation without waiting for a quiet machine.
+- The router accepts `--focus design` for difficulty and balance edits.
+- Every skill description now opens with a sentence of at most 100 characters. The validator enforces it.
+- The Flame Dodge evaluator accepts added screens before a match, still requires the original menus in order and taps animated buttons with real touch input.
+
 ## [v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0) — 2026-12-23
 
 First official release of Playable Game Skills. This establishes a versioned snapshot of the 18 skills in the independent repository.

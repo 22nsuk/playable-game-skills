@@ -46,7 +46,7 @@ For turn-based, puzzle, placement, or discrete cozy/sandbox games, implement the
 
 ## Difficulty And Fairness Signals
 
-For reaction-driven difficulty, compare two input skill levels (e.g. reaction delays of 0ms and 300ms) using survival/progression outcomes; investigate absent or impossible pressure when the design requires it. For untimed strategy/puzzles, compare deliberate action sequences (e.g. known valid solution vs a poor move) and rule outcomes, not reaction speed. For relaxed play, check affordance clarity and continued interaction without manufacturing a difficulty curve. Report the relevant comparisons when difficulty tuning is in scope.
+When tuning difficulty or comparing options, set targets, check the bot and judge samples as described in `game-design/references/balance-tuning.md`. For reaction-driven difficulty, compare two input skill levels (e.g. reaction delays of 0ms and 300ms) using survival/progression outcomes; investigate absent or impossible pressure when the design requires it. For untimed strategy/puzzles, compare deliberate action sequences (e.g. known valid solution vs a poor move) and rule outcomes, not reaction speed. For relaxed play, check affordance clarity and continued interaction without manufacturing a difficulty curve. Report the relevant comparisons when difficulty tuning is in scope.
 
 ## Reporting
 

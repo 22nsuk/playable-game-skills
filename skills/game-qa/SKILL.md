@@ -1,6 +1,6 @@
 ---
 name: game-qa
-description: "Playtest existing games, verify builds or review release evidence across engines. Use for real-input gameplay checks, headless rule tests, target-specific coverage and QA reports. Keep design critique, implementation fixes and publishing separate unless requested."
+description: "Playtest games and verify builds or release evidence in any engine; not fixes or design critique. Use for real-input checks, headless rule tests, measurements, target-specific coverage and QA reports. Keep repairs and publishing separate unless requested."
 ---
 
 # Game QA
@@ -22,9 +22,11 @@ Start with the accepted rules and existing tests. For each case record the start
 - **Discrete or untimed.** Try a legal action, rejection or cancellation, duplicate input and another legal action. Check costs and resolution order. Verify idle invariance only when the rules call for it. Replay from the same starting state when determinism matters.
 - **Open-ended or hybrid.** Demonstrate a meaningful change and another available activity. Check each cadence, control handoff and persistence. Require only outcomes the game defines.
 - **Control response and feedback.** Compare a success with a nearby miss, rejection or interruption and try the next action. Check the cue against the state at each step. Verify critical cues with reduced motion and sound off when affected. Distinguish input arrival, simulation changes and perceived response. For timing claims use an unpaused sequence with identifiable endpoints.
+- **New screen, mode or flow.** Finish it once and leave it midway once. Then start ordinary play and compare the HUD, camera, input and saves with a session that never opened it. Repeat after a retry, a reload and a changed selection. Every screen that shows the same choice must agree. Try the smallest supported size in each orientation, including short landscape. Update tests and probes that follow the old route.
 - **Asset changes.** Check source and dependency inclusion against the requested build. Start from a clean import or rebuild where relevant. Trigger the asset in play and look or listen for the right version, scale, timing and number of instances. Check a repeat, reload or other likely failure. Distinguish successful import, actual playback and packaged delivery.
 - **Visual direction.** Check the intended focus and distinctions in the full player view at the target size. Match state and framing across attempts. Try a competing background, crowded state or alternate target. Identify the specific cue lost or preserved. A pixel change alone cannot establish an improvement.
 - When affected, check focus loss, interrupted input, pause/resume, save integrity, UI readability and access, motion comfort, audio cleanup and performance during play. Inspect active frames for visual claims and an unpaused sequence for animation. Reuse evidence only for the same revision, build, environment and behavior.
+- **Measurements and automated checks.** Prove that the tool can detect the difference before relying on its numbers. Compare old and new in alternation and keep working on a busy machine. See [measuring on a shared machine](references/runtime-evidence.md#measure-on-a-shared-machine).
 
 ## Bind evidence to the target
 

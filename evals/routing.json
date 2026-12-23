@@ -646,5 +646,29 @@
     "prompt": "Replace the hero mesh of our Three.js browser game using this ready-made GLB, with all its local textures.",
     "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["assets"]},
     "expected": {"intent": "edit", "route": "focused", "skills": ["game-asset-production", "threejs-aaa-graphics-builder"]}
+  },
+  {
+    "id": "r109", "kind": "combo",
+    "prompt": "In our existing Three.js browser brawler, add a parry, make later stages slightly harder, and add a playable tutorial and illustrated story scenes.",
+    "input": {"intent": "upgrade", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "upgrade", "route": "director", "skills": ["game-director", "threejs-game-director"]}
+  },
+  {
+    "id": "r110", "kind": "should",
+    "prompt": "우리 Three.js 브라우저 카드 게임이 후반에 너무 쉬워. 첫 판은 그대로 두고 뒤로 갈수록 조금 더 어렵게 조정해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["design"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-design", "threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r111", "kind": "near-miss",
+    "prompt": "Set the second boss's health to exactly 480 in our Three.js browser game. We already agreed on the number.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["gameplay"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-gameplay-systems"]}
+  },
+  {
+    "id": "r112", "kind": "combo",
+    "prompt": "Rebalance the four starting decks in our Godot 4 GDScript desktop game so none dominates, and verify the result.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "runtime": "native", "focus": ["design", "qa"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["game-design", "godot4-gdscript", "game-qa"]}
   }
 ]

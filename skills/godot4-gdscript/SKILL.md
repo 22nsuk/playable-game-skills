@@ -1,6 +1,6 @@
 ---
 name: godot4-gdscript
-description: "Build, extend, debug and test Godot 4.x GDScript games. Use for scene trees, real-time 2D and 3D gameplay, InputMap, character physics, cameras, Godot verification and optional Godot AI MCP editor workflows. Preserve existing versions and languages. Excludes Godot 3, C# implementation and automatic engine migrations."
+description: "Build, debug and test Godot 4.x GDScript games; not Godot 3, C# or automatic engine migrations. Use for scenes, real-time 2D and 3D gameplay, InputMap, character physics, cameras, verification and optional Godot AI MCP editor workflows. Preserve existing versions and languages."
 ---
 
 # Godot 4 GDScript

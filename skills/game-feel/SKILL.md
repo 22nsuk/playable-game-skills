@@ -1,6 +1,6 @@
 ---
 name: game-feel
-description: "Tune game controls, input buffering, movement weight, impact timing and readable feedback across engines. Use for sluggish steering, missed jumps, weak hits, unclear action rejection or cues lost with reduced motion. Keep rules design, isolated asset work and playtest-only requests within their own scope."
+description: "Tune game controls, timing windows, impact and action feedback; not rules or playtests alone. Use for sluggish steering, missed jumps or parries, input buffering, movement weight, weak hits, unclear rejection or cues lost with reduced motion in any engine. Leave isolated asset work to its own workflow."
 ---
 
 # Game Feel
@@ -31,7 +31,7 @@ Use the project's engine workflow for APIs and event order. A visual change shou
 
 ## Replay and report
 
-- Repeat the same action on the affected target. Vary a meaningful boundary such as early versus late input, touch cancellation, direction, retry during contact or a rejected move followed by a legal one. Confirm both the result and the next action.
+- Repeat the same action on the affected target. Vary a meaningful boundary such as early versus late input, touch cancellation, direction, retry during contact or a rejected move followed by a legal one. For an action offered only for a moment, use the timed-window test. Confirm both the result and the next action.
 - For affected cues, try muted sound, absent vibration and the live reduced-motion setting. Preserve meaning without relying solely on color, sound or motion. Replace unnecessary flashes and check overlapping effects in ordinary play too. Capture stabilization alone cannot establish the player experience.
 - Keep a change when the intended difference is observable and protected behavior still works. Repair regressions or safely undo only your own change. Use the project's tests, and record the before and after evidence, tradeoff and any missing checks. Keep player opinions separate from measured results.
 - Use a short inline report for a small fix. Give the input, observed difference, counterexample tried and remaining uncertainty. Use unpaused sequences for timing and motion, real audio for audible claims and the appropriate hardware for device claims. Stills show appearance and logs show state. Neither establishes perceived responsiveness alone.

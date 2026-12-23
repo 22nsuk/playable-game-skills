@@ -24,6 +24,8 @@ except ImportError:  # pragma: no cover - stdlib fallback when PyYAML is absent
 
 MAX_SKILL_NAME_LENGTH = 64
 MAX_DESCRIPTION_LENGTH = 1024
+# Some hosts list only about this much of each description.
+MAX_SUMMARY_LENGTH = 100
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "metadata"}
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
@@ -328,6 +330,9 @@ def validate_skill(skill_path: Path, known_skills: set[str] | None = None) -> tu
             errors.append(
                 f"Description exceeds {MAX_DESCRIPTION_LENGTH} characters ({len(description)})"
             )
+        summary = re.match(r".*?[.!?](?=\s|$)", description, re.DOTALL)
+        if len(summary[0] if summary else description) > MAX_SUMMARY_LENGTH:
+            errors.append(f"Description must open with a sentence of at most {MAX_SUMMARY_LENGTH} characters")
 
     body = content[match.end() :]
     prose = strip_fenced_blocks(body)

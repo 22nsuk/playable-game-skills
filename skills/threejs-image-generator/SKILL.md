@@ -117,13 +117,16 @@ Logo, icon, or UI art:
 Sky or background:
 > Create a wide game background plate of [environment]. Layered depth, readable horizon, [time/weather/style], suitable behind a real-time Three.js scene, no foreground subject.
 
+Character or story illustration:
+> Create a [wide/portrait] game illustration of [moment]. [Number] characters matching the reference: [distinctive features per character]. Framed from [chest up / waist up / full body], separate readable poses, [hands outside the frame / behind the object / clearly gripping the object]. Important faces and props inside the middle 80% of the frame, no text, no border.
+
 ## Integration
 
 Save concepts and image-to-3D sources under `assets/concepts/`; textures, decals, icons, and GUI sources under `assets/textures/`, `assets/decals/`, or `assets/ui/`. Hand image-to-3D sources to `threejs-3d-generator` by path.
 
 Convert PNGs to runtime formats deliberately: PNG where alpha matters (UI, icons, decals), JPG/WebP/KTX2 for larger opaque textures where the pipeline supports it. The API is a tooling step — never called from game code.
 
-Inspect the image before spending on image-to-3D or dependent variants. Check how runtime images look in the game, not just that the file was written. Preserve useful existing images when the user changes requirements, and update the project note instead of regenerating everything.
+Inspect each image at full size before using it or spending on image-to-3D and dependent variants. Confirm the actual dimensions, then apply the image review in `game-asset-production/references/media-checks.md`, especially for people, hands and lettering. Check how runtime images look in the game, not just that the file was written. Preserve useful existing images when the user changes requirements, and update the project note instead of regenerating everything.
 
 ## Recovery
 

@@ -52,6 +52,17 @@ class SkillPackTests(unittest.TestCase):
             export AGENTS_SKILLS_DIR="$PWD/home/agents" ANTIGRAVITY_SKILLS_DIR="$PWD/home/antigravity"
             bash install.sh """ + shlex.join(options), success=success)
 
+    def test_description_opens_with_a_sentence_that_fits_a_short_listing(self):
+        skill = self.skill("router")
+        document = (skill / "SKILL.md").read_text(encoding="utf-8")
+        for description, success in (
+                ("a" * 99 + ".", True), ("a" * 100 + ".", False), ("a" * 101, False),
+                ("Test Godot 4.x games. " + "More detail. " * 20, True), ("a" * 110 + ". Short.", False)):
+            with self.subTest(description=description):
+                (skill / "SKILL.md").write_text(document.replace("Test skill", description), encoding="utf-8")
+                output = self.validate(success=success)
+                self.assertEqual(not success, "open with a sentence" in output)
+
     def test_mixed_pack_and_single_skill(self):
         self.skill("router", "Use `$godot-qa`, `game-director` and `../godot-qa/SKILL.md`.")
         self.skill("game-director", "See `godot-qa/references/checks.md` and `$router`. "

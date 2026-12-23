@@ -7,8 +7,8 @@ import json
 
 
 STANDALONE = {"design": "game-design", "art": "game-art-direction", "assets": "game-asset-production"}
-SHARED_SPECIALISTS = {"art": STANDALONE["art"], "assets": STANDALONE["assets"], "feel": "game-feel"}
-WEB_DEFAULTS = {"art": "graphics", "assets": "graphics", "feel": "gameplay"}
+SHARED_SPECIALISTS = {**STANDALONE, "feel": "game-feel"}
+WEB_DEFAULTS = {"design": "gameplay", "art": "graphics", "assets": "graphics", "feel": "gameplay"}
 WEB_SPECIALISTS = {
     "gameplay": "threejs-gameplay-systems",
     "graphics": "threejs-aaa-graphics-builder",

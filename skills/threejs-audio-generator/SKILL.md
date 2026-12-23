@@ -1,6 +1,6 @@
 ---
 name: threejs-audio-generator
-description: "Generate, clean, or convert game audio with ElevenLabs; integrate Three.js playback with Web Audio."
+description: "Make Three.js game audio with ElevenLabs and wire its playback; not images, models or VFX. Use to generate, clean or convert sound effects, music and voices and to integrate them with Web Audio."
 ---
 
 # Three.js Audio Generator

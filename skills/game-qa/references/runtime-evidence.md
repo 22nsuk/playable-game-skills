@@ -14,6 +14,21 @@ Choose the requested game, engine version, revision (including local changes), b
 
 Use the project's supported launch and capture tools. Confirm that the expected game is running and ready for input. Starting a process, loading an editor scene and receiving an initial frame are distinct milestones. Avoid tools that save over user changes. Keep separate release and development evidence. For a server-backed build exercise the packaged services too.
 
+## Measure on a shared machine
+
+Other programs often use the same computer. Measure when the work reaches that step. Waiting for a quiet moment is never a requirement, and neither other people's programs nor an uncertain reading should hold up independent work.
+
+- **Compare in alternation.** Run old, new, new, old with the same scene, settings and tool. Reversing the second pair keeps a steadily growing load from looking like a slower build. If both versions change together, the machine changed. A gap that points the same way in both orders suggests a real difference, unless the recorded load rose and fell with it.
+- **Sequence your own load.** Do not run your own simulation, build and timing test on top of each other. Record other obvious load beside the result without stopping it.
+- **Close uncertain results.** If a second round still disagrees, report the range as inconclusive, name the scene and the comparison that would settle it, then continue. Recheck only that scene the next time the build is measured anyway.
+- **Limit the claim.** A comparison supports "no slower than before here". A frame-rate promise for a particular device needs that device. Mark it NOT RUN when unavailable.
+
+Interpret automated failures before changing the game or the limit.
+
+- **Timeout.** Find the stage that stalled. Run that case once by itself and keep both results. Extend the limit when the tested route really became longer, and say so. A test that never loaded gives no verdict on the game.
+- **Exit status.** Record the status of the check itself. A pipe, filter or wrapper can report success after the check failed. Read its final verdict too.
+- **Instrument.** Use a case that must fail and one that must pass. A disabled feature that still reports activity invalidates the measurement, even when the headline number looks plausible.
+
 ## Optional structured handoff
 
 Create a fresh UTF-8 plan such as `artifacts/qa.json` before running. Keep blocked cases in the plan. Give every pass a new `runId`, especially after changes. Use a distinct check ID per viewport, behavior and target. Both IDs start with a lowercase letter or digit and contain up to 64 lowercase letters, digits, hyphens or underscores. Both become directory names, so exclude the [Windows device names](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) `con`, `prn`, `aux`, `nul`, `com1` through `com9` and `lpt1` through `lpt9` on every platform. Use a commit plus a working-tree label, build number or content identifier for `revision`.

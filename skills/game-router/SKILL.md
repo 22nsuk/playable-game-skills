@@ -1,6 +1,6 @@
 ---
 name: game-router
-description: "Route game development, planning, and playtesting when the engine, project, runtime, or scope needs selection. Use for mixed repositories and games outside Three.js. Direct specialist requests can go straight to that skill. Excludes ordinary websites and non-game viewers."
+description: "Choose the project, engine and workflow for a game task; not for ordinary sites or viewers. Use for mixed repositories, unclear targets or scope, engine comparisons and games outside Three.js. A direct specialist request can skip it."
 ---
 
 # Game Router
@@ -16,7 +16,7 @@ Choose the smallest workflow that delivers the requested outcome. Carry it out u
 - **assets** — Use `game-asset-production` for an asset inventory, sourcing plan, credits handoff or game asset files independent of an engine. A plan stops before production. For production targeting a particular game runtime, including a generator chain, use **edit**. Use **build** or **upgrade** for whole games.
 - **playtest** — Exercise the requested behavior with real input in the existing game and report observations or blockers. **verify** covers build, release, evidence review and non-interactive checks such as headless rule tests. Neither authorizes repairs, scaffolding or deployment.
 - **edit** — Keep focused changes narrow, even in a premium project. Include relevant checks. A request to reproduce and fix a bug includes the fix.
-- **build** or **upgrade** — Classify by the destination project. Creating a game or a separate port is a build, even with an existing source game. Broad changes to an existing target, including in-place migration and preparing the whole game to ship, are upgrades. Keep the requested quality bar and prior decisions.
+- **build** or **upgrade** — Classify by the destination project. Creating a game or a separate port is a build, even with an existing source game. Broad changes to an existing target, including several features or systems requested together, in-place migration and preparing the whole game to ship, are upgrades. Keep the requested quality bar and prior decisions.
 
 ## Identify the target before choosing tools
 
@@ -44,11 +44,12 @@ For **build** and **upgrade**, start with `game-director` and add the matching i
 
 For **edit**, keep the director out of focused changes. Assemble the skill list in this order, once per skill.
 
-1. **art** — Add `game-art-direction` to define or unify a visual identity, or to distinguish roles by silhouette, palette and visual hierarchy in a scene. Making an individual asset, setting a material value or adjusting HUD layout alone does not require art direction.
-2. **assets** — Add `game-asset-production` for sourcing, making, adapting, importing or replacing game assets. For Three.js web add the appropriate specialists below, including image, model or audio for generation. Changing only playback code, settings, effects, layout or styling of existing elements skips production.
-3. **feel** — Add `game-feel` when tuning how play responds or communicates an action. Examples include jump buffering, sluggish steering, hit weight, unclear rejection and preserving impact cues with reduced motion. A specific height, collision fix, new binding or effect alone stays with its implementation specialist.
-4. Add the engine skills from the table. For Three.js web, use the **focused** route with explicitly targeted specialists in task order. Only when none is specified, default art and assets to graphics once, then feel to gameplay. For **project**, add no engine skill.
-5. **qa** — Only for explicitly requested checks alongside the change, append `game-qa` and, for Three.js web, `threejs-qa-release`. A playtest without edits stays on the QA route.
+1. **design** — Add `game-design` when the edit retunes difficulty, balance, economy or progression, or needs a tutorial or story designed. Setting one value the user already chose skips it.
+2. **art** — Add `game-art-direction` to define or unify a visual identity, or to distinguish roles by silhouette, palette and visual hierarchy in a scene. Making an individual asset, setting a material value or adjusting HUD layout alone does not require art direction.
+3. **assets** — Add `game-asset-production` for sourcing, making, adapting, importing or replacing game assets. For Three.js web add the appropriate specialists below, including image, model or audio for generation. Changing only playback code, settings, effects, layout or styling of existing elements skips production.
+4. **feel** — Add `game-feel` when tuning how play responds or communicates an action. Examples include jump buffering, sluggish steering, hit weight, unclear rejection and preserving impact cues with reduced motion. A specific height, collision fix, new binding or effect alone stays with its implementation specialist.
+5. Add the engine skills from the table. For Three.js web, use the **focused** route with explicitly targeted specialists in task order. Only when none is specified, default design to gameplay, art and assets to graphics, then feel to gameplay, listing each once. For **project**, add no engine skill.
+6. **qa** — Only for explicitly requested checks alongside the change, append `game-qa` and, for Three.js web, `threejs-qa-release`. A playtest without edits stays on the QA route.
 
 Preserve source loops on ports. Never substitute a Three.js scaffold or browser run for missing target support.
 
@@ -74,10 +75,11 @@ For a reproducible decision after interpreting the request, run the bundled help
 python3 scripts/route.py --intent art
 python3 scripts/route.py --intent assets
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus assets image model
+python3 scripts/route.py --intent edit --engine threejs --runtime web --focus design
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus art graphics ui
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus ui qa
 python3 scripts/route.py --intent edit --engine godot4-gdscript --runtime native --focus feel qa
 python3 scripts/route.py --intent build --engine godot4-gdscript --runtime native
 ```
 
-Use one identified project per call for project-specific work. For a standalone deliverable use `--intent design`, `--intent art` or `--intent assets`. Pass threejs for Three.js, godot4-gdscript for the supported Godot workflow, godot for other Godot targets, or the actual engine name. Pass runtime web, native (including desktop, simulator and device) or headless (engine logic without a rendered player). For edits use art, assets, feel, the applicable Three.js focus keys below the workflow table and qa as needed. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.
+Use one identified project per call for project-specific work. For a standalone deliverable use `--intent design`, `--intent art` or `--intent assets`. Pass threejs for Three.js, godot4-gdscript for the supported Godot workflow, godot for other Godot targets, or the actual engine name. Pass runtime web, native (including desktop, simulator and device) or headless (engine logic without a rendered player). For edits use design, art, assets, feel, the applicable Three.js focus keys below the workflow table and qa as needed. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.

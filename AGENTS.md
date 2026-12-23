@@ -4,7 +4,7 @@ For game tasks where the engine, target project, runtime or scope needs selectio
 
 For whole-game builds, ports and broad upgrades, use `skills/game-director/SKILL.md` across engines with the relevant target workflow. Play existing games before editing when possible. For new games establish a playable comparison scene. Improve one observed problem at a time and replay the original path and a meaningful variation. Keep one shared plan and verification pass.
 
-For gameplay design or critique, use `skills/game-design/SKILL.md` across engines. A design-only request ends with the requested plan or critique. New builds and substantial redesigns carry the same loop contract into implementation and QA.
+For gameplay design or critique, use `skills/game-design/SKILL.md` across engines. Load it before changing difficulty, balance or progression, and for tutorials and story. A design-only request ends with the requested plan or critique. New builds and substantial redesigns carry the same loop contract into implementation and QA.
 
 Use `skills/game-art-direction/SKILL.md` for game visual identity, art briefs, creative screenshot critique and distinguishing roles at play size. A brief or critique alone ends with that deliverable. For implementation, carry the visual decisions into the chosen engine and compare the same playable moment plus a difficult variation in the existing verification pass.
 
@@ -21,7 +21,7 @@ The same skill pack serves Codex, Claude Code, and Antigravity. Keep skills in `
 ## Coordination
 
 - The lead owns scope, shared interfaces, integration, and one consolidated verification pass. Delegate independent work when it improves quality or saves time, normally to at most two workers with separate file ownership and explicit outputs. One focused independent review is useful for substantial gameplay, graphics, VFX, or animation changes. Continue directly when delegation tools are unavailable.
-- Load specialist skills and their references phase-by-phase as each phase begins rather than dumping every reference upfront; narrow changes load only affected skills and references.
+- Load specialist skills and their references phase-by-phase as each phase begins rather than dumping every reference upfront; narrow changes load only affected skills and references. Follow the loading table in `skills/game-director/SKILL.md`. Reload the director and the current specialist after the context is compacted or handed over.
 - For substantial builds, keep `artifacts/game-progress.md` current with intent, constraints, completed work, pending task IDs/checkpoints, defects, and next actions. Apply user corrections to pending work and preserve completed assets.
 
 ## Default Technical Stack

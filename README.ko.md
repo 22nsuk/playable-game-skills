@@ -35,7 +35,7 @@ npx skills add 22nsuk/playable-game-skills --skill '*' -a antigravity -g -y
 | --- | --- |
 | 프로젝트와 엔진, 작업 범위 선택 | [game-router](skills/game-router/SKILL.md) |
 | 게임 전체 제작과 반복 개선 | [game-director](skills/game-director/SKILL.md) |
-| 규칙, 레벨, 난이도 설계 | [game-design](skills/game-design/SKILL.md) |
+| 규칙, 레벨, 난이도와 밸런스, 튜토리얼, 스토리 설계 | [game-design](skills/game-design/SKILL.md) |
 | 시각적 정체성과 플레이 화면의 가독성 | [game-art-direction](skills/game-art-direction/SKILL.md) |
 | 이미지, 모델, 오디오 제작과 적용 | [game-asset-production](skills/game-asset-production/SKILL.md) |
 | 입력 반응과 피드백 개선 | [game-feel](skills/game-feel/SKILL.md) |
@@ -44,6 +44,10 @@ npx skills add 22nsuk/playable-game-skills --skill '*' -a antigravity -g -y
 예를 들어 다음과 같이 요청하세요.
 
 > game-director를 사용해 이 게임의 첫 구간을 플레이하고, 플레이어가 다음 목표를 놓치는 원인을 하나 찾아 개선해 줘. 같은 경로와 다른 경로에서 다시 확인하고 기존 조작은 유지해 줘.
+
+난이도를 바꿀 때는 원하는 정도와 직접 플레이한 결과를 함께 알려 주세요.
+
+> game-design을 사용해 후반을 지금보다 조금 어렵게 조정해 줘. 1단계는 그대로 두고. 나는 1단계를 3번 모두 이겼고 5단계는 4번 중 1번 이겼어.
 
 [Three.js 웹](skills/threejs-game-director/SKILL.md)과 [Godot 4 GDScript](skills/godot4-gdscript/SKILL.md)는 전용 구현 지침을 제공합니다. 다른 엔진은 공통 스킬과 프로젝트 자체 도구를 조합합니다. [시작 예제](README.md#starter-projects)와 [플레이 평가 과제](evals/gameplay/README.md)에서 실제 검증 방법을 확인할 수 있습니다.
 

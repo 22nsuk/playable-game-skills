@@ -159,16 +159,32 @@ async function flameDodge(page) {
   const activate = async () => {
     const button = page.locator('#menu button:focus');
     await expect(button).toBeInViewport();
-    if (touch) await button.tap();
-    else await page.keyboard.press('Enter');
+    await expect(button).toBeEnabled();
+    if (!touch) return page.keyboard.press('Enter');
+    // tap() waits for the element to stop moving, which a looping cue never does.
+    const box = await button.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   };
   await expect(page.locator('[data-intent="start"]:focus')).toBeVisible();
   await capture(page, 'start');
-  for (const screen of ['teamSelect', 'versus', 'match']) {
+  // A redesign may add screens such as a story or a line-up between the original menus.
+  const menus = ['teamSelect', 'versus', 'match'];
+  const entered = [];
+  for (let step = 0; step < 60 && entered.at(-1) !== 'match'; step += 1) {
+    const before = await state(page);
     await activate();
-    await expect.poll(async () => (await state(page)).screen).toBe(screen);
-    console.log('entered', screen);
+    await page.waitForFunction(({ screen, frame }) => {
+      const now = window.__THREE_GAME_DIAGNOSTICS__;
+      return now.screen !== screen || now.frame > frame + 3;
+    }, before);
+    const { screen } = await state(page);
+    if (screen !== before.screen) {
+      entered.push(screen);
+      console.log('entered', screen);
+    }
   }
+  const kept = entered.reduce((count, screen) => count + (screen === menus[count]), 0);
+  assert.equal(kept, menus.length, `Expected ${menus.join(' > ')}, entered ${entered.join(' > ')}`);
   await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.phase === 'play');
   await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('#touch-controls')).toBeVisible({ visible: touch });

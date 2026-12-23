@@ -1,6 +1,6 @@
 ---
 name: game-design
-description: "Design or critique playable game rules, core loops, progression, balance, levels, boards and encounters for any engine. Use for a design deliverable or the design phase of a build. Leave engine choice, implementation fixes and playtest execution to their own workflows."
+description: "Design or balance game rules, difficulty, levels, tutorials and story; not code fixes or playtests. Use in any engine before changing win rates, stats, progression or AI strength, for a critique and for the design phase of a build. Leave engine choice to its own workflow."
 ---
 
 # Game Design
@@ -34,3 +34,8 @@ Map each important rule to a starting state, actual player input, expected state
 Design feedback around the primary verb. Give immediate acknowledgement, make anticipation and commitment distinguishable, align contact with its cues, and keep the next decision readable during recovery. Preserve essential signals with reduced motion or muted audio. Identify a tuning variable and the player behavior that would justify changing it.
 
 **Example proposal.** On an untimed garden board, preview a bridge across a stream. A valid placement spends one of two planks and opens a planting site on the far bank. Highlight the new site so the player can plant there next. Cancelling or clicking occupied water leaves both planks and reachability unchanged. If both banks were already reachable, the bridge offered no route choice. Revise the layout before adding more pieces.
+
+## Tune, teach and tell
+
+- **Difficulty and balance.** Read [balance tuning](references/balance-tuning.md) before changing win rates, stats, costs, AI strength or progression. Turn the request into a target first. Prove that the bot or simulation can see the change, compare with the version players have now and keep the target fixed when a result misses it. A bot can rank versions. Players decide whether the challenge is right.
+- **Tutorials and story.** Read [tutorials and story](references/tutorials-and-story.md) when players must learn an action, or when scenes, dialogue or characters will grow over time. Advance lessons on demonstrated actions. Keep story content separate from code and give missing content a presentable fallback.

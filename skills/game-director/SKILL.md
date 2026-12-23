@@ -1,6 +1,6 @@
 ---
 name: game-director
-description: "Build a new game, port a whole game, or lead a broad upgrade, polish or release preparation across engines. Play the game, improve it and replay before delivery. For focused edits, advice, design alone or QA alone, use the narrower workflow."
+description: "Build, port or broadly upgrade a whole game in any engine; not focused edits, advice or QA alone. Also leads several features delivered together, overall polish and release preparation. Play the game, improve it and replay before delivery."
 ---
 
 # Game Director
@@ -23,6 +23,22 @@ Load guidance by phase from siblings of this skill, then the host's available sk
 | Three.js browser game | Use `threejs-game-director` for specialist selection, assets, quality criteria and browser evidence. |
 | Godot 4.x GDScript | Use `godot4-gdscript` for scenes, controls and engine checks. Separate editor play from export verification. |
 | Other engines, languages and native hosts | Use matching project instructions, tooling and available specialists. Preserve the requested stack. Verify each actual target separately. |
+
+### Load a specialist when its decision starts
+
+The directors coordinate. They do not contain the specialists' checks. Load the matching skill before the first action in a row, or as soon as you notice the work began without it. Skip rows the request never reaches.
+
+| Before you first | Load |
+| --- | --- |
+| Change rules, stats, difficulty, AI strength or progression, or design a tutorial or story | `game-design` |
+| Set, extend or judge the game's look | `game-art-direction` |
+| Source, generate, edit or replace an asset | `game-asset-production` |
+| Add or retime something the player does | `game-feel` |
+| Measure something, report that it works or brief a reviewer | `game-qa` |
+
+- Add the engine specialist for the same step. A host's own skill for an image, audio or browser tool explains that tool. It does not replace the game skill in the row.
+- Name the relevant skills in each delegated brief. A worker's loaded skill does not reach the lead, who still judges the result.
+- Keep one line in the working notes with the skills in use and the next row expected. After the context is compacted, summarized or handed over, reload this director and the current row's skill before continuing. A summary keeps decisions but drops instructions.
 
 ## Establish what must work
 
@@ -49,9 +65,17 @@ When tuning the primary action or addressing sluggish controls, unclear outcomes
 
 Scale the pass to the request. A small arcade game can finish after a short successful pass. A premium request needs the requested breadth, authored presentation and target performance. A passing smoke test alone cannot establish feel, readability or release readiness.
 
+When several features land together, order the work so that a late fix does not invalidate a long run.
+
+1. Agree shared rules, data and interfaces. Build each feature to a playable state.
+2. Check the rules and any bot, simulation or probe that will judge them. If an independent review is planned, have it cover these before the long runs.
+3. Tune with short runs. Settle the rules and tools, then run the full verification once.
+4. After a later change, repeat only the results that depended on it.
+
 ## Coordinate and finish
 
 - Briefly communicate intent, important changes and blockers. The lead owns shared interfaces, integration and final checks. When supported and permitted, delegate independent tasks with separate files, inputs, outputs and acceptance criteria, normally to at most two workers. A focused independent review of substantial gameplay or visual changes can use raw captures and the rubric. Resolve concrete findings without recursive reviews. Work directly otherwise.
 - For substantial builds maintain `artifacts/game-progress.md` using the play record. Resume from it after interruptions. A status question preserves the objective. Reconcile corrections with completed assets and outstanding jobs before reissuing work.
 - Consolidate checks with `game-qa` and the target workflow. Exercise the integrated result, including any release build requested. Reuse applicable evidence. Mark each required outcome PASS, FAIL or NOT RUN. When a target is unavailable, finish independent work and identify the precise missing check. Avoid substituting another runtime or a static preview.
+- Find out which file or address the user opens, installs or uploads. Rebuild it when delivery is in scope. If it stays out of date, say so prominently in the handoff.
 - Deliver the playable project or accessible preview, launch steps, controls, observed changes and remaining limitations. For substantial work link `artifacts/final-evidence.md` with the relevant design decisions, versions, tests, captures, metrics, job references and unresolved checks. Stop when the requested scope is complete, a user limit is reached or no authorized next action can advance it.

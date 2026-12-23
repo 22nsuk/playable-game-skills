@@ -1,6 +1,6 @@
 ---
 name: game-asset-production
-description: "Plan, source, make, adapt and integrate game assets across engines. Use for asset lists, provenance, sprite sheets, textures, models, rigs, sound files and production handoffs. Leave style critique, runtime-only tuning and verification-only requests to their own workflows."
+description: "Source, generate, inspect and integrate game art, models and audio; not style critique or tuning. Use for asset lists, illustrations, sprite sheets, textures, rigs, sound files, credits and production handoffs in any engine, together with the tool that makes them."
 ---
 
 # Game Asset Production
@@ -19,7 +19,8 @@ Deliver the asset in the form the game needs. Keep the user's style, engine vers
 2. **Define the delivery.** Match the consumer's units, size, orientation, timing, naming, dependencies and performance limits. Record what must stay identical across the family and what can vary. Choose the relevant [media checks](references/media-checks.md) before committing to a format. Keep editable masters separate from derived game files. Follow the project's import and version control conventions.
 3. **Choose a permitted source.** Respect required providers, quality criteria and local-only or procedural constraints. Check evidence for the intended modification, distribution and credits, including bundled dependencies. Flag unknown terms and keep affected material out of unauthorized use. Continue with a permitted alternative when it meets the brief. Preserve originals and keep any substitute clearly identified. Inspect unfamiliar packs before importing. Exclude unrelated scripts and plugins, and keep untrusted code out of the working project.
 4. **Make and inspect a representative piece.** Use the available specialist or local tools. For external work establish transfer and spending authority separately, including what may leave the project. A key or sample file grants neither. Keep secrets private. Save accepted job IDs and checkpoints immediately. Reconcile an uncertain submission before any replacement. Follow the [recovery steps](references/production-record.md#resume-without-duplicating-work) and the provider's actual capabilities.
-5. **Fit before multiplying.** Compare with the accepted reference and adjoining pieces at play scale. Inspect each consequential intermediate before a dependent operation such as rigging. For project work, try the first piece in the active scene before expanding. Correct the source or import setting causing the problem, rebuild affected derivatives and finish the requested set. Preserve good variants and pending work when direction changes.
+5. **Fit before multiplying.** Compare with the accepted reference and adjoining pieces at play scale. Inspect each consequential intermediate before a dependent operation such as rigging. For project work, try the first piece in the active scene before expanding. When the user's taste decides the result, show that piece early and continue independent work. Correct the source or import setting causing the problem, rebuild affected derivatives and finish the requested set. Preserve good variants and pending work when direction changes.
+6. **Accept each piece on its own.** Open every generated or edited image at full size and check it against the [image review](references/media-checks.md#illustrations-portraits-and-generated-images). A contact sheet shows whether the set belongs together. It cannot approve a single picture.
 
 ## Prove the handoff
 

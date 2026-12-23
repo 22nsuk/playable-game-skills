@@ -10,7 +10,7 @@ Apply the full list for a release or a complete game. For a narrow change select
 - Pointer release, cancel, and blur cannot leave a control stuck down.
 - Safe areas respected; touch targets reachable and separated.
 - Page scroll does not steal gameplay input.
-- Orientation change and resize preserve canvas and HUD.
+- Orientation change and resize preserve canvas and HUD. Check short landscape phones as well as portrait. A layout rule based on width alone can give them the portrait layout.
 - DPR and frame time acceptable on the mobile tier.
 - Desktop input still works unless it was intentionally removed.
 
@@ -38,7 +38,7 @@ Apply the loop cases in `game-qa` against the adopted design. For release-ready 
 
 ## Performance evidence
 
-When draw calls, asset counts, shaders, shadows, or post-processing changed: renderer calls, triangles, geometries, textures; FPS or frame time where available; DPR cap and post/shadow settings; physics engine, timestep, body and collider counts, active sensors, CCD bodies when physics changed. Measure during active gameplay, not the idle view, and compare before/after when performance work was the request.
+When draw calls, asset counts, shaders, shadows, or post-processing changed: renderer calls, triangles, geometries, textures; FPS or frame time where available; DPR cap and post/shadow settings; physics engine, timestep, body and collider counts, active sensors, CCD bodies when physics changed. Measure during active gameplay, not the idle view, and compare before/after when performance work was the request. Alternate the two builds as described in `game-qa/references/runtime-evidence.md`. After a changed selection or mode, check that shaders, buffers and textures for it load before play starts.
 
 ## Traps
 
@@ -54,3 +54,5 @@ These are the failures that actually reach players:
 - A capture was labeled with a requested state that its hook never applied, or old inspector reports were reused as current-run evidence.
 - A premium claim with no scorecard and no renderer diagnostics.
 - A generation API key or a temporary provider URL left in client code.
+- An endlessly animated button never counts as stable, so an automated tap times out although players can press it. Check that it is visible and enabled, then send real pointer input to its center.
+- A probe that samples once per frame misses screens that open and close between samples. Assert the inputs sent and the final state instead of every intermediate screen.

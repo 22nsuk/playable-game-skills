@@ -1,6 +1,6 @@
 ---
 name: game-art-direction
-description: "Define or critique a game's visual identity across engines. Use for an art brief, style guide, gameplay screenshot critique, silhouette and palette readability, or coordinating the world, characters, HUD and effects. Leave individual asset production, isolated rendering fixes and test-only requests to their own workflows."
+description: "Define or critique a game's visual identity and readability; not single assets or render bugs. Use for an art brief, style guide, screenshot critique, silhouettes, palettes or coordinating the world, characters, HUD and effects in any engine. Leave asset production and test-only requests to their own workflows."
 ---
 
 # Game Art Direction

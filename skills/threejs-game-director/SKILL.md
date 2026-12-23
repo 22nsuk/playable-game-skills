@@ -33,9 +33,10 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | Asset: Audio | SFX, music, ambience, UI sounds, announcer and dialogue | `threejs-audio-generator` |
 
 **Phase-gated loading (do not dump every skill into context upfront):**
-- **Complete browser games / broad upgrades:** For new games or substantial redesigns, use `game-design` to establish or update the design before implementation. Preserve existing rules for other upgrades. Use `threejs-gameplay-systems` to implement the playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `game-qa` with `threejs-qa-release` for the combined verification pass. Read each skill's reference files only when that task begins.
+- **Complete browser games / broad upgrades:** For new games or substantial redesigns, use `game-design` to establish or update the design before implementation. Load it too when an upgrade changes rules or difficulty, or adds a tutorial or story. Preserve all other existing rules. Use `threejs-gameplay-systems` to implement the playable loop (start authorized 3D/image/audio jobs early when external assets are in scope). Load `threejs-aaa-graphics-builder` at Phase 2, `threejs-aaa-vfx-builder` when combat/ability/impact/environmental VFX enter scope, `threejs-game-ui-designer` once game state is stable, `threejs-debug-profiler` on defects or bottlenecks, and `game-qa` with `threejs-qa-release` for the combined verification pass. Read each skill's reference files only when that task begins.
 - **Narrow edits:** Load only the affected specialist(s) and exact reference row(s), preserving unrelated systems.
 - Record actual loaded resources when reporting skill use; a phase label is not a skill invocation.
+- **Long sessions:** after the context is compacted, summarized or handed over, reload this skill, `game-director` and the current phase's specialist before continuing.
 
 ## Browser production
 
