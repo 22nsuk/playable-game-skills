@@ -14,7 +14,7 @@ CLI = ROOT / "scripts/evaluate_gameplay.py"
 FERRY = ROOT / "skills/godot4-gdscript/assets/night-ferry"
 
 
-class GameplayTests(unittest.TestCase):
+class EvaluatorCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="play trial ")
         self.addCleanup(temp.cleanup)
@@ -39,6 +39,8 @@ class GameplayTests(unittest.TestCase):
             self.assertIn(status.upper() + " " + check["id"], output)
         return out / plan["runId"]
 
+
+class GameplayTests(EvaluatorCase):
     def test_tasks_and_unavailable_runtime(self):
         tasks = json.loads(self.evaluate("--prompts"))
         self.assertEqual(set(tasks), {"night-ferry", "relay", "flame-dodge"})
@@ -107,24 +109,49 @@ class GameplayTests(unittest.TestCase):
         self.assertIn("north lanterns=3 boat=(6, 2)", log)
         self.assertIn("All lanterns must unlock the port via south", log)
 
-    @unittest.skipUnless(os.environ.get("GAMEPLAY_WEB") == "1", "opt in to npm ci and Chromium")
-    def test_release_and_regressions(self):
-        game = self.root / "relay"
+
+@unittest.skipUnless(os.environ.get("GAMEPLAY_WEB") == "1", "opt in to npm ci and Chromium")
+class RelayTests(EvaluatorCase):
+    """Each method is a separate CI job. List new methods in the web-gameplay matrix."""
+
+    def setUp(self):
+        super().setUp()
+        self.game = self.root / "relay"
+        self.npm = shutil.which("npm")
         create = ROOT / "skills/threejs-gameplay-systems/scripts/create_threejs_game.py"
-        subprocess.run([sys.executable, "-B", create, game], check=True)
-        npm = shutil.which("npm")
-        subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-                       cwd=game, check=True, timeout=120)
+        subprocess.run([sys.executable, "-B", create, self.game], check=True)
+        subprocess.run([self.npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                       cwd=self.game, check=True, timeout=120)
 
-        def build_and_play(name, status):
-            subprocess.run([npm, "run", "build"], cwd=game, check=True, timeout=90)
-            return self.replay("relay", game / "dist", name, status)
+    def build(self):
+        subprocess.run([self.npm, "run", "build"], cwd=self.game, check=True, timeout=90)
+        return self.game / "dist"
 
-        healthy = build_and_play("healthy", "pass")
+    def reject(self, *cases):
+        for name, path, before, after, message in cases:
+            with self.subTest(name=name):
+                script = self.game / "src" / path
+                original = script.read_text(encoding="utf-8")
+                self.assertIn(before, original)
+                script.write_text(original.replace(before, after), encoding="utf-8")
+                try:
+                    folder = self.replay("relay", self.build(), name, "fail")
+                    for mode in ("keyboard", "touch"):
+                        log = (folder / f"relay-{mode}/play.log").read_text(encoding="utf-8")
+                        self.assertIn(message, log)
+                finally:
+                    script.write_text(original, encoding="utf-8")
+
+    def test_release(self):
+        healthy = self.replay("relay", self.build(), "healthy", "pass")
         for mode in ("keyboard", "touch"):
             path = healthy / f"relay-{mode}"
             self.assertNotEqual((path / "penultimate.png").read_bytes(), (path / "finish.png").read_bytes())
+        self.reject(("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "",
+                     "Relay tuning panel exposed"))
 
+    def test_score_painting(self):
+        release = self.build()
         # Same release and score text. Change only how Chromium paints the digit.
         # The digit sits outside the narrow strong. Its overflow clips the digit
         # only when strong itself establishes the absolute containing block.
@@ -140,7 +167,7 @@ class GameplayTests(unittest.TestCase):
             ("clipped-score", absolute_score + ".hud-metric:first-child strong { position: relative }", "fail"),
         ):
             with self.subTest(name=name):
-                dist = shutil.copytree(game / "dist", self.root / f"build-{name}")
+                dist = shutil.copytree(release, self.root / f"build-{name}")
                 index = dist / "index.html"
                 html = index.read_text(encoding="utf-8")
                 self.assertIn("</head>", html)
@@ -152,14 +179,19 @@ class GameplayTests(unittest.TestCase):
                         log = (folder / f"relay-{mode}/play.log").read_text(encoding="utf-8")
                         self.assertIn("Starting score", log)
 
-        for name, path, before, after, message in (
-            ("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "", "Relay tuning panel exposed"),
+    def test_completion(self):
+        self.reject(
             ("late", "game/Game.ts", "this.score >= this.pickups.length",
              "this.score > this.pickups.length", "Completion must match"),
             # Custom hints are legal. Only the seventh pickup shows completion too soon.
             ("early", "systems/Hud.ts", "complete ? 'Relay grid online' : 'Collect relays'",
              "complete || score === 7 ? 'Relay grid online' : score ? 'Keep going' : 'Collect relays'",
              "Early completion HUD at pickup 7"),
+            ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
+        )
+
+    def test_clock_and_score(self):
+        self.reject(
             ("early-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
              "if (this.score < 7) this.elapsed += delta;", "Clock did not advance from score 7 to 8"),
             ("stalled-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
@@ -170,17 +202,4 @@ class GameplayTests(unittest.TestCase):
             ("hidden-score", "systems/Hud.ts", "this.setText(this.scoreValue,",
              "this.scoreValue.style.opacity = score === 7 ? '0' : '1'; this.setText(this.scoreValue,",
              "Visible score at pickup 7"),
-            ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
-        ):
-            with self.subTest(name=name):
-                script = game / "src" / path
-                original = script.read_text(encoding="utf-8")
-                self.assertIn(before, original)
-                script.write_text(original.replace(before, after), encoding="utf-8")
-                try:
-                    folder = build_and_play(name, "fail")
-                    for mode in ("keyboard", "touch"):
-                        log = (folder / f"relay-{mode}/play.log").read_text(encoding="utf-8")
-                        self.assertIn(message, log)
-                finally:
-                    script.write_text(original, encoding="utf-8")
+        )
