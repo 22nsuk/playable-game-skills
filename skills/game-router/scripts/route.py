@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Recommend a workflow without inspecting the workspace. Resolve ambiguous project
-selection first. Standalone design needs no engine or runtime."""
+selection first. Standalone design and art direction need no engine or runtime."""
 
 import argparse
 import json
 
 
+SHARED_SPECIALISTS = {"art": "game-art-direction", "feel": "game-feel"}
+WEB_DEFAULTS = {"art": "graphics", "feel": "gameplay"}
 WEB_SPECIALISTS = {
     "gameplay": "threejs-gameplay-systems",
     "graphics": "threejs-aaa-graphics-builder",
@@ -23,6 +25,8 @@ def recommend(intent, engine, runtime, focus):
         return intent, []
     if intent == "design":
         return "design", ["game-design"]
+    if intent == "art":
+        return "art", ["game-art-direction"]
     project = runtime in ("native", "headless") or engine not in ("unknown", "threejs", "three.js")
     if not project and (engine == "unknown" or runtime == "unknown"):
         return "resolve", []
@@ -40,17 +44,18 @@ def recommend(intent, engine, runtime, focus):
         if project:
             return "project", ["game-director"]
         return "director", ["game-director", "threejs-game-director"]
-    skills = ["game-feel"] if "feel" in focus else []
+    shared = [key for key in SHARED_SPECIALISTS if key in focus]
+    skills = [SHARED_SPECIALISTS[key] for key in shared]
     route = "project"
     if godot:
         route = "godot"
         skills.append("godot4-gdscript")
     elif not project and focus:
         route = "focused"
-        web = [WEB_SPECIALISTS[key] for key in dict.fromkeys(focus) if key in WEB_SPECIALISTS]
-        if not web and "feel" in focus:
-            web.append(WEB_SPECIALISTS["gameplay"])
-        skills.extend(web)
+        web = [key for key in dict.fromkeys(focus) if key in WEB_SPECIALISTS]
+        if not web:
+            web = [WEB_DEFAULTS[key] for key in shared]
+        skills.extend(WEB_SPECIALISTS[key] for key in web)
     if "qa" in focus:
         skills.extend(skill for skill in qa if skill not in skills)
     return route, skills
@@ -59,12 +64,12 @@ def recommend(intent, engine, runtime, focus):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intent", required=True,
-                        choices=("none", "advice", "design", "build", "upgrade", "edit", "playtest", "verify"))
+                        choices=("none", "advice", "design", "art", "build", "upgrade", "edit", "playtest", "verify"))
     parser.add_argument("--engine", default="unknown", type=lambda value: value.strip().lower() or "unknown",
                         help="Use threejs for Three.js, godot4-gdscript for a confirmed Godot 4 GDScript "
                              "target, godot for other Godot projects, or the project's engine name.")
     parser.add_argument("--runtime", default="unknown", choices=("web", "native", "headless", "unknown"))
-    parser.add_argument("--focus", nargs="+", choices=["feel", *WEB_SPECIALISTS, "qa"], default=[],
+    parser.add_argument("--focus", nargs="+", choices=[*SHARED_SPECIALISTS, *WEB_SPECIALISTS, "qa"], default=[],
                         help="Specialties for a focused edit in task order.")
     args = parser.parse_args()
     if args.focus and args.intent != "edit":

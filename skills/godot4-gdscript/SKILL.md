@@ -31,6 +31,8 @@ For continuous input, jumping, camera-relative control or collision work, load t
 - For physics-driven characters use the appropriate CharacterBody2D or CharacterBody3D, update velocity in units per second in `_physics_process` and call `move_and_slide()` once per tick. Apply delta to acceleration. Inspect collision shapes, layers and masks. Use Area2D or Area3D for triggers. Check camera framing, lighting and depth on the target renderer for 3D.
 - Match the project's typing and lifecycle conventions. Resolve node paths against the instantiated scene. Wait for readiness before reading children. Avoid duplicate signal connections or retained timers on restart. Keep imported assets and their references synchronized. Check the matching minor version's API before introducing newer nodes or features.
 
+For art direction, apply the adopted palette and shape distinctions in the active scene. In 2D check sprite scale, filtering, draw order and Control overlays at the actual window stretch. In 3D check silhouettes, materials and lighting through the gameplay camera with effects enabled. Inspect the next choice in a second view or state. Keep visual changes separate from collision shapes and game state.
+
 ## Verify and hand off
 
 Use [verification](references/verification.md) for commands, runtime boundaries and the evidence handoff. Report the game root, exact Godot version, launch command, controls, changed behavior, observed transitions and remaining risks. For narrow work report the relevant subset. Keep headless logic, rendered development play and exported releases separate. If a target is unavailable, give the next command or manual step and mark the missing check NOT RUN.

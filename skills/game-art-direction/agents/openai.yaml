@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Art Direction"
+  short_description: "Shape visual identity and readability in play"
+  default_prompt: "Use $game-art-direction to define a consistent visual style and check what players can read in a gameplay scene."

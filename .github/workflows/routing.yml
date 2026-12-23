@@ -40,8 +40,8 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Compare Relay HUD visibility with Chromium pixels
-        run: node --test scripts/tests/relay-hud.mjs
+      - name: Check the local frame viewer and Relay HUD in Chromium
+        run: node --test scripts/tests/art-frames.mjs scripts/tests/relay-hud.mjs
       - name: Replay the production build and negative controls
         env:
           GAMEPLAY_WEB: '1'

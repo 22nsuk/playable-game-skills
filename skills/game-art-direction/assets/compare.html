@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Play frames · Art direction</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #141619; color: #f7f6ef }
+  body { margin: 0 auto; padding: clamp(16px, 3vw, 52px); max-width: 2000px }
+  header, nav, label, figcaption { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap }
+  header, figcaption { justify-content: space-between }
+  h1 { font-size: clamp(1.75rem, 4vw, 3rem); letter-spacing: -.04em; margin: 0 }
+  label { gap: .5rem; cursor: pointer }
+  input { max-width: 100%; accent-color: #abedc5 }
+  input[type=checkbox] { width: 1.1rem; height: 1.1rem }
+  input::file-selector-button { border: 0; border-radius: 4px; padding: .65rem 1rem; margin-right: .6rem; background: #abedc5; color: #10251b; font-weight: bold; cursor: pointer }
+  p, output { color: #c0c6ca }
+  main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 2rem }
+  figure { margin: 0; min-width: 0; border-top: 1px solid #45484b }
+  figcaption { padding: 1rem 0; font: bold .9rem ui-monospace, monospace }
+  .view { display: grid; height: 57vh; overflow: auto; background: #0c0d10 }
+  .view:empty::before { content: "Select a gameplay capture"; place-self: center; color: #a5acb2 }
+  img { display: block; place-self: center; max-width: 100%; max-height: 57vh }
+  body:has(#actual:checked) img { max-width: none; max-height: none; place-self: start }
+  body:has(#gray:checked) img { filter: grayscale(1) }
+  #warning { color: #ffd09a }
+  @media (max-width: 760px) {
+    main { grid-template-columns: minmax(0, 1fr) }
+    .view { height: 35vh }
+    img { max-height: 35vh }
+  }
+</style>
+<header>
+  <h1>Play frames</h1>
+  <nav aria-label="View both frames">
+    <label><input type="checkbox" id="actual">Original size</label>
+    <label><input type="checkbox" id="gray">Grayscale</label>
+  </nav>
+</header>
+<p>Match the decision, camera and viewport. Choose local PNG, JPEG or WebP files. Images stay in this tab.</p>
+<main>
+  <figure>
+    <figcaption><label>A <input type="file" accept="image/png,image/jpeg,image/webp"></label><output></output></figcaption>
+    <div class="view" tabindex="0" aria-label="Frame A"></div>
+  </figure>
+  <figure>
+    <figcaption><label>B <input type="file" accept="image/png,image/jpeg,image/webp"></label><output></output></figcaption>
+    <div class="view" tabindex="0" aria-label="Frame B"></div>
+  </figure>
+</main>
+<p role="status" id="warning"></p>
+<p>What draws your eye first? Can you distinguish the choices without color? Return to full color and check the next action in play.</p>
+<script>
+  const frames = [...document.querySelectorAll('figure')];
+  const warning = document.querySelector('#warning');
+  for (const [index, frame] of frames.entries()) {
+    const input = frame.querySelector('input');
+    const view = frame.querySelector('.view');
+    const info = frame.querySelector('output');
+    input.onchange = async () => {
+      const file = input.files[0];
+      view.replaceChildren();
+      info.textContent = warning.textContent = '';
+      if (!file) return;
+      const image = new Image();
+      image.alt = view.getAttribute('aria-label');
+      image.src = URL.createObjectURL(file);
+      try {
+        await image.decode();
+        if (input.files[0] !== file) return;
+        view.replaceChildren(image);
+        view.scrollTo(0, 0);
+        info.textContent = image.naturalWidth + ' × ' + image.naturalHeight;
+        const other = frames[1 - index].querySelector('output').textContent;
+        if (other && other !== info.textContent) {
+          warning.textContent = 'Dimensions differ. Check the original framing before comparing scale.';
+        }
+      } catch {
+        if (input.files[0] === file) info.textContent = 'Cannot read this image';
+      } finally {
+        URL.revokeObjectURL(image.src);
+      }
+    };
+  }
+</script>
+</html>
