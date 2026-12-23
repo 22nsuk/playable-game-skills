@@ -28,6 +28,8 @@ Glow does not make primitives look AAA. Build authored forms first, then materia
 
 ## Workflow
 
+For visual identity work, follow the current art brief. Use `game-art-direction` when available if the direction still needs deciding. Check the subject against the actual background after tone mapping with the HUD and effects present. Keep the scorecard and renderer checks below for premium claims.
+
 1. Capture or inspect active-play screenshots on the target viewports when a playable scene exists.
 2. For an existing game, score the affected views and pick the weakest surfaces. For a new game, establish art direction, camera scale, material roles, and the hero target first; do not invent a before screenshot.
 3. Add the graphics architecture the game is missing: material library, procedural textures and decals, model factories, world prop kit, render pipeline, diagnostics.

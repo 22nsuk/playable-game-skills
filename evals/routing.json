@@ -466,5 +466,89 @@
     "prompt": "Why does hitstop make a heavy attack feel stronger? Explain only.",
     "input": {"intent": "advice", "engine": "unknown", "runtime": "unknown"},
     "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r79", "kind": "should",
+    "prompt": "엔진은 아직 미정이야. 비 오는 밤의 우편 배달 게임에 쓸 색과 형태, 조명과 UI의 아트 디렉션만 제안해 줘.",
+    "input": {"intent": "art"},
+    "expected": {"intent": "art", "route": "art", "skills": ["game-art-direction"]}
+  },
+  {
+    "id": "r80", "kind": "should",
+    "prompt": "Critique the visual hierarchy in these two gameplay screenshots. Give me a style guide for the next area. No changes or playtest.",
+    "input": {"intent": "art"},
+    "expected": {"intent": "art", "route": "art", "skills": ["game-art-direction"]}
+  },
+  {
+    "id": "r81", "kind": "should",
+    "prompt": "Godot 4 GDScript 데스크톱 퍼즐에서 배와 암초가 섞여 보여. 기존 판화 스타일을 유지하면서 실루엣이 구별되게 수정해 줘.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "runtime": "native", "focus": ["art"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["game-art-direction", "godot4-gdscript"]}
+  },
+  {
+    "id": "r82", "kind": "should",
+    "prompt": "Unify the art direction of just the forest encounter in our Three.js browser game. Keep all mechanics.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["art"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-art-direction", "threejs-aaa-graphics-builder"]}
+  },
+  {
+    "id": "r83", "kind": "combo",
+    "prompt": "Three.js 웹 게임에서 항구의 배경 재질과 HUD를 차례로 같은 해도 스타일로 맞춘 뒤 직접 플레이해서 확인해 줘.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["art", "graphics", "ui", "qa"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-art-direction", "threejs-aaa-graphics-builder", "threejs-game-ui-designer", "game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r84", "kind": "combo",
+    "prompt": "In our Unity iOS game, distinguish loot from hazards through silhouettes, then tune pickup response timing. Keep the rest intact.",
+    "input": {"intent": "edit", "engine": "unity", "runtime": "native", "focus": ["art", "feel"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-art-direction", "game-feel"]}
+  },
+  {
+    "id": "r85", "kind": "combo",
+    "prompt": "Make only the HUD icons in our Three.js browser game follow the world's carved wood visual language. Use the existing icons.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["art", "ui"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-art-direction", "threejs-game-ui-designer"]}
+  },
+  {
+    "id": "r86", "kind": "combo",
+    "prompt": "Godot 4 GDScript 웹 내보내기에서 캐릭터와 배경의 명도 위계를 고쳐 주고 플레이테스트도 해 줘.",
+    "input": {"intent": "edit", "engine": "godot4-gdscript", "runtime": "web", "focus": ["art", "qa"]},
+    "expected": {"intent": "edit", "route": "godot", "skills": ["game-art-direction", "godot4-gdscript", "game-qa"]}
+  },
+  {
+    "id": "r87", "kind": "near-miss",
+    "prompt": "Set the roughness on the brass gate to 0.6 in our Three.js browser game. No other changes.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["graphics"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["threejs-aaa-graphics-builder"]}
+  },
+  {
+    "id": "r88", "kind": "near-miss",
+    "prompt": "Verify the supplied screenshots against our approved visual acceptance criteria for the Three.js web release. Report pass or fail only.",
+    "input": {"intent": "verify", "engine": "threejs", "runtime": "web"},
+    "expected": {"intent": "verify", "route": "qa", "skills": ["game-qa", "threejs-qa-release"]}
+  },
+  {
+    "id": "r89", "kind": "near-miss",
+    "prompt": "게임에서 실루엣을 사용하면 왜 적을 빨리 구분할 수 있는지 원리만 설명해 줘.",
+    "input": {"intent": "advice"},
+    "expected": {"intent": "advice", "route": "advice", "skills": []}
+  },
+  {
+    "id": "r90", "kind": "near-miss",
+    "prompt": "Two games live here, both Godot 4 GDScript. Revise the art direction of one game's tavern scene. I haven't said which game.",
+    "input": null,
+    "expected": {"intent": "edit", "route": "resolve", "skills": []}
+  },
+  {
+    "id": "r91", "kind": "none",
+    "prompt": "판타지 게임풍 책 표지 일러스트의 색감만 비평해 줘. 게임 프로젝트는 없어.",
+    "input": {"intent": "none"},
+    "expected": {"intent": "none", "route": "none", "skills": []}
+  },
+  {
+    "id": "r92", "kind": "combo",
+    "prompt": "Update the silhouette language for allies and opponents and improve hit timing in the same Three.js web encounter. Keep the rest of the game unchanged.",
+    "input": {"intent": "edit", "engine": "threejs", "runtime": "web", "focus": ["art", "feel"]},
+    "expected": {"intent": "edit", "route": "focused", "skills": ["game-art-direction", "game-feel", "threejs-aaa-graphics-builder", "threejs-gameplay-systems"]}
   }
 ]

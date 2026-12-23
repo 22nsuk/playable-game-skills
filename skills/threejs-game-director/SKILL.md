@@ -20,6 +20,7 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | Phase | Owns | Skill |
 | --- | --- | --- |
 | Design | Brief, rules, loop contract, level plan and acceptance criteria | `game-design` |
+| Art direction | Identity, silhouettes, visual hierarchy and a representative gameplay view | `game-art-direction` |
 | 1. Loop & feel | Playable loop, levels, entities, input, camera, physics and feedback | `threejs-gameplay-systems` with `game-feel` for response tuning |
 | 2. World & look | Hero/world models, PBR material kits, lighting, surface shaders, budgets, scorecard | `threejs-aaa-graphics-builder` |
 | 3. Signature VFX | Combat/ability/weapon/explosion/shield VFX, soft particles, trails, optical impact post | `threejs-aaa-vfx-builder` |
@@ -37,7 +38,7 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 
 ## Browser production
 
-Set camera scale, art direction and hero readability before expansion. Launch authorized asset jobs alongside independent gameplay work. Inspect concepts and generated model previews before dependent generation or rigging. Play a representative scene with real assets before multiplying levels, waves or enemy variants. Track job IDs and recovery paths in `artifacts/game-progress.md` for substantial work. Preserve completed assets and reconcile superseded requests before spending again.
+For a new look or a visual hierarchy problem, use `game-art-direction` once. Reuse the shared visual brief if already present. Establish camera scale and hero readability before expansion. Launch authorized asset jobs alongside independent gameplay work. Inspect concepts and generated model previews before dependent generation or rigging. Play a representative scene with real assets before multiplying levels, waves or enemy variants. Track job IDs and recovery paths in `artifacts/game-progress.md` for substantial work. Preserve completed assets and reconcile superseded requests before spending again.
 
 Compare changes at matching camera scale and game state. Replay with the other supported input or viewport and check the layout during play. Keep development, production and any native host evidence separate.
 

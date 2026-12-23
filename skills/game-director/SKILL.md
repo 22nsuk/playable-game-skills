@@ -32,6 +32,8 @@ Inspect the project's own acceptance tests and launch instructions. Identify whi
 2. **New game or substantial redesign.** Use `game-design` for the brief, core loop and level, encounter or board plan. Reuse approved rules. Build a representative playable scene with the intended input, camera scale, feedback and art direction. Play this first version before expanding content. It becomes the comparison point. Finish the requested game beyond that scene.
 3. **Both.** Turn each required outcome and preserved behavior into a concrete check. Record the target, starting state, player action, expected change, perceptible cue and next legal action. Include rejection, continuation or retry where designed. Keep untimed and open-ended games free of invented timers, losses or scores. For hybrids cover each cadence and control handoff.
 
+For new games and changes to visual identity or scene readability, use `game-art-direction` before expanding the asset set. Translate the player's next decision into a visual hierarchy, a distinctive motif and a rule for separating important roles. Carry the same brief into the engine, UI and asset work. On ports preserve the adopted identity and check it at the destination scale. Keep the comparison in the play pass below.
+
 ## Play, improve and replay
 
 Follow this loop until the agreed outcome is demonstrated or a real constraint stops progress. For repeatable checks, failed attempts or a handoff use the [play record and examples](references/play-record.md).
