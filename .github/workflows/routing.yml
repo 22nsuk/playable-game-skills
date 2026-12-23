@@ -33,6 +33,10 @@ jobs:
   web-gameplay:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [release, score_painting, completion, clock_and_score]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -42,11 +46,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Check the local frame viewer and Relay HUD in Chromium
+        if: matrix.test == 'release'
         run: node --test scripts/tests/art-frames.mjs scripts/tests/relay-hud.mjs
       - name: Replay the production build and negative controls
         env:
           GAMEPLAY_WEB: '1'
-        run: python3 -B -m unittest -v scripts.tests.test_gameplay.GameplayTests.test_release_and_regressions
+        run: python3 -B -m unittest -v scripts.tests.test_gameplay.RelayTests.test_${{ matrix.test }}
 
   godot:
     runs-on: ubuntu-24.04
