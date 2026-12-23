@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Asset Production"
+  short_description: "Prepare and verify game assets across engines"
+  default_prompt: "Use $game-asset-production to prepare the required game assets, track their sources and check them in play."

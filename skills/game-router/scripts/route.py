@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Recommend a workflow without inspecting the workspace. Resolve ambiguous project
-selection first. Standalone design and art direction need no engine or runtime."""
+selection first. Standalone deliverables need no engine or runtime."""
 
 import argparse
 import json
 
 
-SHARED_SPECIALISTS = {"art": "game-art-direction", "feel": "game-feel"}
-WEB_DEFAULTS = {"art": "graphics", "feel": "gameplay"}
+STANDALONE = {"design": "game-design", "art": "game-art-direction", "assets": "game-asset-production"}
+SHARED_SPECIALISTS = {"art": STANDALONE["art"], "assets": STANDALONE["assets"], "feel": "game-feel"}
+WEB_DEFAULTS = {"art": "graphics", "assets": "graphics", "feel": "gameplay"}
 WEB_SPECIALISTS = {
     "gameplay": "threejs-gameplay-systems",
     "graphics": "threejs-aaa-graphics-builder",
@@ -23,10 +24,8 @@ WEB_SPECIALISTS = {
 def recommend(intent, engine, runtime, focus):
     if intent in ("none", "advice"):
         return intent, []
-    if intent == "design":
-        return "design", ["game-design"]
-    if intent == "art":
-        return "art", ["game-art-direction"]
+    if intent in STANDALONE:
+        return intent, [STANDALONE[intent]]
     project = runtime in ("native", "headless") or engine not in ("unknown", "threejs", "three.js")
     if not project and (engine == "unknown" or runtime == "unknown"):
         return "resolve", []
@@ -52,10 +51,10 @@ def recommend(intent, engine, runtime, focus):
         skills.append("godot4-gdscript")
     elif not project and focus:
         route = "focused"
-        web = [key for key in dict.fromkeys(focus) if key in WEB_SPECIALISTS]
+        web = [key for key in focus if key in WEB_SPECIALISTS]
         if not web:
             web = [WEB_DEFAULTS[key] for key in shared]
-        skills.extend(WEB_SPECIALISTS[key] for key in web)
+        skills.extend(WEB_SPECIALISTS[key] for key in dict.fromkeys(web))
     if "qa" in focus:
         skills.extend(skill for skill in qa if skill not in skills)
     return route, skills
@@ -64,7 +63,7 @@ def recommend(intent, engine, runtime, focus):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intent", required=True,
-                        choices=("none", "advice", "design", "art", "build", "upgrade", "edit", "playtest", "verify"))
+                        choices=("none", "advice", *STANDALONE, "build", "upgrade", "edit", "playtest", "verify"))
     parser.add_argument("--engine", default="unknown", type=lambda value: value.strip().lower() or "unknown",
                         help="Use threejs for Three.js, godot4-gdscript for a confirmed Godot 4 GDScript "
                              "target, godot for other Godot projects, or the project's engine name.")
