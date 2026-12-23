@@ -134,6 +134,45 @@ test('Relay HUD visibility agrees with painted digits at overflow edges', async 
     });
   }
 
+  // Keep the text directly inside the clipping box. An extra child element
+  // would test the observer's ancestor clipping instead of the label's own clip.
+  for (const [name, indent, margin, rule, visible] of [
+    ['content edge excludes padding', -28, 'content-box', '', false],
+    ['padding edge includes padding', -28, 'padding-box', '', true],
+    ['small offset from content', -28, 'content-box 4px', '', false],
+    ['expanded content edge', -28, '32px content-box', '', true],
+    ['right padding with scaled content edge', 72, 'content-box', 'transform: scale(1.5)', false],
+    ['right padding with scaled offset', 72, 'content-box 2em', 'transform: scale(1.5)', true],
+    ['padding edge excludes border', -60, 'padding-box', '', false],
+    ['border edge includes border', -60, 'border-box', '', true],
+    ['expanded border edge', 152, 'border-box 32px', '', true],
+    ['top padding beyond content', -28, 'content-box', 'writing-mode: vertical-lr', false],
+    ['bottom padding inside padding edge', 72, 'padding-box', 'writing-mode: vertical-lr', true],
+    ['bottom padding beyond content', 72, 'content-box', 'writing-mode: vertical-lr', false],
+    ['paint clips at content edge', -28, 'content-box', 'overflow: visible; contain: paint', false],
+    ['paint expands to border edge', -60, 'border-box', 'overflow: visible; contain: paint', true],
+    ['hidden overflow keeps padding', -28, 'content-box', 'overflow: hidden', true],
+    ['scroll container excludes border', -60, 'border-box 32px', 'overflow: auto', false],
+    ['one-axis clip keeps padding', -28, 'content-box', 'overflow-y: visible', true],
+    ['one-axis clip excludes border', -60, '32px', 'overflow-y: visible', false],
+  ]) {
+    await t.test(name, async () => {
+      await page.setContent(`<!doctype html>
+        <style>
+          body { margin: 0; background: black }
+          span {
+            display: block; width: 56px; height: 56px; padding: 32px 48px 48px 32px;
+            border: 36px solid transparent; transform-origin: top left;
+            color: white; font: 24px/1 sans-serif; white-space: nowrap;
+            overflow: clip; text-indent: ${indent}px; overflow-clip-margin: ${margin}; ${rule}
+          }
+        </style>
+        <span id="score-value">7</span>
+      `);
+      await checkDigit(visible);
+    });
+  }
+
   // A zoom boundary can also be an offset parent without establishing the
   // containing block. The outer clip must still apply after skipping it.
   for (const [name, rule, visible] of [

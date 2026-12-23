@@ -37,7 +37,7 @@ For Relay's score, timer and required status text, the evaluator compares text r
 
 The timer and diagnostics are sampled together after the intersection check. These rectangular bounds cannot establish that every glyph is legible. Inspect the captures separately for contrast, partial clipping, masks, overlays, rotated or skewed elements and effects that paint text through other means.
 
-Run `node --test scripts/tests/relay-hud.mjs` after installing Chromium to compare the HUD check with painted digits across layouts and scales. The tests also exercise a timer replaced on every animation frame.
+Run `node --test scripts/tests/relay-hud.mjs` after installing Chromium to compare the HUD check with painted digits across layouts and scales. The tests vary the [overflow clip margin](https://www.w3.org/TR/css-overflow-3/#propdef-overflow-clip-margin) on the label itself, including offsets from the content, padding and border edges. They also exercise a timer replaced on every animation frame.
 
 The puzzle adapter excludes top-level tests, .git and .godot from the snapshot. Use a trusted project and the matching Godot 4 editor. Editor plugins and tool scripts may run during import. The evaluator imports resources in the copy with `--headless --import` or `--headless --editor --quit` on older editors without that option. Import and rendered play use separate temporary profiles. Check `import.log` for preparation errors and `play.log` for gameplay. Preserve the stated interfaces and sample layout. An incompatible redesign needs a reviewed adapter or a separate task. The checker cannot detect dishonest diagnostics.
 

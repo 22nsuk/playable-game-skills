@@ -15,29 +15,41 @@ export async function readRelayHud(selector) {
       Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom);
   }
 
-  // Chromium clips the observed box against its ancestors. Its own text can
-  // also be clipped inside its border, or spill out of a zero-width label.
+  // Signed distances inward from the border box, in unscaled layout pixels.
+  function clipInsets(box, css, margin) {
+    // Computed CSS omits the default padding-box and can omit a zero length.
+    const parts = margin.split(' ');
+    const extra = parseFloat(parts.find(part => part.endsWith('px'))) || 0;
+    if (parts.includes('border-box')) {
+      return { left: -extra, right: -extra, top: -extra, bottom: -extra };
+    }
+    const content = parts.includes('content-box');
+    const inset = (edge, padding) => edge + (content ? parseFloat(padding) : 0) - extra;
+    return {
+      left: inset(box.clientLeft, css.paddingLeft),
+      right: inset(box.offsetWidth - box.clientLeft - box.clientWidth, css.paddingRight),
+      top: inset(box.clientTop, css.paddingTop),
+      bottom: inset(box.offsetHeight - box.clientTop - box.clientHeight, css.paddingBottom),
+    };
+  }
+
   function clipContents(text, box, bounds, css) {
     const paint = css.contentVisibility === 'auto' || /\b(paint|strict|content)\b/.test(css.contain);
-    function margin(overflow) {
-      if (overflow === 'visible' && !paint) return Infinity;
-      if (overflow === 'clip' || overflow === 'visible') return parseFloat(css.overflowClipMargin) || 0;
-      return 0; // Scroll containers clip at the inner edge even with a clip margin.
-    }
-
-    const x = margin(css.overflowX);
-    const y = margin(css.overflowY);
-    if (Number.isFinite(x)) {
+    const x = paint || css.overflowX !== 'visible';
+    const y = paint || css.overflowY !== 'visible';
+    if (!x && !y) return;
+    // In Chromium single-axis clips and scroll containers keep the client edge.
+    const useMargin = x && y && [css.overflowX, css.overflowY].every(v => v === 'visible' || v === 'clip');
+    const edges = clipInsets(box, css, useMargin ? css.overflowClipMargin : '0px');
+    if (x) {
       const scale = box.offsetWidth ? bounds.width / box.offsetWidth : 1;
-      const left = bounds.left + box.clientLeft * scale;
-      text.left = Math.max(text.left, left - x * scale);
-      text.right = Math.min(text.right, left + (box.clientWidth + x) * scale);
+      text.left = Math.max(text.left, bounds.left + edges.left * scale);
+      text.right = Math.min(text.right, bounds.right - edges.right * scale);
     }
-    if (Number.isFinite(y)) {
+    if (y) {
       const scale = box.offsetHeight ? bounds.height / box.offsetHeight : 1;
-      const top = bounds.top + box.clientTop * scale;
-      text.top = Math.max(text.top, top - y * scale);
-      text.bottom = Math.min(text.bottom, top + (box.clientHeight + y) * scale);
+      text.top = Math.max(text.top, bounds.top + edges.top * scale);
+      text.bottom = Math.min(text.bottom, bounds.bottom - edges.bottom * scale);
     }
   }
 
