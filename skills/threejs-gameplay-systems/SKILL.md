@@ -41,7 +41,7 @@ For keyboard/UI routing, follow Access and comfort in `threejs-game-ui-designer/
 2. Keep small ownership boundaries: `core`, `game`, `entities`, `systems`, `assets`, `ui`, `tests`.
 3. Implement in playable increments — input, rules/state, applicable entities/collision, feedback, HUD and audio hooks, diagnostics — so something is playable at every step.
    Establish one representative playable encounter, board, or activity at the intended camera scale with actual assets and feedback before expanding content. Enemy, reward, and prop variety should serve the genre's decisions, not a universal asset quota.
-4. Tune feel for the primary verb: movement and impact for action games; selection, preview, placement, resolution, and readable transitions for decision-based games. Add physics, timers, or restart systems only when the rules need them.
+4. For response tuning use `game-feel` with the local Three.js reference. Compare input, state, visible feedback and the next action for movement or impact, selection or placement. Try a miss, rejection or cancellation. Add physics, timers or restart systems only when the rules need them.
 5. Keep hot paths allocation-light and update order explicit.
 6. Route all gameplay randomness through the scaffold's seeded RNG so deterministic test hooks keep working. In discrete-action games, keep authoritative rules independent of rendering and animation; define action acceptance and commit order, and test state transitions without a GPU as well as through real input.
 

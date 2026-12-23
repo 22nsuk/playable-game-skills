@@ -98,6 +98,7 @@ class GameplayTests(unittest.TestCase):
         candidate.write_text("invalid candidate test")
         both = self.replay("night-ferry", game, "both", "pass") / "night-ferry"
         self.assertNotEqual((both / "fork.png").read_bytes(), (both / "play.png").read_bytes())
+        self.assertNotEqual((both / "fork.png").read_bytes(), (both / "blocked.png").read_bytes())
         self.assertEqual(candidate.read_text(), "invalid candidate test")
         rules = game / "voyage.gd"
         rules.write_text(rules.read_text().replace("REEFS := [", "REEFS := [Vector2i(2, 3), "))
@@ -119,7 +120,38 @@ class GameplayTests(unittest.TestCase):
             subprocess.run([npm, "run", "build"], cwd=game, check=True, timeout=90)
             return self.replay("relay", game / "dist", name, status)
 
-        build_and_play("healthy", "pass")
+        healthy = build_and_play("healthy", "pass")
+        for mode in ("keyboard", "touch"):
+            path = healthy / f"relay-{mode}"
+            self.assertNotEqual((path / "penultimate.png").read_bytes(), (path / "finish.png").read_bytes())
+
+        # Same release and score text. Change only how Chromium paints the digit.
+        # The digit sits outside the narrow strong. Its overflow clips the digit
+        # only when strong itself establishes the absolute containing block.
+        absolute_score = """
+            .hud-metric:first-child { position: relative }
+            .hud-metric:first-child strong { width: 24px; overflow: hidden }
+            #score-value { position: absolute; left: 44px; top: 24px }
+        """
+        for name, css, status in (
+            ("transparent-score", "#score-value { color: transparent }", "fail"),
+            ("boxless-score", "#score-value { display: contents }", "pass"),
+            ("escaping-score", absolute_score, "pass"),
+            ("clipped-score", absolute_score + ".hud-metric:first-child strong { position: relative }", "fail"),
+        ):
+            with self.subTest(name=name):
+                dist = shutil.copytree(game / "dist", self.root / f"build-{name}")
+                index = dist / "index.html"
+                html = index.read_text(encoding="utf-8")
+                self.assertIn("</head>", html)
+                style = f"<style>{css}</style>"
+                index.write_text(html.replace("</head>", style + "</head>"), encoding="utf-8")
+                folder = self.replay("relay", dist, name, status)
+                if status == "fail":
+                    for mode in ("keyboard", "touch"):
+                        log = (folder / f"relay-{mode}/play.log").read_text(encoding="utf-8")
+                        self.assertIn("Starting score", log)
+
         for name, path, before, after, message in (
             ("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "", "Relay tuning panel exposed"),
             ("late", "game/Game.ts", "this.score >= this.pickups.length",
@@ -135,6 +167,9 @@ class GameplayTests(unittest.TestCase):
              "Clock did not advance from score 3 to 4"),
             ("stale-timer", "systems/Hud.ts", "this.setText(this.timerValue, ",
              "this.setText(this.timerValue, !complete ? '00:00' : ", "Relay timer HUD at frame"),
+            ("hidden-score", "systems/Hud.ts", "this.setText(this.scoreValue,",
+             "this.scoreValue.style.opacity = score === 7 ? '0' : '1'; this.setText(this.scoreValue,",
+             "Visible score at pickup 7"),
             ("stale", "systems/Hud.ts", "Relay grid online", "Collect relays", "Completion HUD"),
         ):
             with self.subTest(name=name):

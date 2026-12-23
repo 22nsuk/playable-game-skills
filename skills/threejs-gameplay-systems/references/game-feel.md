@@ -1,18 +1,11 @@
-# Game Feel
+# Game Feel in Three.js
 
-Use this reference when a game "works" but does not feel good: the primary verb lands without weight, hits read as bookkeeping, pickups vanish silently. Game feel (juice) is the layer of response, contact feedback, and audio-visual sync that turns correct mechanics into satisfying ones.
+Use these Three.js implementation examples after identifying which response needs work. For cross-engine diagnosis and replay, see [Game Feel](../../game-feel/SKILL.md). When working from this reference alone, compare one accepted input and a nearby miss or cancellation, then check the next action.
 
-Game feel is state communication, not decoration. Apply effects in this order of operations; each layer depends on the one before it:
-
-1. Input latency: the primary verb must produce a visible response within ~100ms. Fix this first; no amount of juice hides a laggy control.
-2. Response curves: acceleration, easing, and overshoot on the player's own motion.
-3. Contact feedback: what happens at the moment of impact, pickup, or score (flash, squash, hitstop, shake).
-4. Camera: shake, kick, FOV punch that amplify contact without hiding the field of play.
-5. Audio-visual sync: sound fires on the same frame as the visual, with pitch/volume variance so repeats stay alive.
-
-Readability rule: feedback must clarify game state, never obscure the next decision. If shake, flash, or hitstop hides the thing the player must react to next, it is a bug, not polish. Scale every effect so the strongest events (death, explosion) are unmistakable and the weakest (pickup) stay subtle.
-
-All code below is copy-pasteable, strict-TS clean, dependency-free, and matches the scaffold (`update(delta, elapsed)`, class systems, `createSeededRandom`).
+- In the browser, compare the input event, simulation step and first frame submitted with a visible cue. Check the displayed result separately. Keep deliberate wind-up and recovery. Use the project's timing targets.
+- Try the keyboard and touch paths when supported. Release a stick during a turn, interrupt capture and start another drag. Compare neutral input with residual velocity. Check UI focus and held input across a restart.
+- Trigger presentation from the committed outcome. Separate motion of a visual child from the collider, restore the base camera before adding offsets and keep sound and visual cues aligned. Remove effects that hide the next decision.
+- Adapt the TypeScript snippets to the project's loop and settings. The scaffold uses `update(delta, elapsed)`, class systems and `createSeededRandom`. Verify the integrated result with ordinary player settings and reduced motion.
 
 ## Tween / Easing Helper
 
@@ -208,7 +201,7 @@ For big events, a brief DOM overlay can communicate impact in lightweight arcade
 
 ## VFX Choreography Coupling
 
-`game-feel.md` owns **kinesthetic timing and camera/input weight** (hitstop, trauma shake, FOV punch, squash-stretch, gamepad rumble, audio ducking). For rich multi-layered 3D effects — bone-anchored hand/muzzle anticipation, telegraph geometry, 1–3 frame bespoke anime/optical impact frames, expanding radial shockwave refraction, depth-softened particles, and cooling aftermath — emit typed gameplay events (`castStart`, `impact`, `aftermath`) and hand off the visual pipeline to `threejs-aaa-vfx-builder`:
+Use a confirmed outcome to drive the local timing, camera and audio examples below. For rich multi-layered 3D effects — bone-anchored hand/muzzle anticipation, telegraph geometry, 1–3 frame bespoke anime/optical impact frames, expanding radial shockwave refraction, depth-softened particles, and cooling aftermath — emit typed gameplay events (`castStart`, `impact`, `aftermath`) and hand off the visual pipeline to `threejs-aaa-vfx-builder`:
 
 - Pair **hitstop (60–90ms)** with `threejs-aaa-vfx-builder`'s **pre-impact hold + 1–3 frame optical impact frame** and **radial shockwave** so the freeze frames an unmistakable visual peak.
 - Drive VFX systems with the **real** render delta during impact frames/shockwaves (or a dedicated effect clock) while simulation crawls under `gameplayDelta`.
@@ -262,7 +255,7 @@ export function rumble(durationMs: number, strong = 0.6, weak = 0.3): void {
       duration: durationMs,
       strongMagnitude: strong,
       weakMagnitude: weak,
-    });
+    }).catch(() => {});
   }
 }
 ```
@@ -293,11 +286,11 @@ setDuck(value: number): void {
 }
 ```
 
-Pass `this.rng` (the seeded RNG) as the `rng` argument so pitch variance stays deterministic under test.
+Pass a dedicated seeded audio RNG as `rng`. Playing or muting a sound should leave the gameplay random sequence unchanged.
 
 ## Tuning Table
 
-Map each event to a full feedback stack. Stronger events get more layers and higher magnitudes.
+These are optional arcade examples. Choose the smallest combination that clarifies the outcome. Check the Motion Comfort policy below before adding any motion or flashes.
 
 | Event          | Feedback stack                                                                 |
 | -------------- | ------------------------------------------------------------------------------ |
@@ -306,7 +299,7 @@ Map each event to a full feedback stack. Stronger events get more layers and hig
 | Enemy killed   | hitstop 40ms + `0.3` trauma + impact flash + pitch-varied boom                 |
 | Boost / dash   | FOV punch +6° + stretch (1.15) + whoosh + light rumble                         |
 | Jump / land    | stretch on takeoff, squash (0.9) on landing + step audio + `0.2` trauma on land |
-| Explosion      | hitstop 90ms + `0.7` trauma + white overlay flash + FOV punch +8° + heavy rumble |
+| Explosion      | hitstop 90ms + `0.7` trauma + local debris + FOV punch +8° + heavy rumble |
 
 ## Anti-Patterns
 

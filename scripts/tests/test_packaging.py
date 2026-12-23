@@ -70,6 +70,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn("game-router", names)
         self.assertIn("game-director", names)
         self.assertIn("game-design", names)
+        self.assertIn("game-feel", names)
         self.assertIn("game-qa", names)
         self.assertIn("godot4-gdscript", names)
         for name in sorted(names):
@@ -78,6 +79,7 @@ class PackagingTests(unittest.TestCase):
         for relative in (
             "game-director/references/play-record.md",
             "game-design/references/genre-design.md",
+            "game-feel/references/response-tests.md",
             "game-qa/references/runtime-evidence.md",
             "game-qa/scripts/check_qa.py",
             "godot4-gdscript/references/verification.md",
@@ -120,7 +122,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(expected, set(process.stdout.splitlines()))
 
     def test_standalone_skills_validate_without_siblings(self):
-        for name in ("game-design", "game-qa", "godot4-gdscript"):
+        for name in ("game-design", "game-feel", "game-qa", "godot4-gdscript"):
             with self.subTest(skill=name), tempfile.TemporaryDirectory() as directory:
                 self.check_standalone(Path(directory), name)
 

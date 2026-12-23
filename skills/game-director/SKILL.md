@@ -36,6 +36,8 @@ Inspect the project's own acceptance tests and launch instructions. Identify whi
 
 Follow this loop until the agreed outcome is demonstrated or a real constraint stops progress. For repeatable checks, failed attempts or a handoff use the [play record and examples](references/play-record.md).
 
+When tuning the primary action or addressing sluggish controls, unclear outcomes or impact timing, apply `game-feel` within this pass. Compare the input decision, committed state, perceptible cue and return to control with a nearby alternative. Keep implementation in the selected engine workflow.
+
 1. **Observe.** Drive actual controls. Compare what the player sees or hears with the committed game state. Prioritize broken actions and lost progress, then the gap most important to the request. Name a concrete moment and what would show improvement.
 2. **Change.** Choose one plausible cause and a small coherent intervention. Predict the player-visible difference and a failure that would disprove it. Keep a recoverable working version. Preserve unrelated systems and the best verified work.
 3. **Replay.** Rebuild as needed and rerun affected project tests. Repeat the same inputs from a comparable state with the same seed, camera, device and settings where relevant. Then vary something likely to expose a regression, such as another route, legal order, input method or retry. Check that the next action still works. Use fresh evidence for affected behavior.

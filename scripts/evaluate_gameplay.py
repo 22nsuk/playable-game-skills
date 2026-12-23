@@ -133,7 +133,8 @@ def play(game, build, folder, check):
             return problem
         env = godot_env(build.parent / "player")
         cmd = [binary, "--audio-driver", "Dummy", "--path", build,
-               "--script", "res://tests/check.gd", "--", folder / "play.png", folder / "fork.png"]
+               "--script", "res://tests/check.gd", "--",
+               folder / "play.png", folder / "fork.png", folder / "blocked.png"]
         controls = "Arrow keys through blocked moves, northern and southern solutions, R and Right"
     result = dict(command=subprocess.list2cmdline(list(map(str, cmd))), input=controls,
                   log="play.log", capture="play.png")

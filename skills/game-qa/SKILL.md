@@ -21,6 +21,7 @@ Start with the accepted rules and existing tests. For each case record the start
 - **Real time.** Check responsiveness, timing, contact, progress and stalls under representative pressure. Exercise failure and retry when designed.
 - **Discrete or untimed.** Try a legal action, rejection or cancellation, duplicate input and another legal action. Check costs and resolution order. Verify idle invariance only when the rules call for it. Replay from the same starting state when determinism matters.
 - **Open-ended or hybrid.** Demonstrate a meaningful change and another available activity. Check each cadence, control handoff and persistence. Require only outcomes the game defines.
+- **Control response and feedback.** Compare a success with a nearby miss, rejection or interruption and try the next action. Check the cue against the state at each step. Verify critical cues with reduced motion and sound off when affected. Distinguish input arrival, simulation changes and perceived response. For timing claims use an unpaused sequence with identifiable endpoints.
 - When affected, check focus loss, interrupted input, pause/resume, save integrity, UI readability and access, motion comfort, audio cleanup and performance during play. Inspect active frames for visual claims and an unpaused sequence for animation. Reuse evidence only for the same revision, build, environment and behavior.
 
 ## Bind evidence to the target

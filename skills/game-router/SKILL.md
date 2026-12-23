@@ -32,7 +32,7 @@ For **playtest** and **verify**, choose the **qa** route. List `game-qa` first f
 
 For **Godot**, inspect the target scene's attached scripts, engine version and project instructions. Real-time 2D and 3D use the same routing criteria. Godot AI MCP is an optional tool, and an active editor alone cannot select a project or establish its language. Use the **godot** route only for Godot 4.x GDScript work, including web exports. For a new Godot 4 game or separate port, default to GDScript when the language choice is open. For existing games require evidence of both version and language. A project.godot file alone is insufficient. Keep Godot 3, C#, unknown versions or languages, and in-place major migrations on **project** unless the specific task is confirmed to fit the Godot 4 GDScript workflow.
 
-For **build** and **upgrade**, start with `game-director` and add the matching implementation skill from the table. Keep the route name for the target workflow. List only these entry skills in the routing decision. The director brings in design for new games or substantial redesigns and QA at verification time. A directly requested, applicable specialist can be used without a routing round trip.
+For **build** and **upgrade**, start with `game-director` and add the matching implementation skill from the table. Keep the route name for the target workflow. List only these entry skills in the routing decision. The director brings in design for new games or substantial redesigns and response tuning when needed, then QA at verification time. A directly requested, applicable specialist can be used without a routing round trip.
 
 | Target | Route | Build or upgrade, in order | Focused edit |
 | --- | --- | --- | --- |
@@ -40,7 +40,13 @@ For **build** and **upgrade**, start with `game-director` and add the matching i
 | Godot 4.x GDScript | godot | `game-director`, `godot4-gdscript` | **godot** with `godot4-gdscript` |
 | Other engines, native hosts and remaining targets | project | `game-director` | **project** with the project's own tools |
 
-For **edit**, keep the director out of focused changes even when the request includes playing and retesting. Append the applicable QA skills only for explicitly requested QA alongside an edit. For Godot edits append just `game-qa` after the engine skill. For **project** edits list only `game-qa` if requested, otherwise an empty list. Preserve source loops on ports. Never substitute a Three.js scaffold or browser run for missing target support.
+For **edit**, keep the director out of focused changes. Assemble the skill list in this order, once per skill.
+
+1. **feel** — Start with `game-feel` across engines when tuning how play responds or communicates a decision. Examples include jump buffering, sluggish steering, hit weight, unclear rejection and preserving impact cues with reduced motion. A specific height, collision fix, new binding, asset, effect or layout change alone stays with its implementation specialist.
+2. Add the engine skills from the table. For Three.js web, use the **focused** route with the relevant specialists in task order. If feel is the only specialty, default to `threejs-gameplay-systems`. For **project**, add no engine skill.
+3. **qa** — Only for explicitly requested checks alongside the change, append `game-qa` and, for Three.js web, `threejs-qa-release`. A playtest of feel without edits stays on the QA route.
+
+Preserve source loops on ports. Never substitute a Three.js scaffold or browser run for missing target support.
 
 ### Three.js web edit specialists
 
@@ -62,7 +68,8 @@ For a reproducible decision after interpreting the request, run the bundled help
 
 ```sh
 python3 scripts/route.py --intent edit --engine threejs --runtime web --focus ui qa
+python3 scripts/route.py --intent edit --engine godot4-gdscript --runtime native --focus feel qa
 python3 scripts/route.py --intent build --engine godot4-gdscript --runtime native
 ```
 
-Use one identified project per call for project-specific work. A standalone design needs only `--intent design`. Pass threejs for Three.js, godot4-gdscript for the supported Godot workflow, godot for other Godot targets, or the actual engine name. Pass runtime web, native (including desktop, simulator and device) or headless (engine logic without a rendered player). For edits select only relevant focus keys from the first word of each focus row. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.
+Use one identified project per call for project-specific work. A standalone design needs only `--intent design`. Pass threejs for Three.js, godot4-gdscript for the supported Godot workflow, godot for other Godot targets, or the actual engine name. Pass runtime web, native (including desktop, simulator and device) or headless (engine logic without a rendered player). For edits use feel, the applicable Three.js focus keys below the workflow table and qa as needed. Omit unknown engine or runtime facts for that project. Read `<this-skill-dir>/scripts/route.py` or run it with --help for accepted inputs.

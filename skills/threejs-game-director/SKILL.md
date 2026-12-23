@@ -20,7 +20,7 @@ Use the actual loaded skill directory as `<director-skill-dir>`. Resolve sibling
 | Phase | Owns | Skill |
 | --- | --- | --- |
 | Design | Brief, rules, loop contract, level plan and acceptance criteria | `game-design` |
-| 1. Loop & feel | Playable loop, levels, entities, input, camera, physics, hitstop/shake | `threejs-gameplay-systems` |
+| 1. Loop & feel | Playable loop, levels, entities, input, camera, physics and feedback | `threejs-gameplay-systems` with `game-feel` for response tuning |
 | 2. World & look | Hero/world models, PBR material kits, lighting, surface shaders, budgets, scorecard | `threejs-aaa-graphics-builder` |
 | 3. Signature VFX | Combat/ability/weapon/explosion/shield VFX, soft particles, trails, optical impact post | `threejs-aaa-vfx-builder` |
 | 4. Interface | HUD, menus, overlays, responsive and touch UI | `threejs-game-ui-designer` |

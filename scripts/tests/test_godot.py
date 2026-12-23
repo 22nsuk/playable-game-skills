@@ -112,6 +112,23 @@ class GodotTests(unittest.TestCase):
         self.assertIn("All lanterns", self.command(*command, status=1))
 
     @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
+    def test_rejection_clears_and_capture_paths_are_distinct(self):
+        command = self.engine("--audio-driver", "Dummy")
+        play, fork = self.root / "play.png", self.root / "fork.png"
+        self.command(*command, "--", play, fork, fork, status=2)
+        self.assertFalse(fork.exists())
+        self.assertFalse(play.exists())
+
+        # Keep the rejection after moving north. The route itself still works.
+        script = self.game / "main.gd"
+        source = script.read_text(encoding="utf-8").replace(
+            "blocked = not voyage.sail(step)",
+            "blocked = not voyage.sail(step) or voyage.boat == Vector2i(2, 1)")
+        script.write_text(source, encoding="utf-8")
+        output = self.command(*command, "--", play, fork, self.root / "blocked.png", status=1)
+        self.assertIn("Next legal move must clear the wake rejection", output)
+
+    @unittest.skipUnless(GODOT, "set GODOT_BIN and provide a display for rendered checks")
     def test_rendered_ferry_at_scaled_resolutions(self):
         command = self.engine("--audio-driver", "Dummy")
         # A wider window leaves bars outside the captured viewport texture.
