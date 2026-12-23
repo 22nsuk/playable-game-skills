@@ -1,51 +1,52 @@
-# Three.js Game Skills
+# Playable Game Skills
 
-Self-contained game development skills for Codex, Claude Code, and Antigravity. Start with [game-router](skills/game-router/SKILL.md) when the project, engine, runtime or scope needs selection. The pack includes a Three.js browser production workflow and a [Godot 4 GDScript skill](skills/godot4-gdscript/SKILL.md) with playable puzzle, real-time 2D and 3D starters and optional Godot AI MCP support. For other engines and native targets, the router uses the project's own tools and any matching skills available to the agent.
+[한국어](README.ko.md) · [Install](#install) · [Starter projects](#starter-projects) · [Migration](MIGRATION.md) · [Project history](CHANGELOG.md)
 
-The package includes the runtime materials agents need: `SKILL.md` files, references, helper scripts, a drop-in TypeScript VFX starter kit, and a Vite + TypeScript + Three.js scaffold bundled inside the relevant skill folders. Generated Three.js games ship with deterministic test hooks, a seeded RNG, and Playwright templates for smoke tests, visual-regression baselines, and bot playtests so agents can verify their own work end to end.
+**Design a game, build a playable slice, then play it again after each change.** This pack gives Codex, Claude Code and Antigravity a shared workflow for game development. Keep your engine, project and target platform. No paid API key is required.
 
-One shared pack serves Codex, Claude Code, and Antigravity. The director preserves your scope and art direction, uses specialist guidance automatically, delegates independent work when the runner supports it, and scales verification to the change. Full games get a complete production pass; a small HUD fix stays a small HUD fix. No particular model or paid API key is required.
+> **Moving from 22nsuk/threejs-game-skills?** The skill names are unchanged. [Switch your update source](MIGRATION.md) to receive future changes.
 
-Created by [Majid Manzarpour](https://x.com/majidmanzarpour).
+## Choose a workflow
 
-## Demos
+| Task | Where to start |
+| --- | --- |
+| Identify the game, engine or scope | [Game Router](skills/game-router/SKILL.md) |
+| Build, port or upgrade a game | [Game Director](skills/game-director/SKILL.md) coordinates design, implementation and replay |
+| Plan or refine one part | [Design](skills/game-design/SKILL.md) · [Art direction](skills/game-art-direction/SKILL.md) · [Asset production](skills/game-asset-production/SKILL.md) · [Game feel](skills/game-feel/SKILL.md) |
+| Check the result | [Game QA](skills/game-qa/SKILL.md) records what ran on each target |
 
-| Game | Video | Play |
-| --- | --- | --- |
-| Kurohana | [Watch on X](https://x.com/majidmanzarpour/status/2130851204565483679) | [kuro-hana.netlify.app](https://kuro-hana.netlify.app) |
-| Neon Ridge Drift | [Watch on X](https://x.com/majidmanzarpour/status/2064565389036540327) | [ridgedrift.netlify.app](https://ridgedrift.netlify.app) |
-| Championship Snooker Arena | [Watch on X](https://x.com/majidmanzarpour/status/2064673249129071096) | [snookerarena.netlify.app](https://snookerarena.netlify.app) |
-| Starship Dogfight | [Watch on X](https://x.com/majidmanzarpour/status/2065065340510281888) | [starshipdogfight.netlify.app](https://starshipdogfight.netlify.app) |
-| Tide Singer | [Watch on X](https://x.com/majidmanzarpour/status/2065570428723007555) | [tidesinger.netlify.app](https://tidesinger.netlify.app) |
-| Ripcore | [Watch on X](https://x.com/majidmanzarpour/status/2066687620709544070) | [ripcore.netlify.app](https://ripcore.netlify.app) |
+The pack includes dedicated support for [Three.js browser games](skills/threejs-game-director/SKILL.md) and [Godot 4 GDScript](skills/godot4-gdscript/SKILL.md). For other engines and native hosts, use the shared guidance with the project's own build and testing tools. A browser pass covers only the browser target.
 
 ## Install
 
-These commands install [this fork](https://github.com/22nsuk/threejs-game-skills). For a checkout-based installation, clone the same fork and run the local installer from that checkout.
+Choose the command for your agent. These examples install all skills globally. Review existing skills with matching names before using unattended installation. Use a single installation method per destination.
 
 Install all skills for Codex:
 
 ```bash
-npx skills add 22nsuk/threejs-game-skills --skill '*' -a codex -g -y
+npx skills add 22nsuk/playable-game-skills --skill '*' -a codex -g -y
 ```
 
 Install all skills for Claude Code:
 
 ```bash
-npx skills add 22nsuk/threejs-game-skills --skill '*' -a claude-code -g -y
+npx skills add 22nsuk/playable-game-skills --skill '*' -a claude-code -g -y
 ```
 
 Install all skills for Antigravity:
 
 ```bash
-npx skills add 22nsuk/threejs-game-skills --skill '*' -a antigravity -g -y
+npx skills add 22nsuk/playable-game-skills --skill '*' -a antigravity -g -y
 ```
 
 If your installed `skills` CLI does not support one of these targets, install from a cloned checkout instead: `./install.sh --codex` for Codex, `./install.sh --claude` for Claude Code, `./install.sh --antigravity` for Antigravity, or `./install.sh --all` for Codex and Claude.
 
-For local development from a cloned checkout:
+For a local copy, clone the repository and choose the matching installer option in Bash.
 
 ```bash
+git clone https://github.com/22nsuk/playable-game-skills.git
+cd playable-game-skills
+# Choose one of the following
 ./install.sh --codex
 ./install.sh --claude
 ./install.sh --antigravity
@@ -71,6 +72,18 @@ A forced process termination such as `SIGKILL` can leave a hidden `.install.*` s
 ```bash
 ./install.sh --codex --force
 ```
+
+## Starter projects
+
+Use a new destination for each starter. The examples are optional. Keep an existing game's runtime and layout.
+
+| Engine | Example | Try in play |
+| --- | --- | --- |
+| Godot 4 GDScript | [Night Ferry](skills/godot4-gdscript/references/night-ferry.md) | Collect lanterns, reject a return through the wake and reach the harbor by either route. |
+| Godot 4 GDScript | [Sunskip and Foxglove Isles](skills/godot4-gdscript/references/realtime.md) | Jump, pause and retry in 2D and 3D. |
+| Three.js web | [Relay](skills/threejs-gameplay-systems/assets/threejs-vite-game/) | Collect eight relays with keyboard or touch and check the final score and timer. |
+
+See [gameplay evaluations](evals/gameplay/README.md) for repeatable checks, including the same [lantern](evals/gameplay/lantern.svg) in two engines.
 
 ## Use The Skills
 
@@ -469,6 +482,21 @@ The [manifest reference](skills/threejs-game-director/references/evidence-manife
 
 The shared orchestration policy incorporates [OpenAI's model guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra) on instruction conflicts, delegation, momentum, and proportionate checks. [Native async tools](https://developers.openai.com/api/docs/guides/async-tool-calling) and [steering](https://developers.openai.com/api/docs/guides/steering) remain hosting-application capabilities, not requirements of this pack.
 
-## License
+## Original Three.js demos
+
+These games come from the original Three.js project by Majid Manzarpour. For runnable examples in this pack, see the [starter projects](#starter-projects).
+
+| Game | Video | Play |
+| --- | --- | --- |
+| Kurohana | [Watch on X](https://x.com/majidmanzarpour/status/2130851204565483679) | [kuro-hana.netlify.app](https://kuro-hana.netlify.app) |
+| Neon Ridge Drift | [Watch on X](https://x.com/majidmanzarpour/status/2064565389036540327) | [ridgedrift.netlify.app](https://ridgedrift.netlify.app) |
+| Championship Snooker Arena | [Watch on X](https://x.com/majidmanzarpour/status/2064673249129071096) | [snookerarena.netlify.app](https://snookerarena.netlify.app) |
+| Starship Dogfight | [Watch on X](https://x.com/majidmanzarpour/status/2065065340510281888) | [starshipdogfight.netlify.app](https://starshipdogfight.netlify.app) |
+| Tide Singer | [Watch on X](https://x.com/majidmanzarpour/status/2065570428723007555) | [tidesinger.netlify.app](https://tidesinger.netlify.app) |
+| Ripcore | [Watch on X](https://x.com/majidmanzarpour/status/2066687620709544070) | [ripcore.netlify.app](https://ripcore.netlify.app) |
+
+## Origins and license
+
+Playable Game Skills is maintained by [22nsuk](https://github.com/22nsuk) as an independent project. It grew from [Three.js Game Skills](https://github.com/majidmanzarpour/threejs-game-skills) by [Majid Manzarpour](https://x.com/majidmanzarpour). The [previous fork](https://github.com/22nsuk/threejs-game-skills) preserves the original review discussions. See the [project history](CHANGELOG.md) for the work that introduced the shared workflows and Godot support.
 
 MIT. See [LICENSE](LICENSE).
