@@ -51,7 +51,7 @@ python3 <this-skill-dir>/scripts/check_balance.py artifacts/balance.json
 python3 <this-skill-dir>/scripts/check_balance.py artifacts/balance-2.json --previous artifacts/balance.json
 ```
 
-- `target` is a percentage range. `change` is a range of percentage points against `baseline`. Use one of the two per rate.
+- `target` is a percentage range. `change` is a range of percentage points against `baseline`. Use one of the two per rate. A single value such as `[100, 100]` can fail but never pass, so check an exact rule as a control.
 - **PASS** means the whole 95% interval lies inside the range. **FAIL** means it lies outside. **UNDECIDED** means the sample cannot tell, and the helper suggests whether to move the value or add plays.
 - A failed control stops the judgement of every rate.
 - `--previous` rejects a file that drops an earlier row or changes its expectation. It reads only the ids and expectations of the earlier file, so that file can be the plan written before the first run. Start a new file series when the user changes the target.

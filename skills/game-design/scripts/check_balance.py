@@ -54,7 +54,10 @@ def wilson(successes, trials):
     scale = 1 + Z * Z / trials
     middle = (rate + Z * Z / (2 * trials)) / scale
     half = Z * math.sqrt(rate * (1 - rate) / trials + Z * Z / (4 * trials * trials)) / scale
-    return rate, max(0.0, middle - half), min(1.0, middle + half)
+    # Rounding can leave the end just short of 0 or 1 when every trial agrees.
+    low = middle - half if successes else 0.0
+    high = middle + half if successes < trials else 1.0
+    return rate, low, high
 
 
 def measure(row):
@@ -87,7 +90,12 @@ def judge(value, low, high, limits, variance, trials):
         return "PASS", ""
     if high < first or low > last:
         return "FAIL", "Change the game or take the evidence to the user."
-    margin = round(min(value - first, last - value), 9)
+    if first == last:
+        return "UNDECIDED", "No sample can prove one exact value. Check an exact rule as a control."
+    crossed = [value - first] if low < first else []
+    if high > last:
+        crossed.append(last - value)
+    margin = round(min(crossed), 9)
     if margin > 0:
         needed = math.ceil(Z * Z * variance / (margin / 100) ** 2)
         if needed > trials:
