@@ -1,51 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { PNG } from 'pngjs';
+import { sampleCanvas } from '../scripts/inspect-threejs-canvas.mjs';
 
 // Sample arena assertions: port real-input, rendering and motion checks to
 // the game's declared loop and controls when replacing the scaffold mechanics.
 
-type CanvasSample = {
-  ok: boolean;
-  reason: string;
-  variance?: number;
-  colorBuckets?: number;
-};
-
-async function sampleCanvas(page: import('@playwright/test').Page): Promise<CanvasSample> {
-  const canvas = page.locator('#game-canvas');
-  const box = await canvas.boundingBox();
-  if (!box || box.width < 32 || box.height < 32) {
-    return { ok: false, reason: 'canvas-too-small' };
-  }
-
-  const buffer = await canvas.screenshot();
-  const png = PNG.sync.read(buffer);
-  let min = 255;
-  let max = 0;
-  let alphaPixels = 0;
-  const buckets = new Set<string>();
-  const stride = Math.max(1, Math.floor((png.width * png.height) / 4096));
-
-  for (let pixel = 0; pixel < png.width * png.height; pixel += stride) {
-    const offset = pixel * 4;
-    const r = png.data[offset];
-    const g = png.data[offset + 1];
-    const b = png.data[offset + 2];
-    const a = png.data[offset + 3];
-    min = Math.min(min, r, g, b);
-    max = Math.max(max, r, g, b);
-    if (a > 0) alphaPixels += 1;
-    buckets.add(`${r >> 4},${g >> 4},${b >> 4},${a >> 6}`);
-  }
-
-  const variance = max - min;
-  return {
-    ok: alphaPixels > 256 && (variance > 8 || buckets.size > 3),
-    reason: 'sampled',
-    variance,
-    colorBuckets: buckets.size,
-  };
-}
+test('a solid color behind the HUD does not count as a rendered game', async ({ page }) => {
+  await page.route('**/src/main.ts', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `import '/src/styles.css';
+      const context = document.querySelector('#game-canvas').getContext('2d');
+      context.fillStyle = 'red';
+      context.fillRect(0, 0, 300, 150);
+      document.body.dataset.painted = 'true';`,
+  }));
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-painted', 'true');
+  await expect(page.locator('#status-line')).toBeVisible();
+  expect(await sampleCanvas(page)).toMatchObject({ ok: false, reason: 'low-variance' });
+});
 
 test('renders a nonblank interactive game canvas', async ({ page }, testInfo) => {
   const consoleErrors: string[] = [];

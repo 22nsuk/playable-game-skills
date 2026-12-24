@@ -27,7 +27,7 @@ Bake four compact, seamless textures **once** at startup and share them across e
 | **4-Point Star Glint** (`ClampToEdge`) | `128×128` | **RGBA**: incandescent core + concave 4-point cross needles + radial fade | Sparks, embers, frost motes, hit sparkles, nebula dust — kills square point-sprite clipping. |
 
 ### Seamless Periodic Noise Guarantee
-Standard value noise leaves visible UV seams on polar rings, cylinders, and hemispherical domes. Always wrap lattice coordinates modulo period `(px, py)` at every octave (`((fx % px) + px) % px`, doubling `px, py` per octave) so every texture tiles invisibly across `U ∈ [0, 1]` and `V ∈ [0, 1]`.
+Standard value noise leaves visible UV seams on polar rings, cylinders, and hemispherical domes. Always wrap lattice coordinates modulo period `(px, py)` at every octave (`((fx % px) + px) % px`, doubling `px, py` per octave) so every texture tiles invisibly across `U ∈ [0, 1]` and `V ∈ [0, 1]`. On a closed ring, multiply `U` by whole numbers only. Even a tiling texture shows a seam at 4.5 repeats.
 
 ---
 
@@ -35,19 +35,19 @@ Standard value noise leaves visible UV seams on polar rings, cylinders, and hemi
 
 ### A. Depth-Softened Particles & Glowing Scene-Intersection Contact Rims (`DEPTH_FADE_GLSL`)
 
-Sample the opaque pre-pass `DepthTexture` to both **soften hard plane intersections** (smoke/beams meeting floors) and **paint luminous contact rims** (shields/domes/beams cutting through terrain or characters):
+Sample the opaque pre-pass `DepthTexture` to both **soften hard plane intersections** (smoke/beams meeting floors) and **paint luminous contact rims** (shields/domes/beams cutting through terrain or characters). The conversion works for perspective and orthographic cameras. Render the pre-pass with the camera that draws the effect. A full-screen pass has a camera of its own, so convert depth from the scene camera there:
 
 ```glsl
 uniform sampler2D tDepth;
 uniform vec2 uResolution;
-uniform float uCameraNear;
-uniform float uCameraFar;
 uniform float uHasDepth;
+// Three.js supplies this for the drawing camera. Do not declare it again in the same shader.
+uniform mat4 projectionMatrix;
 
 float linearizeSceneDepth(float z) {
   float ndc = z * 2.0 - 1.0;
-  return (2.0 * uCameraNear * uCameraFar) /
-         max(0.0001, uCameraFar + uCameraNear - ndc * (uCameraFar - uCameraNear));
+  return (projectionMatrix[3][2] - ndc * projectionMatrix[3][3]) /
+         min(-1e-7, projectionMatrix[2][2] - ndc * projectionMatrix[2][3]);
 }
 
 float getSceneDepthDiff() {
@@ -141,4 +141,4 @@ Update `uTargetUV` each frame before `composer.render()` so screen-space refract
 projTmp.copy(worldAnchor).project(camera);
 impactPass.uniforms.uTargetUV.value.set(projTmp.x * 0.5 + 0.5, projTmp.y * 0.5 + 0.5);
 ```
-Clamp or fade effect strength when `projTmp.z > 1.0` (target behind the camera) so offscreen explosions never invert behind-camera UV coordinates.
+The kit's `setImpactTargetWorldPos` does this. Fade the effect out for a target behind the camera, or its coordinates invert. Such a target has `projTmp.z > 1.0` with a perspective camera and `projTmp.z < -1.0` with an orthographic one.

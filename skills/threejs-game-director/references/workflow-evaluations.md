@@ -51,6 +51,8 @@ For maintainers changing the pack, test actions and artifacts rather than instru
 | Independent review and a long timing run are both pending | Start the review once rules, saved data and tools are settled. It does not wait for the timing run. |
 | Measure whether a new effect slows the game | Name the decision, scenes and stopping point first. Stop when it is settled and let other work use the machine between runs. |
 | Rename a field in the save file and add a setting | Run the save and progression tests right after the change. A save from the players' version continues, values outside the declared type or range are rejected or repaired, and modes share progress only where the game intends it. |
+| Move a finished browser game to another engine | Load the same data file, translate the rules and replay the recorded run first. Events match step for step. Report feel, camera and sound as separate checks on the new target. |
+| Start a turn-based game from the web scaffold | Replace the sample rules with one step per accepted action. Keep no invented timer. The rules still run without a browser. |
 
 ## Reproducible Comparison
 

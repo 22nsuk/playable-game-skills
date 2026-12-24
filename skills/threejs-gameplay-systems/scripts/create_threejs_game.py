@@ -55,12 +55,18 @@ def rewrite_json_name(path: Path, name: str) -> None:
 
 
 def create_game(target: Path, force: bool) -> None:
-    source = scaffold_dir()
+    source = scaffold_dir().resolve()
     if not source.is_dir():
         raise SystemExit(f"Scaffold not found: {source}")
 
-    if target.exists() and any(target.iterdir()) and not force:
-        raise SystemExit(f"Target is not empty: {target}\nUse --force to copy into it anyway.")
+    destination = target.resolve()
+    if destination == source or source in destination.parents:
+        raise SystemExit(f"Target must be outside the scaffold directory: {target}")
+    if target.exists():
+        if not target.is_dir():
+            raise SystemExit(f"Target is not a directory: {target}")
+        if not force and any(target.iterdir()):
+            raise SystemExit(f"Target is not empty: {target}\nUse --force to copy into it anyway.")
 
     target.mkdir(parents=True, exist_ok=True)
     shutil.copytree(source, target, dirs_exist_ok=True, ignore=ignore)

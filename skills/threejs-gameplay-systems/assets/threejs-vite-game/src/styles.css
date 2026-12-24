@@ -27,8 +27,11 @@ body {
   min-width: 320px;
 }
 
+/* HUD text grows with the shorter side of the view, so it keeps its share of a
+   large monitor. Sizes below are in em. */
 #app {
   position: relative;
+  font-size: max(1rem, 0.2rem + 1.78vmin);
   background:
     radial-gradient(circle at 18% 18%, rgba(245, 186, 73, 0.16), transparent 26rem),
     radial-gradient(circle at 82% 72%, rgba(72, 186, 167, 0.14), transparent 24rem),
@@ -51,7 +54,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 0.625em;
   pointer-events: none;
   color: #f6f1df;
   text-transform: uppercase;
@@ -59,43 +62,56 @@ body {
 }
 
 .hud-metric {
-  min-width: 92px;
-  padding: 8px 10px;
+  min-width: 5.75em;
+  padding: 0.5em 0.625em;
   border: 1px solid rgba(246, 241, 223, 0.24);
   background: rgba(17, 19, 18, 0.72);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
   backdrop-filter: blur(10px);
 }
 
-.hud-metric span {
+.hud-metric > span {
   display: block;
   color: rgba(246, 241, 223, 0.68);
-  font-size: 0.68rem;
+  font-size: 0.75em;
 }
 
 .hud-metric strong {
   display: block;
-  margin-top: 2px;
-  font-size: 1.08rem;
+  margin-top: 0.1em;
+  font-size: 1.08em;
 }
 
 #status-line {
-  min-width: 132px;
-  padding: 9px 11px;
+  min-width: 10.6em;
+  padding: 0.72em 0.88em;
   border-left: 3px solid #f5ba49;
   background: rgba(17, 19, 18, 0.6);
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.78em;
 }
 
 #keyboard-help {
   max-width: 100%;
   margin: 0;
-  padding: 8px 10px;
+  padding: 0.625em 0.78em;
   background: #111312;
-  font-size: 0.8rem;
+  font-size: 0.8em;
   line-height: 1.4;
   text-transform: none;
+}
+
+#graphics-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(90%, 26em);
+  margin: 0;
+  padding: 1em;
+  border-left: 3px solid #f5ba49;
+  background: #111312;
+  line-height: 1.4;
+  transform: translate(-50%, -50%);
 }
 
 #touch-controls {
@@ -139,6 +155,7 @@ body {
   border-radius: 50%;
   color: #111312;
   background: #48baa7;
+  font-size: 0.83em;
   font-weight: 800;
   pointer-events: auto;
   touch-action: none;
@@ -148,17 +165,16 @@ body {
   #hud {
     right: max(12px, env(safe-area-inset-right));
     left: max(12px, env(safe-area-inset-left));
-    gap: 8px;
+    gap: 0.5em;
   }
 
   .hud-metric {
-    min-width: 78px;
-    padding: 7px 8px;
+    min-width: 4.9em;
+    padding: 0.44em 0.5em;
   }
 
   #status-line {
     min-width: min(148px, 48vw);
-    font-size: 0.72rem;
   }
 
   #touch-controls {

@@ -353,12 +353,18 @@ class RelayTests(EvaluatorCase):
                     script.write_text(original, encoding="utf-8")
 
     def test_release(self):
+        subprocess.run([self.npm, "run", "test:rules"], cwd=self.game, check=True, timeout=60)
         healthy = self.replay("relay", self.build(), "healthy", "pass")
         for mode in ("keyboard", "touch"):
             path = healthy / f"relay-{mode}"
             self.assertNotEqual((path / "penultimate.png").read_bytes(), (path / "finish.png").read_bytes())
         self.reject(("debug", "systems/DebugTools.ts", "!import.meta.env.DEV || ", "",
                      "Relay tuning panel exposed"))
+
+    def test_starter_specs(self):
+        # CI makes Playwright start this game's server instead of reusing one on the same port.
+        subprocess.run([self.npm, "run", "verify:visual"], cwd=self.game, check=True, timeout=420,
+                       env={**os.environ, "CI": "1"})
 
     def test_score_painting(self):
         release = self.build()
@@ -391,8 +397,8 @@ class RelayTests(EvaluatorCase):
 
     def test_completion(self):
         self.reject(
-            ("late", "game/Game.ts", "this.score >= this.pickups.length",
-             "this.score > this.pickups.length", "Completion must match"),
+            ("late", "rules/relay.ts", "run.score >= data.relays.length",
+             "run.score > data.relays.length", "Completion must match"),
             # Custom hints are legal. Only the seventh pickup shows completion too soon.
             ("early", "systems/Hud.ts", "complete ? 'Relay grid online' : 'Collect relays'",
              "complete || score === 7 ? 'Relay grid online' : score ? 'Keep going' : 'Collect relays'",
@@ -402,10 +408,10 @@ class RelayTests(EvaluatorCase):
 
     def test_clock_and_score(self):
         self.reject(
-            ("early-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
-             "if (this.score < 7) this.elapsed += delta;", "Clock did not advance from score 7 to 8"),
-            ("stalled-clock", "game/Game.ts", "if (!this.complete) this.elapsed += delta;",
-             "if (!this.complete && this.score !== 3) this.elapsed += delta;",
+            ("early-clock", "rules/relay.ts", "if (!run.complete) run.elapsedSteps += 1;",
+             "if (run.score < 7) run.elapsedSteps += 1;", "Clock did not advance from score 7 to 8"),
+            ("stalled-clock", "rules/relay.ts", "if (!run.complete) run.elapsedSteps += 1;",
+             "if (!run.complete && run.score !== 3) run.elapsedSteps += 1;",
              "Clock did not advance from score 3 to 4"),
             ("stale-timer", "systems/Hud.ts", "this.setText(this.timerValue, ",
              "this.setText(this.timerValue, !complete ? '00:00' : ", "Relay timer HUD at frame"),

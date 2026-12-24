@@ -26,7 +26,7 @@ interface ThreeGameDiagnostics {
 }
 
 interface ThreeGameTestHooks {
-  /** Re-seed the game RNG; all gameplay randomness must flow through it. */
+  /** Re-seed all randomness: the presentation generator and, in a game with random rules, the run. */
   seed(value: number): void | Promise<void>;
   /** Acknowledge after setup/assets are ready; throw for unknown states. */
   setState(name: string): { state: string } | Promise<{ state: string }>;

@@ -3,9 +3,14 @@ export class Hud {
   private readonly targetValue = this.getElement('#target-value');
   private readonly timerValue = this.getElement('#timer-value');
   private readonly statusLine = this.getElement('#status-line');
+  private readonly graphicsNotice = this.getElement('#graphics-notice');
 
   setTarget(target: number): void {
     this.setText(this.targetValue, String(target));
+  }
+
+  showGraphicsLost(lost: boolean): void {
+    this.graphicsNotice.hidden = !lost;
   }
 
   update(score: number, target: number, elapsed: number, complete: boolean): void {

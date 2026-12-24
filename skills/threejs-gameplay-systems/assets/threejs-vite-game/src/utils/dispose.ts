@@ -6,6 +6,8 @@ export function disposeObject3D(root: THREE.Object3D): void {
     if (mesh.geometry) {
       mesh.geometry.dispose();
     }
+    const light = object as THREE.Light;
+    if (light.isLight) light.dispose();
 
     const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
     for (const material of materials) {

@@ -6,7 +6,7 @@ Procedural VFX geometry, zero-allocation dynamic motion strips, bone-anchored an
 
 ## 1. Parametric VFX Geometry Primitives
 
-Build VFX meshes with UVs aligned to motion flow (`U` = along length/angle, `V` = across width/radius) so every shader scrolls cleanly without distortion:
+Build VFX meshes with UVs aligned to motion flow (`U` = along length/angle, `V` = across width/radius) so every shader scrolls cleanly without distortion. With a front-side material, the visible side is +Y for the ring and the arc, +Z for the muzzle ring (the inside of the flare), the outside of the dome, and -Z for the helix:
 
 | Builder | UV Layout | Best Uses |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Build VFX meshes with UVs aligned to motion flow (`U` = along length/angle, `V` 
 | **Tapered Banking Arc Ribbon** | `U = arc length [0..1]`, `V = width [0..1]` | Melee sword slashes, spiral energy arcs, projectile wakes, drift streaks. Taper width at head/tail (`widthTaper`) and bank/twist along `U` for calligraphic 3D volume. |
 | **Muzzle Crescent Ring** | Perpendicular to `+Z` with conical forward flare | Gun/cannon/staff muzzle blasts, thruster shock diamonds, speed-boost rings. |
 | **Open Cupola Energy Dome** | `U = azimuth [0..1]`, `V = base→apex [0..1]` | Forcefields, stasis bubbles, barrier domes. Subtle bell-flare at base creates strong contact read with `DEPTH_FADE_GLSL`. |
-| **Tapered Beam + Helical Wrap** | `U = along +Z [0..1]` | Lasers, railguns, healing tethers, tractor beams. Pair a hot opaque-core cylinder with 1–2 additive twisting helix ribbons so the beam reads 3D from any angle. |
+| **Tapered Beam + Helical Wrap** | Cylinder: `U = around [0..1]`, `V = along +Z [0..1]` | Lasers, railguns, healing tethers, tractor beams. Pair a hot opaque-core cylinder with 1–2 additive twisting helix ribbons so the beam reads 3D from any angle. |
 | **Flat-Shaded Shards / Spires / Debris** | Non-indexed crisp facet normals | Ice prisons, shattered shields, rock eruptions, orbiting chunks. Always call `.toNonIndexed()` + `.computeVertexNormals()` for razor-sharp specular facets. |
 
 ---
@@ -28,6 +28,7 @@ Static cylinder lightning and `THREE.Line` trails look thin and break in WebGL (
 - Displace interior spine points perpendicular to the `(start → end)` orthonormal basis with a sine envelope `sin(u * PI)` so endpoints stay locked cleanly onto sockets/targets.
 - Extrude each spine vertex left/right by `normalize(cross(tangent, toCamera)) * halfWidth`, tapering `widthStart → widthEnd`.
 - Set `mesh.frustumCulled = false` on dynamic vertex-updated strips so Three.js never culls them using stale init bounds.
+- Lightning and trails face `cameraPos`. Keep `THREE.DoubleSide` for strong jitter, because sharp bends turn some triangles over.
 
 ### B. Ring-Buffer Weapon / Hand / Thruster Ribbon Trail
 - Maintain a fixed circular buffer of `N` (typically `16–32`) world-space sample positions (`Vector3[]`, pre-allocated).

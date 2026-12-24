@@ -84,7 +84,7 @@ const sensor = RAPIER.ColliderDesc.ball(1)
 
 ## Architecture
 
-- Physics ownership lives in `systems/PhysicsWorld` or `systems/CollisionSystem`, never in render code.
+- Physics ownership lives in one place such as `systems/PhysicsWorld`, never in render code. Simple overlap checks belong in the rules, as in the scaffold.
 - Entities hold body handles and dispose them on restart.
 - Update order: input intents → fixed physics → game state/collisions → VFX/camera/UI → render.
 - Kinematic bodies for moving platforms and scripted obstacles; sensors for pickups, goals, holes, portals, checkpoints, damage zones.

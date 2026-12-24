@@ -29,7 +29,7 @@ Write `artifacts/evidence.json` in the game project:
 }
 ```
 
-`captures` must be nonempty, with distinct viewport/state pairs and report paths. `mode` is `desktop` or `mobile`. `state` is an exact hook state or explicitly `null` for an uncontrolled current-view capture; null does not prove active play or a boss encounter. `artifacts` is optional: declare only files this change actually requires. All relative paths resolve from the game project, not the manifest directory. Absolute paths and spaces are supported; project-relative paths are more portable.
+`captures` must be nonempty, with distinct viewport/state pairs and report paths. Paths that differ only in letter case, separators or `./` count as the same file, and no report may share its name with another capture's image. `mode` is `desktop` or `mobile`. `state` is an exact hook state or explicitly `null` for an uncontrolled current-view capture; null does not prove active play or a boss encounter. `artifacts` is optional: declare only files this change actually requires. All relative paths resolve from the game project, not the manifest directory. Absolute paths and spaces are supported; project-relative paths are more portable.
 
 ## Capture and Check
 

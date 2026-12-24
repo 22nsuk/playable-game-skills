@@ -1,26 +1,32 @@
 export class AudioSystem {
   private context: AudioContext | null = null;
-  private unlocked = false;
+  private paused = false;
 
   constructor() {
-    const unlock = () => {
-      void this.unlock();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+    window.addEventListener('pointerdown', this.unlock);
+    window.addEventListener('pointerup', this.unlock);
+    window.addEventListener('keydown', this.unlock);
   }
 
-  async unlock(): Promise<void> {
-    if (this.unlocked) return;
+  // Browsers allow sound only after a player gesture. A mouse press counts at
+  // once, a touch or pen only when it lifts. A context opened too early would
+  // stay suspended.
+  private readonly unlock = (event: Event) => {
+    const tooEarly = event.type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse';
+    if (this.paused || tooEarly) return;
+    this.stopWaitingForGesture();
     const AudioContextClass =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
     this.context = new AudioContextClass();
-    await this.context.resume();
-    this.unlocked = true;
+    void this.context.resume();
+  };
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (paused) void this.context?.suspend();
+    else void this.context?.resume();
   }
 
   pickup(index: number): void {
@@ -41,7 +47,15 @@ export class AudioSystem {
   }
 
   dispose(): void {
+    // A gesture after this point must not open a new context.
+    this.stopWaitingForGesture();
     void this.context?.close();
     this.context = null;
+  }
+
+  private stopWaitingForGesture(): void {
+    window.removeEventListener('pointerdown', this.unlock);
+    window.removeEventListener('pointerup', this.unlock);
+    window.removeEventListener('keydown', this.unlock);
   }
 }
