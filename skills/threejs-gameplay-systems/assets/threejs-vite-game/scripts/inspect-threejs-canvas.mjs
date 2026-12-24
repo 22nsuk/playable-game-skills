@@ -429,12 +429,17 @@ const EDGE = 2;
 // Cut out the pixels marked as canvas. Where its outline is not a rectangle, repeat
 // the pixel before it, so that the outline itself adds no contrast.
 function cropImage(png, marker) {
-  const { width: columns, height: rows } = marker;
+  // The page can grow or shrink between the captures. Both start at its top left corner,
+  // so compare what they share and find each pixel by the width of its own image.
+  const columns = Math.min(png.width, marker.width);
+  const rows = Math.min(png.height, marker.height);
+  const offsetIn = (image, pixel) => (Math.floor(pixel / columns) * image.width + pixel % columns) * 4;
   const colors = new Uint32Array(columns * rows);
   const counts = new Map();
   for (let pixel = 0; pixel < colors.length; pixel += 1) {
-    if (marker.data[pixel * 4 + 3] === 0) continue;
-    colors[pixel] = marker.data.readUInt32LE(pixel * 4);
+    const offset = offsetIn(marker, pixel);
+    if (marker.data[offset + 3] === 0) continue;
+    colors[pixel] = marker.data.readUInt32LE(offset);
     counts.set(colors[pixel], (counts.get(colors[pixel]) ?? 0) + 1);
   }
   // Blended edges and shadows cover less than the canvas itself.
@@ -469,7 +474,7 @@ function cropImage(png, marker) {
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       if (pixels[next + 1] === (top + y) * columns + left + x) next += 1;
-      data.writeUInt32LE(png.data.readUInt32LE(pixels[next] * 4), (y * width + x) * 4);
+      data.writeUInt32LE(png.data.readUInt32LE(offsetIn(png, pixels[next])), (y * width + x) * 4);
     }
   }
   return { width, height, data };
@@ -528,21 +533,26 @@ function watchMotion(page) {
       const box = canvas.getBoundingClientRect();
       let { left, top, right, bottom } = box;
       const root = document.documentElement;
-      let element = canvas;
-      // Parents do not clip a fixed element.
-      while (getComputedStyle(element).position !== 'fixed') {
-        element = element.parentElement;
-        if (!element || element === root) break;
+      let fixed = false;
+      for (let element = canvas; element && element !== root; element = element.parentElement) {
+        const css = getComputedStyle(element);
+        // Only a transformed or filtered parent holds and clips a fixed element.
+        if (fixed && [css.transform, css.translate, css.rotate, css.scale, css.perspective, css.filter]
+          .every((value) => value === 'none')) continue;
+        fixed = css.position === 'fixed';
+        if (element === canvas || css.overflow === 'visible') continue;
         // The page takes over the overflow of the body unless the root sets its own.
-        if (element === document.body && getComputedStyle(root).overflow === 'visible') break;
-        if (getComputedStyle(element).overflow === 'visible') continue;
+        if (element === document.body && getComputedStyle(root).overflow === 'visible') continue;
         const clip = element.getBoundingClientRect();
         left = Math.max(left, clip.left);
         top = Math.max(top, clip.top);
         right = Math.min(right, clip.right);
         bottom = Math.min(bottom, clip.bottom);
       }
-      return [box.left, box.top, box.right, box.bottom, left, top, right, bottom].join();
+      return [box.left, box.top, box.right, box.bottom, left, top, right, bottom,
+        window.scrollX, window.scrollY, document.querySelector('canvas') === canvas,
+        canvas.clientLeft, canvas.clientTop, canvas.clientWidth, canvas.clientHeight,
+        getComputedStyle(canvas).padding].join();
     };
     const start = place();
     let moved = false;

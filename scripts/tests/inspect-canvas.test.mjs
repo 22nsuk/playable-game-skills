@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import {
+  CANVAS_ONLY_STYLE,
   applyTestHooks,
   inspectPage,
   loadDependency,
@@ -325,6 +326,60 @@ test('Chromium measures the drawing, not CSS clipping, letterboxing or the page 
         new Function('canvas', 'main', 'aside', script)(canvas, main, aside);
       }, script);
       assert.equal((await sampleCanvas(page)).reason, 'nonblank');
+    });
+  }
+
+  // Whatever changes between the two captures must not turn an empty canvas into a drawing.
+  for (const [name, change, css = ''] of [
+    ['page scrolled under a fixed canvas', () => window.scrollTo(0, 40), 'canvas { position:fixed; left:60px; top:60px }'],
+    ['canvas border removed inside a fixed size', () => { document.querySelector('canvas').style.border = '0'; },
+      'canvas { box-sizing:border-box; width:108px; height:76px }'],
+    ['transformed parent grown around a fixed canvas', () => { document.querySelector('main').style.width = '300px'; },
+      'main { transform:scale(1.2); overflow:hidden; width:70px; height:200px } canvas { position:fixed; left:0; top:0 }'],
+    ['another canvas inserted first', () => document.body.prepend(document.createElement('canvas'))],
+    ['page 1 px wider', () => { document.querySelector('aside').style.width = '1301px'; }],
+    ['page much wider', () => { document.querySelector('aside').style.width = '1700px'; }],
+    ['page narrower', () => { document.querySelector('aside').style.width = '10px'; }],
+    ['page taller', () => { document.querySelector('aside').style.height = '1900px'; }],
+    ['page shorter', () => { document.querySelector('aside').style.height = '10px'; }],
+    ['page scrolled', () => window.scrollTo(10, 40)],
+    ['canvas moved', () => { document.querySelector('canvas').style.marginLeft = '30px'; }],
+    ['canvas resized', () => { document.querySelector('canvas').style.width = '150px'; }],
+    ['canvas scaled', () => { document.querySelector('canvas').style.scale = '1.5'; }],
+    ['canvas zoomed', () => { document.querySelector('canvas').style.zoom = '1.5'; }],
+    ['canvas turned', () => { document.querySelector('canvas').style.rotate = '90deg'; }],
+    ['canvas border grown', () => { document.querySelector('canvas').style.borderWidth = '20px'; }],
+    ['canvas clipped', () => { document.querySelector('main').style.cssText = 'overflow:hidden;width:70px'; }],
+    ['viewport resized', null],
+  ]) {
+    await t.test(`${name} between the captures`, async () => {
+      for (const sprite of [false, true]) {
+        const page = await browser.newPage();
+        await page.setContent(`<style>
+          body { margin:60px } canvas { display:block; border:6px solid white } aside { width:1300px; height:900px } ${css}
+        </style><main><canvas width="96" height="64"></canvas></main><aside></aside>`);
+        await page.evaluate((sprite) => {
+          const ctx = document.querySelector('canvas').getContext('2d');
+          ctx.fillStyle = 'red';
+          ctx.fillRect(0, 0, 96, 64);
+          ctx.fillStyle = 'white';
+          if (sprite) ctx.fillRect(40, 30, 8, 8);
+        }, sprite);
+        const screenshot = page.screenshot.bind(page);
+        let changes = 0;
+        page.screenshot = async (options) => {
+          const shot = await screenshot(options);
+          if (options.style === CANVAS_ONLY_STYLE && changes === 0) {
+            changes += 1;
+            await (change ? page.evaluate(change) : page.setViewportSize({ width: 700, height: 500 }));
+          }
+          return shot;
+        };
+        // An inserted canvas is empty and becomes the inspected one.
+        assert.equal((await sampleCanvas(page)).reason, sprite && !name.startsWith('another') ? 'nonblank' : 'low-variance');
+        assert.equal(changes, 1);
+        await page.close();
+      }
     });
   }
 
