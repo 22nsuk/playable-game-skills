@@ -58,7 +58,11 @@ LINK_LABEL = r"\[((?:\\.|[^\[\]\\])*)\]"
 REFERENCE_LINK = re.compile(rf"{LINK_LABEL}(?:{LINK_LABEL})?(?!\()")
 BLOCK_SCALAR = re.compile(r"[|>][-+]?(?:\s+#.*)?")
 QUOTED_SCALAR = re.compile(r"""("(?:\\.|[^"\\])*"|'(?:''|[^'])*')[ \t]*(?:\#[^\n]*)?(?=\n|\Z)""", re.DOTALL)
+DOCUMENT_START = re.compile(r"---(?:\s+#.*|\s*)")
+DOCUMENT_END = re.compile(r"\.\.\.(?:\s+#.*|\s*)")
 MAPPING_KEY = re.compile(r"""(?:"[^"]*"|'[^']*'|[^\s'"][^:]*):(?:\s|$)""")
+LIST_ITEM = re.compile(r"\s*-(?:\s|$)")
+LIST_VALUE = re.compile(rf"\s*(?:-\s+)*(?:{MAPPING_KEY.pattern}\s*)?(.*)")
 
 
 def _fold(lines: list[str]) -> str:
@@ -71,11 +75,24 @@ def _indentation(line: str) -> int:
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
-    """Minimal fallback for indented mappings of strings when PyYAML is absent."""
+    """Minimal fallback for indented mappings of strings when PyYAML is absent. Lists come back empty."""
     result: dict[str, Any] = {}
     parents = [(-1, result)]
-    lines = text.splitlines()
+    lines = text.lstrip("\ufeff").splitlines()
     position = 0
+
+    def quoted(value: str, following: int) -> tuple[str, int]:
+        """Return the quoted text and the line after it."""
+        rest = "\n".join([value, *lines[following:]])
+        match = QUOTED_SCALAR.match(rest)
+        if not match:
+            raise ValueError(f"Unterminated YAML string: {value!r}")
+        return match[1][1:-1], following + rest.count("\n", 0, match.end())
+
+    def next_content(index: int) -> int:
+        while index < len(lines) and (not lines[index].strip() or lines[index].lstrip().startswith("#")):
+            index += 1
+        return index
 
     def nested(indent: int) -> Iterator[str]:
         nonlocal position
@@ -86,12 +103,15 @@ def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
             position += 1
             yield line
 
-    while position < len(lines):
+    start = next_content(0)
+    if start < len(lines) and DOCUMENT_START.fullmatch(lines[start]):
+        position = start + 1
+    while (position := next_content(position)) < len(lines):
         raw_line = lines[position]
         position += 1
         line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
+        if DOCUMENT_END.fullmatch(raw_line) and next_content(position) == len(lines):
+            break
         if ":" not in line:
             raise ValueError(f"Unsupported YAML line without colon: {raw_line!r}")
         key, value = line.split(":", 1)
@@ -102,10 +122,21 @@ def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
             parents.pop()
         mapping = parents[-1][1]
         if not value or value.startswith("#"):
-            start = next((index for index in range(position, len(lines))
-                          if lines[index].strip() and not lines[index].lstrip().startswith("#")), None)
-            following = "" if start is None or _indentation(lines[start]) <= indent else lines[start].strip()
-            if not following or following.startswith("- ") or MAPPING_KEY.match(re.split(r"\s#", following)[0]):
+            start = next_content(position)
+            margin = _indentation(lines[start]) if start < len(lines) else -1
+            if margin >= indent and LIST_ITEM.match(lines[start]):
+                while start < len(lines) and (_indentation(lines[start]) > margin or (
+                        _indentation(lines[start]) == margin and LIST_ITEM.match(lines[start]))):
+                    value = LIST_VALUE.match(lines[start])[1]
+                    start += 1
+                    if value[:1] in ("'", '"'):
+                        _, start = quoted(value, start)
+                    start = next_content(start)
+                mapping[key] = []
+                position = start
+                continue
+            following = lines[start].strip() if margin > indent else ""
+            if not following or MAPPING_KEY.match(re.split(r"\s#", following)[0]):
                 child = {}
                 mapping[key] = child
                 parents.append((indent, child))
@@ -120,12 +151,8 @@ def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
             block = [line[margin:].rstrip() for line in block]
             value = (_fold(block) if value[0] == ">" else "\n".join(block)).strip()
         elif value[0] in ("'", '"'):
-            rest = "\n".join([value, *lines[position:]])
-            quoted = QUOTED_SCALAR.match(rest)
-            if not quoted:
-                raise ValueError(f"Unterminated YAML string: {raw_line!r}")
-            position += rest.count("\n", 0, quoted.end())
-            value = _fold([line.strip() for line in quoted[1][1:-1].split("\n")])
+            value, position = quoted(value, position)
+            value = _fold([line.strip() for line in value.split("\n")])
         else:
             parts: list[str] = []
             for part in chain([value], nested(indent)):

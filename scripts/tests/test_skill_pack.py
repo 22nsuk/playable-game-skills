@@ -317,33 +317,68 @@ my-game/references/controls.md
         self.assertTrue((codex / "router/mine").is_file())
         self.assertEqual(b"", manifest.read_bytes())
 
-    def interrupt_install(self, when, *options, how="exit"):
-        """Stop once at a step: mv "fail"s, the shell "exit"s, or it gets the named signal."""
+    def interrupt_install(self, when, *options, how="exit", then=""):
+        """Stop once at a step: mv "fail"s, the shell "exit"s, or it gets the named signal.
+
+        On a "full" disk, the failed run cannot move the new copy away either.
+        With "then", cleaning up after that step is killed at another one.
+        """
         output = self.command(BASH, "-c", """
             export AGENTS_SKILLS_DIR="$PWD/home/agents"
             interrupt_at() {
                 if [[ "$INTERRUPT" == "$1" ]]; then
-                    INTERRUPT=""
+                    local how="$HOW"
+                    INTERRUPT="$THEN" HOW=KILL THEN=""
+                    [[ "$how" != full ]] || FULL=true
                     echo "interrupted at $1" >&2
-                    case "$HOW" in
-                        fail) return 42 ;;
+                    case "$how" in
+                        fail|full) return 42 ;;
                         exit) exit 77 ;;
-                        *) sh -c 'kill -s "$0" "$PPID"; sleep 1' "$HOW" ;;
+                        *) sh -c 'kill -s "$0" "$PPID"; sleep 1' "$how" ;;
                     esac
                 fi
             }
             mv() {
                 local src="${@: -2:1}" dst="${@: -1}"
+                if [[ "$FULL$src$dst" == "true$AGENTS_SKILLS_DIR/alpha$AGENTS_SKILLS_DIR/.install."* ]]; then
+                    return 42
+                fi
                 if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at before || return; fi
                 if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at released || return; fi
                 if [[ "$src$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphacopied" ]]; then
                     cp -R "$src" "$dst"
                     interrupt_at copied || return
                 fi
+                if [[ "$src$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphaleaving" ]]; then
+                    mkdir "$dst"
+                    cp -R "$src"/.threejs-* "$src"/notes* "$dst"
+                    [[ ! -p "$src/channel" ]] || mkfifo "$dst/channel"
+                    interrupt_at leaving || return
+                fi
+                if [[ "$dst$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphafilled" ]]; then
+                    cp -R "$src" "$dst"
+                    interrupt_at filled || return
+                fi
                 if [[ "$dst$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphalanded" ]]; then
                     mkdir "$dst"
                     cp -R "$src"/.threejs-* "$dst"
                     interrupt_at landed || return
+                fi
+                if [[ "$dst$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphastarted" ]]; then
+                    mkdir "$dst"
+                    cp -R "$src/agents" "$dst"
+                    head -c 9 "$src/SKILL.md" > "$dst/SKILL.md"
+                    interrupt_at started || return
+                fi
+                if [[ "$src$INTERRUPT" == "$AGENTS_SKILLS_DIR/alpharemoving" ]]; then
+                    cp -R "$src" "$dst"
+                    command rm -r "$src/SKILL.md" "$src"/.threejs-*
+                    interrupt_at removing || return
+                fi
+                if [[ "$src$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphaemptied" ]]; then
+                    cp -R "$src" "$dst"
+                    command rm -rf "$src"/* "$src"/.threejs-*
+                    interrupt_at emptied || return
                 fi
                 command mv "$@" || return 1
                 if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at after || return; fi
@@ -356,9 +391,10 @@ my-game/references/controls.md
                 if [[ "$1" == "$AGENTS_SKILLS_DIR/alpha/"* ]]; then interrupt_at cleaned; fi
             }
             export -f interrupt_at mv rmdir
-            INTERRUPT="$1" HOW="$2" bash install.sh --agents "${@:3}"
-        """, "test", when, how, *options, success=False)
-        self.assertIn(f"interrupted at {when}", output)
+            INTERRUPT="$1" HOW="$2" THEN="$3" FULL="" bash install.sh --agents "${@:4}"
+        """, "test", when, how, then, *options, success=False)
+        for step in filter(None, (when, then)):
+            self.assertIn(f"interrupted at {step}", output)
         return self.root / "home/agents"
 
     def managed(self, target):
@@ -440,21 +476,191 @@ my-game/references/controls.md
         self.assertTrue((target / "alpha/mine").is_file())
         self.assertEqual([], [*target.glob("*.p*.alpha.*"), *target.glob("alpha/*.pending.*")])
 
-    def test_nothing_is_deleted_when_mv_had_to_copy_and_was_killed(self):
+    def test_a_copy_of_the_old_folder_never_stands_in_for_it(self):
         target = self.root / "home/agents"
-        for when in ("copied", "landed"):
-            with self.subTest(when=when):
-                self.skill("alpha", "old")
-                self.install("--agents")
-                (target / "alpha/mine").touch()
-                self.interrupt_install(when, "--force", how="KILL")
-                kept, = target.glob("*.previous.*")
-                for _ in range(2):
+        # Python cannot delete a Git Bash pipe on Windows.
+        remove = lambda path: self.command(BASH, "-c", f"rm -rf {path}")
+        self.addCleanup(remove, "home")
+        for when in ("copied", "leaving"):
+            for how in ("KILL", "fail"):
+                with self.subTest(when=when, how=how):
+                    remove("home")
+                    self.skill("alpha", "old")
+                    self.install("--agents")
+                    (target / "alpha/mine").touch()
+                    (target / "alpha/notes").write_text("first")
+                    self.command(BASH, "-c", "mkfifo home/agents/alpha/channel")
+                    self.interrupt_install(when, "--force", how=how)
+                    (target / "alpha/notes").write_text("second")
+                    self.install("--agents")
+                    self.assertTrue((target / "alpha/mine").is_file())
+                    self.assertEqual("second", (target / "alpha/notes").read_text())
+                    self.assertEqual(["alpha"], self.managed(target))
+                    self.assertEqual([], [*target.glob("*.p*.alpha.*"), *target.glob("alpha/*.pending.*")])
+                    aside, = target.glob(".install.*/unfinished")
+                    self.assertEqual("first", (aside / "notes").read_text())
+                    remove("home/agents/alpha")
+                    self.install("--agents")
+                    self.assertTrue((target / "alpha/SKILL.md").is_file())
+
+    def test_both_folders_stay_when_each_lacks_something(self):
+        self.skill("alpha")
+        self.install("--agents")
+        notes = self.root / "home/agents/alpha/notes"
+        notes.write_text("first")
+        target = self.interrupt_install("leaving", "--force", how="KILL")
+        notes.write_text("fi")
+        output = self.install("--agents")
+        kept, = target.glob("*.previous.*")
+        self.assertIn("may have left this folder incomplete", output)
+        self.assertIn(kept.name, output)
+        self.assertEqual("first", (kept / "notes").read_text())
+        self.assertEqual("fi", notes.read_text())
+        self.assertTrue((target / "alpha/SKILL.md").is_file())
+
+    def test_unfinished_replacement_gives_way_to_the_previous_folder(self):
+        target = self.root / "home/agents"
+        for when in ("landed", "started", "removing"):
+            for how in ("KILL", "fail", "full"):
+                for managed in (True, False):
+                    with self.subTest(when=when, how=how, managed=managed):
+                        shutil.rmtree(target, ignore_errors=True)
+                        self.skill("alpha", "old")
+                        self.install("--agents")
+                        if not managed:
+                            for record in target.glob(".threejs-*"):
+                                record.unlink()
+                            (target / "alpha" / f"{MANIFEST}.id").unlink()
+                        (target / "alpha/mine").touch()
+                        self.skill("alpha", "new")
+                        self.interrupt_install(when, "--force", how=how)
+                        for _ in range(2):
+                            output = self.install("--agents")
+                            self.assertTrue((target / "alpha/mine").is_file(), output)
+                            self.assertIn("old", (target / "alpha/SKILL.md").read_text())
+                            self.assertEqual(["alpha"] if managed else [], self.managed(target))
+                        self.assertEqual([], [*target.glob("*.p*.alpha.*"), *target.glob("alpha/*.pending.*")])
+                        self.install("--agents", "--force")
+                        self.assertIn("new", (target / "alpha/SKILL.md").read_text())
+
+    def test_unfinished_first_copy_is_installed_again(self):
+        target = self.root / "home/agents"
+        self.skill("alpha")
+        for when in ("landed", "started"):
+            for how in ("KILL", "fail", "full"):
+                with self.subTest(when=when, how=how):
+                    shutil.rmtree(target, ignore_errors=True)
+                    self.interrupt_install(when, how=how)
                     output = self.install("--agents")
-                    self.assertTrue((kept / "mine").is_file(), output)
-                    self.assertIn(kept.name, output)
-                    self.assertEqual(when == "copied", (target / "alpha/mine").is_file())
-                shutil.rmtree(target)
+                    self.assertIn("Test skill", (target / "alpha/SKILL.md").read_text(), output)
+                    self.assertEqual(["alpha"], self.managed(target))
+                    self.assertIn("Skipping", self.install("--agents"))
+                    self.assertEqual({"alpha", MANIFEST, f"{MANIFEST}.ids"}, self.entries(target))
+
+    def test_edits_to_an_unfinished_copy_are_kept(self):
+        target = self.root / "home/agents"
+        for when, options in (("landed", ()), ("landed", ("--force",))):
+            with self.subTest(when=when, options=options):
+                shutil.rmtree(target, ignore_errors=True)
+                self.skill("beta")
+                self.skill("alpha")
+                if options:
+                    self.install("--agents")
+                self.interrupt_install(when, *options, how="KILL")
+                (target / "alpha/edit").touch()
+                output = self.install("--agents")
+                self.assertTrue((target / "alpha/SKILL.md").is_file(), output)
+                self.assertEqual(["alpha", "beta"], self.managed(target))
+                edit, = target.glob(".install.*/unfinished/edit")
+                self.assertIn(edit.parents[1].name, output)
+
+    def test_unrecognized_part_of_a_folder_is_reported(self):
+        target = self.root / "home/agents"
+        self.skill("alpha")
+        for when, options in (("started", ()), ("started", ("--force",)), ("removing", ("--force",))):
+            with self.subTest(when=when, options=options):
+                shutil.rmtree(target, ignore_errors=True)
+                if options:
+                    self.install("--agents")
+                self.interrupt_install(when, *options, how="KILL")
+                (target / "alpha/edit").touch()
+                self.assertIn("may have left this folder incomplete", self.install("--agents"))
+                self.assertTrue((target / "alpha/edit").is_file())
+                self.assertEqual([], self.managed(target))
+                self.assertEqual(len(options), len(list(target.glob("*.previous.*"))))
+
+    def test_edits_to_a_finished_copy_stay_in_place(self):
+        target = self.root / "home/agents"
+        for options in ((), ("--force",)):
+            with self.subTest(options=options):
+                shutil.rmtree(target, ignore_errors=True)
+                self.skill("alpha", "old")
+                if options:
+                    self.install("--agents")
+                self.skill("alpha", "new")
+                self.interrupt_install("filled", *options, how="KILL")
+                (target / "alpha/SKILL.md").write_text("local edit")
+                for _ in range(2):
+                    self.install("--agents")
+                    self.assertEqual("local edit", (target / "alpha/SKILL.md").read_text())
+                    self.assertEqual(["alpha"], self.managed(target))
+                self.assertEqual(len(options), len(list(target.glob("*.previous.*"))))
+
+    def test_recovery_can_be_interrupted_too(self):
+        target = self.root / "home/agents"
+        for first, how, then, second in (("after", "exit", "removing", None), ("before", "KILL", "", "landed"),
+                                         ("before", "KILL", "", "started"), ("before", "fail", "landed", None),
+                                         ("landed", "KILL", "", "emptied"), ("removing", "KILL", "", "emptied")):
+            for again in ("KILL", "fail") if second else (None,):
+                with self.subTest(first=first, then=then or second, again=again):
+                    shutil.rmtree(target, ignore_errors=True)
+                    self.skill("alpha", "old")
+                    self.install("--agents")
+                    (target / "alpha/mine").touch()
+                    self.skill("alpha", "new")
+                    self.interrupt_install(first, "--force", how=how, then=then)
+                    if second:
+                        self.interrupt_install(second, how=again)
+                    for _ in range(2):
+                        output = self.install("--agents")
+                        self.assertTrue((target / "alpha/mine").is_file(), output)
+                        self.assertIn("old", (target / "alpha/SKILL.md").read_text())
+                        self.assertEqual(["alpha"], self.managed(target))
+                    self.assertEqual([], [*target.glob("*.p*.alpha.*"), *target.glob("alpha/*.pending.*")])
+
+    def test_previous_folder_returns_whatever_it_held(self):
+        self.skill("alpha")
+        target = self.root / "home/agents"
+        for how in ("KILL", "fail"):
+            with self.subTest(how=how):
+                shutil.rmtree(target, ignore_errors=True)
+                (target / "alpha").mkdir(parents=True)
+                self.interrupt_install("started", "--force", how=how)
+                self.install("--agents")
+                self.assertEqual([], list((target / "alpha").iterdir()))
+                self.assertEqual([], list(target.glob("*.previous.*")))
+
+    def test_original_equal_to_the_new_copy_stays_when_it_cannot_be_moved(self):
+        self.skill("alpha")
+        target = self.root / "home/agents"
+        shutil.copytree(self.skills / "alpha", target / "alpha")
+        for how in ("fail", "KILL"):
+            with self.subTest(how=how):
+                self.interrupt_install("released", "--force", how=how)
+                self.assertTrue((target / "alpha/SKILL.md").is_file())
+                self.assertIn("Skipping", self.install("--agents"))
+                self.assertEqual([], self.managed(target))
+
+    def test_unfinished_prune_puts_the_whole_skill_back(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        self.install("--agents")
+        shutil.rmtree(source)
+        target = self.interrupt_install("removing", "--prune-managed", how="KILL")
+        output = self.install("--agents")
+        self.assertTrue((target / "alpha/SKILL.md").is_file(), output)
+        self.install("--agents", "--prune-managed")
+        self.assertEqual({"beta", MANIFEST, f"{MANIFEST}.ids"}, self.entries(target))
 
     def test_only_the_replacing_run_deletes_the_previous_folder(self):
         for when in ("after", "committed"):
@@ -543,6 +749,7 @@ my-game/references/controls.md
         record, = target.glob("*.pending.*")
         (record / ".DS_Store").touch()
         (target / "alpha").mkdir()
+        (target / "alpha/other").touch()
         self.install("--agents")
         self.install("--agents", "--force")
         self.install("--agents")
@@ -719,15 +926,15 @@ my-game/references/controls.md
     def test_interrupted_move_never_claims_a_replacement(self):
         source = self.skill("alpha")
         self.skill("beta")
-        for when in ("before", "after"):
-            with self.subTest(when=when):
-                target = self.interrupt_install(when)
+        for when, how in (("before", "exit"), ("before", "KILL"), ("after", "exit"), ("after", "KILL")):
+            with self.subTest(when=when, how=how):
+                target = self.interrupt_install(when, how=how)
                 if when == "after":
                     shutil.rmtree(target / "alpha")
                 shutil.copytree(source, target / "alpha")
                 self.install("--agents")
                 self.assertEqual(["beta"], (target / ".threejs-game-skills-managed").read_text().splitlines())
-                self.assertEqual([], list(target.rglob("*.pending.*")))
+                self.assertEqual([], [*target.glob("*.pending.*"), *target.glob("alpha/*.pending.*")])
                 shutil.rmtree(target)
 
     def test_interrupted_force_keeps_the_original_managed_folder(self):
