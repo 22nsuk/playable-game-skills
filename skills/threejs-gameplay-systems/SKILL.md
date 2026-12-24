@@ -1,6 +1,6 @@
 ---
 name: threejs-gameplay-systems
-description: "Scaffold Three.js projects and build gameplay loops, input, physics, and cameras; not HUD or art."
+description: "Scaffold a Three.js game or code its mechanics: loop, input, movement, camera, physics, enemies, levels, progression, retry; not HUD, art or effects."
 ---
 
 # Three.js Gameplay Systems

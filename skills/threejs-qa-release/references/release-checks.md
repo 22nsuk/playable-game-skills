@@ -14,6 +14,11 @@ Apply the full list for a release or a complete game. For a narrow change select
 - DPR and frame time acceptable on the mobile tier.
 - Desktop input still works unless it was intentionally removed.
 
+## Large displays and first visits
+
+- Open the screens and active play at the largest supported size, such as 2560x1440 with device scale 1 for a desktop game. The inspector's desktop profile is 1280x720, so a larger size needs its own browser run. HUD text, portraits, speech bubbles and banners must be readable at the normal viewing distance there and at the smallest supported size.
+- Serve the production build, clear the browser cache and throttle the network. Open each new screen once in play order and watch for textures, portraits or models that pop in. A warm cache or the dev server hides this.
+
 ## Access and comfort
 
 - Measure minimum HUD/banner text and state-indicator contrast across reachable composited colors using `threejs-game-ui-designer/references/ui-patterns.md`. Record the minimum, relevant scene/UI states (including intermediate backgrounds), and any justified bounds; do not infer a pass from brightness extremes alone. Retain non-color cues and applicable text scaling/reflow; document narrowly justified play-surface exceptions.

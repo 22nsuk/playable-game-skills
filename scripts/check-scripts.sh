@@ -9,7 +9,7 @@ find scripts skills \( -name node_modules -o -name dist -o -name __pycache__ -o 
 while IFS= read -r -d '' file; do
   case "$file" in
     *.sh) bash -n "$file" ;;
-    *.py) python3 scripts/check-python-syntax.py "$file" ;;
+    *.py) "${PYTHON:-python3}" scripts/check-python-syntax.py "$file" ;;
     *) node --check "$file" ;;
   esac
 done

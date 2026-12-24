@@ -1,6 +1,6 @@
 ---
 name: threejs-debug-profiler
-description: "Debug Three.js runtime, rendering, and input; profile FPS, GPU, and memory. Not release QA."
+description: "Find and fix Three.js black screens, errors, loading, resize or input bugs, slow frames and memory leaks; profile FPS, GPU and draw calls; not release QA."
 ---
 
 # Three.js Debug Profiler

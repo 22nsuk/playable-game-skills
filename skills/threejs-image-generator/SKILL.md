@@ -1,6 +1,6 @@
 ---
 name: threejs-image-generator
-description: "Generate or edit Three.js game concepts, textures, and UI images; not 3D or runtime VFX."
+description: "Generate or edit images for a Three.js game: concepts, textures, skies, decals, icons, logos, portraits, menu art; not 3D models or runtime VFX."
 ---
 
 # Three.js Image Generator

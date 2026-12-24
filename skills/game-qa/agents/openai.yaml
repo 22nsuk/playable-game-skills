@@ -1,4 +1,4 @@
 interface:
   display_name: "Game QA"
-  short_description: "Playtest games and verify evidence on each runtime"
+  short_description: "Playtest, measure and verify games on each runtime"
   default_prompt: "Use $game-qa to check the requested game behavior on each target and report what passed, failed or could not run."

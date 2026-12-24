@@ -1,6 +1,6 @@
 ---
 name: threejs-aaa-vfx-builder
-description: "Build real-time Three.js combat, ability, and environmental VFX; not general scene art."
+description: "Build or improve real-time Three.js effects: explosions, spells, weapon impacts, shields, trails, particles, ambient effects; not general scene art or lighting."
 ---
 
 # Three.js AAA VFX Builder

@@ -20,6 +20,7 @@ For puzzle, turn-based or relaxed games, use the same structure with a legal mov
 - **Keep content as data.** Store speaker, text, picture and trigger outside the scene code. Group entries by the unit that will grow, such as a chapter, faction or character. When several entries fit, choose the most specific one by a stated rule.
 - **Plan for gaps.** Supply general lines and a presentable placeholder for missing text, portraits or scenes. Decide which moments deserve authored content and which can be assembled.
 - **Check every route.** Verify that each reachable combination resolves, every referenced picture and speaker exists and the longest line fits. Check that a validator accepts the fallback the game itself supports.
+- **Count repeats.** A route check confirms that some line exists. It does not notice the same line every time. For each mode or route, list what one full playthrough says in each slot, such as opening, reply, closing, reaction, hint or bark. Count the repeats and look closely at first and last lines. Decide how many are acceptable, since a greeting may repeat on purpose. Give a new mode its own pool for the slots it repeats. Do the same for barks, quest text and hints outside story scenes.
 - **Prove the extension.** In a disposable copy, add one new entry with only the required fields. Play or resolve all of its scenes. Fix hidden lists that still name the original cast.
 
 Let the player finish the text, move on or skip the whole scene. Do not replay it automatically after a retry. Load the next picture before turning the page. Keep the meaning available without sound, motion or color alone.
@@ -28,4 +29,4 @@ Check names, numbers, relationships and order against the game's own state. Avoi
 
 ## Accept the result
 
-Record the first and last lesson, one interrupted lesson, a full scene, a skipped scene, a missing-content case and the return to normal play. Include each supported input and the narrowest layout. A list of files or a passing content check cannot show that a newcomer understood it. Report player observations separately.
+Record the first and last lesson, one interrupted lesson, a full scene, a skipped scene, a missing-content case, the repeat count per route and the return to normal play. Include each supported input and the narrowest layout. A list of files or a passing content check cannot show that a newcomer understood it. Report player observations separately.

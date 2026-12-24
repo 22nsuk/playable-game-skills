@@ -18,8 +18,9 @@ Use the project's supported launch and capture tools. Confirm that the expected 
 
 Other programs often use the same computer. Measure when the work reaches that step. Waiting for a quiet moment is never a requirement, and neither other people's programs nor an uncertain reading should hold up independent work.
 
+- **Serve one decision.** Before starting, name the decision, the scenarios that can settle it and the stopping point. Stop when it is settled. More scenes need a new decision.
 - **Compare in alternation.** Run old, new, new, old with the same scene, settings and tool. Reversing the second pair keeps a steadily growing load from looking like a slower build. If both versions change together, the machine changed. A gap that points the same way in both orders suggests a real difference, unless the recorded load rose and fell with it.
-- **Sequence your own load.** Do not run your own simulation, build and timing test on top of each other. Record other obvious load beside the result without stopping it.
+- **Take turns with your own load.** Do not run your own simulation, build and timing test on top of each other. Hold the machine only while a run is going. While its owner edits or reads results, other work can use it. An independent review needs little of it and goes on throughout. Record other obvious load beside the result without stopping it.
 - **Close uncertain results.** If a second round still disagrees, report the range as inconclusive, name the scene and the comparison that would settle it, then continue. Recheck only that scene the next time the build is measured anyway.
 - **Limit the claim.** A comparison supports "no slower than before here". A frame-rate promise for a particular device needs that device. Mark it NOT RUN when unavailable.
 
@@ -73,7 +74,7 @@ For each entry, put `result.json` and its own evidence files under `<plan direct
 - All results need the matching `runId`, `revision` and entire `check`, a `status` and a nonempty `observed` description. For `fail` give the mismatch and reproduction steps. For `not-run` give the blocker and next step. Keep available diagnostics even on failure.
 - A `pass` requires the actual `command` or manual procedure and a separate nonempty `log` file (.txt, .log, .json or .xml). Use filenames within the same check directory. Keep original reports and copy relevant files before a test runner clears them.
 - `build` covers build output only. `logic` covers the recorded assertions. Both can run without graphics.
-- `play` additionally requires `input` describing the player actions and an active-play PNG or JPEG `capture`. `motion` requires an unpaused WebM or MP4 `capture`. Use both checks when both claims matter. Neither can use the headless runtime.
+- `play` additionally requires `input` describing the player actions and an active-play PNG or JPEG `capture`. `motion` requires an unpaused WebM or MP4 `capture`. An MP4 container that declares a still-image brand such as AVIF or HEIC does not count. Use both checks when both claims matter. Neither can use the headless runtime.
 - Web play and motion require an HTTP(S) `url` in the plan and matching `verifiedUrl` in the result. Use the exact observed URL including query and trailing slash. Check the served build independently.
 
 Both result and baseline comparisons preserve every field inside a check, including custom settings. JSON types and values must match at every level. Object key order may vary. Array order matters. The numbers `1`, `1.0` and `1e0` are equal, while `true` and `"1"` are distinct from each of them. Use finite JSON numbers. The checker rejects `NaN`, `Infinity` and `-Infinity`.

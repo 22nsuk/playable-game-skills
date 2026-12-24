@@ -81,10 +81,12 @@ test('CLI help works without browser dependencies', () => {
   assert.match(result.stdout, /setPausedForScreenshot/);
 });
 
-test('CLI help preserves the realpath entrypoint when invoked through a symlink', async (t) => {
-  const { root, script, game } = await isolatedInspector(t);
-  const linked = path.join(root, 'linked inspector.mjs');
-  await symlink(script, linked);
+test('CLI help preserves the realpath entrypoint when invoked through a linked path', async (t) => {
+  const { root, installed, script, game } = await isolatedInspector(t);
+  const windows = process.platform === 'win32';
+  const alias = path.join(root, windows ? 'linked skill' : 'linked inspector.mjs');
+  await symlink(windows ? installed : script, alias, windows ? 'junction' : 'file');
+  const linked = windows ? path.join(alias, path.basename(script)) : alias;
   const result = spawnSync(process.execPath, [linked, '--help'], { cwd: game, encoding: 'utf8', timeout: 5000 });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Usage: inspect-threejs-canvas/);

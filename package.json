@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check:scripts": "bash scripts/check-scripts.sh",
-    "validate:skills": "scripts/validate-skills.sh skills",
-    "eval:routing": "python3 -B scripts/evaluate_routing.py",
-    "eval:gameplay": "python3 -B scripts/evaluate_gameplay.py",
-    "test:helpers": "python3 -B -m unittest discover -s scripts/tests -p 'test_*.py' && node --test scripts/tests/*.test.mjs",
-    "install:codex": "./install.sh --codex",
-    "install:claude": "./install.sh --claude",
-    "install:antigravity": "./install.sh --antigravity",
-    "install:all": "./install.sh --all"
+    "check:scripts": "node scripts/run.mjs bash scripts/check-scripts.sh",
+    "validate:skills": "node scripts/run.mjs bash scripts/validate-skills.sh skills",
+    "eval:routing": "node scripts/run.mjs python -B scripts/evaluate_routing.py",
+    "eval:gameplay": "node scripts/run.mjs python -B scripts/evaluate_gameplay.py",
+    "test:helpers": "node scripts/run.mjs python -B -m unittest discover -s scripts/tests -p \"test_*.py\" && node --test \"scripts/tests/*.test.mjs\"",
+    "install:codex": "node scripts/run.mjs bash install.sh --codex",
+    "install:claude": "node scripts/run.mjs bash install.sh --claude",
+    "install:antigravity": "node scripts/run.mjs bash install.sh --antigravity",
+    "install:all": "node scripts/run.mjs bash install.sh --all"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",

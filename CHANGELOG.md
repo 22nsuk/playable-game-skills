@@ -4,13 +4,17 @@
 
 These changes come from reviewing the skills actually loaded during a long multi-feature upgrade of an existing game. The guidance applies to any engine and genre.
 
-- `game-director` names the specialist to load before each kind of decision and asks for a reload after the context is compacted. It checks rules and measuring tools before long verification runs.
-- `game-design` adds guides for [balance tuning](skills/game-design/references/balance-tuning.md) and for [tutorials and story](skills/game-design/references/tutorials-and-story.md). A small helper judges recorded rates and refuses widened targets or failed instrument checks.
+- `game-director` names the specialist to load before each kind of decision. Its text is half as long, with details in a [starting and finishing](skills/game-director/references/start-and-finish.md) guide. It puts skill names into the host's plan so they survive when the context is compacted, and starts reviews before long verification runs. `threejs-game-director` keeps only what is specific to the browser.
+- The shared specialists end with a short pointer to the skill for the next kind of decision. Standalone requests ignore it.
+- `game-design` adds guides for [balance tuning](skills/game-design/references/balance-tuning.md) and for [tutorials and story](skills/game-design/references/tutorials-and-story.md). A small helper judges recorded rates and refuses widened targets or failed instrument checks. Content behind a gate is tuned for the players who passed it, and repeated story lines are counted per mode. Screens passed before every round remember the last choice.
 - `game-asset-production` reviews every generated image at full size, including limbs, hands, props and edges. A contact sheet can no longer approve a picture.
-- `game-feel` tests brief action windows across neighboring states. `game-qa` checks that a new screen or mode leaves ordinary play unchanged and compares measurements in alternation without waiting for a quiet machine.
+- `game-feel` tests brief action windows across neighboring states. `game-qa` checks that a new screen or mode leaves ordinary play unchanged and compares measurements in alternation without waiting for a quiet machine. Each measurement serves one named decision. New checks cover large displays, first visits over a slow connection and [saved data](skills/game-qa/references/saved-data.md).
 - The router accepts `--focus design` for difficulty and balance edits.
-- Every skill description now opens with a sentence of at most 100 characters. The validator enforces it.
+- Every skill description now opens with a sentence of at most 160 characters that names when to load it. The validator enforces the length.
 - The Flame Dodge evaluator accepts added screens before a match, still requires the original menus in order and taps animated buttons with real touch input.
+- `install.sh --force` keeps the old folder until its replacement is in place. After a failure or interruption it restores that folder, or keeps it and reports where it is. A copy that stopped partway does not count as installed. `--prune-managed` removes only folders it can identify as its own, instead of trusting the name. Retired skills from earlier installations are kept and reported.
+- The evidence checker requires a separate, undamaged PNG for each capture. The balance helper prints counts, notes thin samples and never passes an exact target. The gameplay evaluator reports a missing observation as NOT RUN and an observed failure as FAIL.
+- The npm scripts run from the Windows command prompt. CI runs every offline Python and Node test on Linux and Windows.
 
 ## [v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0) — 2026-12-23
 

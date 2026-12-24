@@ -670,5 +670,11 @@
     "prompt": "Rebalance the four starting decks in our Godot 4 GDScript desktop game so none dominates, and verify the result.",
     "input": {"intent": "edit", "engine": "godot4-gdscript", "runtime": "native", "focus": ["design", "qa"]},
     "expected": {"intent": "edit", "route": "godot", "skills": ["game-design", "godot4-gdscript", "game-qa"]}
+  },
+  {
+    "id": "r113", "kind": "should",
+    "prompt": "Make the ledge climb in our Unity desktop game about a third faster, including its recovery.",
+    "input": {"intent": "edit", "engine": "unity", "runtime": "native", "focus": ["feel"]},
+    "expected": {"intent": "edit", "route": "project", "skills": ["game-feel"]}
   }
 ]

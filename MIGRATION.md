@@ -39,7 +39,7 @@ If you already pulled the old repository's move notice, have local commits, or c
 
 Run the same installer option you used originally. For example, `./install.sh --codex` adds missing skills and skips existing folders. It does not refresh their contents. After reviewing all same-named folders, `./install.sh --codex --force` replaces them, including unmanaged ones. Use the matching target for other agents. `--all` covers Codex and Claude Code only.
 
-Keep `.threejs-game-skills-managed` and any pending or cleanup markers in place. They identify earlier installations for recovery and pruning. No rename, purge or `--prune-managed` is needed for this move. The [installer notes](README.md#install) describe recovery and locking.
+Keep `.threejs-game-skills-managed`, `.threejs-game-skills-managed.ids`, the `.threejs-game-skills-managed.id` file inside each skill, and any pending, cleanup or previous folders in place. They identify earlier installations for recovery and pruning. An installation made before ids existed keeps working. Pruning leaves its retired skills in place and names them, so you can delete them yourself. No rename, purge or `--prune-managed` is needed for this move. The [installer notes](README.md#install) describe recovery and locking.
 
 ## Check the result
 

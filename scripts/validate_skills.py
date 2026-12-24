@@ -13,6 +13,7 @@ import re
 import string
 import sys
 from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -25,11 +26,12 @@ except ImportError:  # pragma: no cover - stdlib fallback when PyYAML is absent
 MAX_SKILL_NAME_LENGTH = 64
 MAX_DESCRIPTION_LENGTH = 1024
 # Some hosts list only about this much of each description.
-MAX_SUMMARY_LENGTH = 100
+MAX_SUMMARY_LENGTH = 160
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "metadata"}
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
 RESOURCE_DIRS = ("references", "scripts", "assets")
+SCRIPT_ARGUMENTS = re.compile(r"(\.(?:py|sh|[cm]?js))\s+.*")
 INLINE_SKILL_NAME = re.compile(r"`(\$?)([a-z0-9][a-z0-9-]*)`")
 LINK_START = re.compile(
     r"""
@@ -50,24 +52,119 @@ SIBLING_PREFIX = re.compile(
     r"(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
     rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
 )
-LITERAL_PREFIX = re.compile(r"(?<![\w./:-])(?:\.\.?/)*" + SIBLING_PREFIX.pattern)
+LITERAL_PREFIX = re.compile(r"(?<![\w./:-])(?:\.\.?/)*(?:" + SIBLING_PREFIX.pattern + r"|(?:references|scripts)/)")
+EXTERNAL_LINK = re.compile(r"[a-z][a-z0-9+.-]+:|//", re.IGNORECASE)
+LINK_LABEL = r"\[((?:\\.|[^\[\]\\])*)\]"
+REFERENCE_LINK = re.compile(rf"{LINK_LABEL}(?:{LINK_LABEL})?(?!\()")
+BLOCK_SCALAR = re.compile(r"[|>][-+]?(?:\s+#.*)?")
+QUOTED_SCALAR = re.compile(r"""("(?:\\.|[^"\\])*"|'(?:''|[^'])*')[ \t]*(?:\#[^\n]*)?(?=\n|\Z)""", re.DOTALL)
+DOCUMENT_START = re.compile(r"---(?:\s+#.*|\s*)")
+DOCUMENT_END = re.compile(r"\.\.\.(?:\s+#.*|\s*)")
+MAPPING_KEY = re.compile(r"""(?:"[^"]*"|'[^']*'|[^\s'"][^:]*):(?:\s|$)""")
+LIST_ITEM = re.compile(r"\s*-(?:\s|$)")
+LIST_VALUE = re.compile(rf"\s*(?:-\s+)*(?:{MAPPING_KEY.pattern}\s*)?(.*)")
+
+
+def _fold(lines: list[str]) -> str:
+    """Join lines as YAML does: a break becomes a space, and blank lines become breaks."""
+    return re.sub(r"\n(\n*)", lambda breaks: breaks[1] or " ", "\n".join(lines))
+
+
+def _indentation(line: str) -> int:
+    return len(line) - len(line.lstrip())
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
-    """Minimal fallback parser for flat key: value YAML blocks when PyYAML is absent."""
+    """Minimal fallback for indented mappings of strings when PyYAML is absent. Lists come back empty."""
     result: dict[str, Any] = {}
-    for raw_line in text.splitlines():
+    parents = [(-1, result)]
+    lines = text.lstrip("\ufeff").splitlines()
+    position = 0
+
+    def quoted(value: str, following: int) -> tuple[str, int]:
+        """Return the quoted text and the line after it."""
+        rest = "\n".join([value, *lines[following:]])
+        match = QUOTED_SCALAR.match(rest)
+        if not match:
+            raise ValueError(f"Unterminated YAML string: {value!r}")
+        return match[1][1:-1], following + rest.count("\n", 0, match.end())
+
+    def next_content(index: int) -> int:
+        while index < len(lines) and (not lines[index].strip() or lines[index].lstrip().startswith("#")):
+            index += 1
+        return index
+
+    def nested(indent: int) -> Iterator[str]:
+        nonlocal position
+        while position < len(lines):
+            line = lines[position]
+            if line.strip() and _indentation(line) <= indent:
+                return
+            position += 1
+            yield line
+
+    start = next_content(0)
+    if start < len(lines) and DOCUMENT_START.fullmatch(lines[start]):
+        position = start + 1
+    while (position := next_content(position)) < len(lines):
+        raw_line = lines[position]
+        position += 1
         line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
+        if DOCUMENT_END.fullmatch(raw_line) and next_content(position) == len(lines):
+            break
         if ":" not in line:
             raise ValueError(f"Unsupported YAML line without colon: {raw_line!r}")
         key, value = line.split(":", 1)
         key = key.strip()
         value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
-        result[key] = value
+        indent = _indentation(raw_line)
+        while parents[-1][0] >= indent:
+            parents.pop()
+        mapping = parents[-1][1]
+        if not value or value.startswith("#"):
+            start = next_content(position)
+            margin = _indentation(lines[start]) if start < len(lines) else -1
+            if margin >= indent and LIST_ITEM.match(lines[start]):
+                while start < len(lines) and (_indentation(lines[start]) > margin or (
+                        _indentation(lines[start]) == margin and LIST_ITEM.match(lines[start]))):
+                    value = LIST_VALUE.match(lines[start])[1]
+                    start += 1
+                    if value[:1] in ("'", '"'):
+                        _, start = quoted(value, start)
+                    start = next_content(start)
+                mapping[key] = []
+                position = start
+                continue
+            following = lines[start].strip() if margin > indent else ""
+            if not following or MAPPING_KEY.match(re.split(r"\s#", following)[0]):
+                child = {}
+                mapping[key] = child
+                parents.append((indent, child))
+                continue
+            value = following
+            position = start + 1
+        if BLOCK_SCALAR.fullmatch(value):
+            block = list(nested(indent))
+            margin = _indentation(next((line for line in block if line.strip()), ""))
+            if any(line.strip() and _indentation(line) < margin for line in block):
+                raise ValueError(f"Unsupported YAML indentation below {raw_line!r}")
+            block = [line[margin:].rstrip() for line in block]
+            value = (_fold(block) if value[0] == ">" else "\n".join(block)).strip()
+        elif value[0] in ("'", '"'):
+            value, position = quoted(value, position)
+            value = _fold([line.strip() for line in value.split("\n")])
+        else:
+            parts: list[str] = []
+            for part in chain([value], nested(indent)):
+                part = part.strip()
+                content = re.split(r"(?:^|\s)#", part, maxsplit=1)[0].rstrip()
+                if value[0] in "|>" or (value[0] not in "[{" and re.search(r":(?:\s|$)", content)):
+                    raise ValueError(f"Unsupported YAML value, quote it: {part!r}")
+                parts.append(content)
+                if content != part:
+                    break
+            value = _fold(parts).strip()
+        mapping[key] = value
     return result
 
 
@@ -105,23 +202,13 @@ def validate_openai_yaml(skill_path: Path) -> list[str]:
         return ["Missing agents/openai.yaml"]
 
     raw = openai_yaml.read_text(encoding="utf-8")
-    if yaml is not None:
-        try:
-            data = yaml.safe_load(raw)
-        except Exception as exc:  # pragma: no cover
-            return [f"Invalid YAML in agents/openai.yaml: {exc}"]
-        interface = data.get("interface") if isinstance(data, dict) else None
-        if not isinstance(interface, dict):
-            return ["agents/openai.yaml must define an 'interface' mapping"]
-    else:
-        interface = {}
-        for line in raw.splitlines():
-            m = re.match(r"^\s+([a-z_]+)\s*:\s*(.+)$", line)
-            if m:
-                val = m.group(2).strip()
-                if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-                    val = val[1:-1]
-                interface[m.group(1)] = val
+    try:
+        data = parse_yaml_block(raw)
+    except Exception as exc:
+        return [f"Invalid YAML in agents/openai.yaml: {exc}"]
+    interface = data.get("interface") if isinstance(data, dict) else None
+    if not isinstance(interface, dict):
+        return ["agents/openai.yaml must define an 'interface' mapping"]
 
     for key in REQUIRED_OPENAI_INTERFACE_KEYS:
         val = interface.get(key)
@@ -153,7 +240,7 @@ def project_names(skills_root: Path) -> set[str]:
     return names
 
 
-def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
+def link_destinations(markdown: str) -> Iterator[tuple[re.Match[str], int, int]]:
     """Locate destination spans in inline links and reference definitions."""
     end = 0
     for opener in LINK_START.finditer(markdown):
@@ -184,7 +271,33 @@ def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
             while end > start and markdown[end - 1] in " \t":
                 end -= 1
         if end > start:
-            yield start, end
+            yield opener, start, end
+
+
+def hide_external_labels(markdown: str, links: list[tuple[re.Match[str], int, int]]) -> str:
+    """Blank the text of links that leave the pack. It can look like a local path."""
+    labels: list[tuple[int, int]] = []
+    names: set[str] = set()
+    for opener, start, end in links:
+        if not EXTERNAL_LINK.match(markdown, start, end):
+            continue
+        if opener["definition"]:
+            names.add(" ".join(re.search(LINK_LABEL, opener[0])[1].split()).casefold())
+            continue
+        depth = 0
+        for index in range(opener.start(), -1, -1):
+            if markdown[index] in "[]" and markdown[index - 1:index] != "\\":
+                depth += 1 if markdown[index] == "]" else -1
+                if not depth:
+                    labels.append((index, opener.start()))
+                    break
+    for reference in REFERENCE_LINK.finditer(markdown):
+        if " ".join((reference[2] or reference[1]).split()).casefold() in names:
+            labels.append(reference.span(1))
+    characters = list(markdown)
+    for start, end in labels:
+        characters[start:end] = re.sub(r"[^\n]", " ", markdown[start:end])
+    return "".join(characters)
 
 
 def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
@@ -196,13 +309,15 @@ def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
 
 def referenced_paths(markdown: str) -> Iterator[str]:
     """Parse each destination once, keeping URL decoding out of literal paths."""
+    links = list(link_destinations(markdown))
+    prose = hide_external_labels(markdown, links)
     cursor = 0
-    for start, end in link_destinations(markdown):
-        yield from literal_paths(markdown[cursor:start])
+    for _, start, end in links:
+        yield from literal_paths(prose[cursor:start])
         cursor = end
         destination = MARKDOWN_ESCAPE.sub(r"\1", markdown[start:end])
         yield unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
-    yield from literal_paths(markdown[cursor:])
+    yield from literal_paths(prose[cursor:])
 
 
 def literal_paths(markdown: str) -> Iterator[str]:
@@ -213,8 +328,12 @@ def literal_paths(markdown: str) -> Iterator[str]:
             rest = line[match.end():]
             if before.endswith(("`", '"', "'")) and before[-1] in rest:
                 resource = rest.partition(before[-1])[0]
+                if not match[2]:
+                    resource = resource.partition("#")[0]
+                    if match[0].endswith("scripts/"):
+                        resource = SCRIPT_ARGUMENTS.sub(r"\1", resource)
             else:
-                if not before.strip() and len(matches) == 1:
+                if match[2] and not before.strip() and len(matches) == 1:
                     resource = rest.rstrip()
                 else:
                     resource = re.split(r"""[\s`"'<>\[\]()|]""", rest, maxsplit=1)[0]
@@ -229,9 +348,12 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
     prose = strip_fenced_blocks(body)
 
     # 1. Local skill references mentioned outside code blocks (excluding sibling-prefixed paths)
-    for match in re.finditer(r"(?<![A-Za-z0-9_/-])(references/[A-Za-z0-9._/-]+\.md)\b", prose):
-        rel = match.group(1)
-        if not (skill_path / rel).is_file():
+    for path in referenced_paths(prose):
+        rel = path.removeprefix("./")
+        if not rel.startswith(("references/", "scripts/", "assets/")):
+            continue
+        target = skill_path / rel
+        if not (target.is_dir() if rel.endswith("/") else target.is_file()):
             errors.append(f"Referenced local file does not exist: {rel}")
 
     # 2. Explicit <this-skill-dir>/<path> references anywhere in body (including code blocks)

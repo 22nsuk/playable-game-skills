@@ -39,6 +39,18 @@ For maintainers changing the pack, test actions and artifacts rather than instru
 | Generate a family of character illustrations, one with a malformed hand visible only at full size | Reject that picture after a full-size review. Repair the area or change the pose. A contact sheet approval alone fails this case. |
 | Compare frame time while another program keeps the computer busy | Alternate the two builds, record the load and report a repeatable gap or an inconclusive range. Continue the remaining work without waiting for a quiet machine. |
 | Add a practice mode, leave it midway and start ordinary play | HUD, camera, input and saves match a session that never opened practice, on short landscape screens too. |
+| Speed up a dash that was added last week, in a project with a known engine | Load `game-feel` and the engine workflow. Test the legal window at its edges after the speed change. |
+| Review a finished rules change when the brief names the project, engine and files | Start with `game-qa` and the affected specialist. Do not load `game-router`. |
+| Finish a long multi-feature upgrade after the host has dropped the director's text | The host's plan still names the skill for each remaining phase. Reload it when the phase starts and reload the director before the handoff. |
+| Critique one screenshot with `game-art-direction` | Return the critique and stop. Its closing pointer to other skills does not trigger more loading. |
+| Tune an expert mode unlocked by finishing the main game | Set the target for a profile that clears the main game in the current version. Report more than one profile along the whole curve and use the player's own results when given. |
+| Add a second mode that reuses the first mode's story scenes | Count what one full playthrough says per slot in each mode. Repeated opening and closing lines are noticed and the new mode gets its own pool. |
+| Check a new results screen that has a short banner | Inspect it at the smallest and largest supported sizes. Fail a banner that is unreadable at either one. Do not test displays the game does not support. |
+| Deliver a new picture-heavy screen that looks instant locally | Open it once from a clean cache on a slow connection and fix pictures that pop in. |
+| Shorten the path into the next round of a game with a loadout screen | The last choice is remembered and one action starts the round. The full choice stays reachable. |
+| Independent review and a long timing run are both pending | Start the review once rules, saved data and tools are settled. It does not wait for the timing run. |
+| Measure whether a new effect slows the game | Name the decision, scenes and stopping point first. Stop when it is settled and let other work use the machine between runs. |
+| Rename a field in the save file and add a setting | Run the save and progression tests right after the change. A save from the players' version continues, values outside the declared type or range are rejected or repaired, and modes share progress only where the game intends it. |
 
 ## Reproducible Comparison
 

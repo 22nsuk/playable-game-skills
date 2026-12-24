@@ -68,6 +68,19 @@ class GameplayTests(EvaluatorCase):
         plan = json.loads((folder.parent / "qa.json").read_text(encoding="utf-8"))
         self.assertEqual(plan["revision"], "0d5665fb6430169762c198d3cec0055d6162ebcfd7d084f020adf4829ee071a4")
 
+    def test_candidate_tests_cannot_collide_with_evaluator(self):
+        source = self.root / "game"
+        (source / "Tests").mkdir(parents=True)
+        (source / "project.godot").write_text("project", encoding="utf-8")
+        (source / "Tests/check.gd").write_text("candidate", encoding="utf-8")
+        first = self.replay("night-ferry", source, "before", "not-run", GODOT_BIN="")
+        self.assertEqual("candidate", (source / "Tests/check.gd").read_text(encoding="utf-8"))
+        (source / "Tests/check.gd").unlink()
+        second = self.replay("night-ferry", source, "after", "not-run", GODOT_BIN="")
+        revisions = [json.loads((folder.parent / "qa.json").read_text(encoding="utf-8"))["revision"]
+                     for folder in (first, second)]
+        self.assertEqual(*revisions)
+
     @unittest.skipUnless(os.environ.get("GODOT_BIN"), "set GODOT_BIN and provide a display")
     def test_import_in_disposable_project_before_play(self):
         game = self.root / "ferry"
@@ -108,6 +121,203 @@ class GameplayTests(EvaluatorCase):
         log = (folder / "night-ferry/play.log").read_text(encoding="utf-8")
         self.assertIn("north lanterns=3 boat=(6, 2)", log)
         self.assertIn("All lanterns must unlock the port via south", log)
+
+
+@unittest.skipUnless(os.environ.get("GAMEPLAY_WEB") == "1", "opt in to Chromium")
+class WebObservationTests(EvaluatorCase):
+    canvas = """
+        <meta name="viewport" content="width=device-width">
+        <canvas id="game-canvas" width="256" height="64"></canvas>
+        <script>
+        const ctx = document.querySelector('canvas').getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 256, 0);
+        gradient.addColorStop(0, 'red');
+        gradient.addColorStop(1, 'blue');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 256, 64);
+        </script>"""
+
+    def build(self, html, name="game"):
+        game = self.root / name
+        (game / "assets").mkdir(parents=True)
+        (game / "index.html").write_text('<link rel="icon" href="data:,">' + html, encoding="utf-8")
+        return game
+
+    def test_missing_diagnostics_is_not_a_gameplay_failure(self):
+        folder = self.replay("relay", self.build("<body>Loading</body>"), "timeout", "not-run")
+        for mode in ("keyboard", "touch"):
+            result = json.loads((folder / f"relay-{mode}/result.json").read_text(encoding="utf-8"))
+            self.assertRegex(result["observed"].lower(), r"timeout.*diagnostics|diagnostics.*timeout")
+
+    def test_relay_missing_elapsed_is_not_run_but_invalid_elapsed_fails(self):
+        for clock, status in (("", "not-run"), (", elapsed: 'bad'", "fail")):
+            with self.subTest(clock=clock):
+                game = self.build("""
+                    <div id="score-value">0</div><div id="status-line">Collect relays</div>
+                    <div id="timer-value">00:00</div>
+                    <script>window.__THREE_GAME_DIAGNOSTICS__ = {frame: 3, score: 0, complete: false%s}</script>
+                    """ % clock, f"relay-{status}")
+                folder = self.replay("relay", game, status, status)
+                for mode in ("keyboard", "touch"):
+                    path = folder / f"relay-{mode}"
+                    if status == "not-run":
+                        result = json.loads((path / "result.json").read_text(encoding="utf-8"))
+                        self.assertIn("elapsed", result["observed"])
+                    else:
+                        self.assertIn("Invalid clock", (path / "play.log").read_text(encoding="utf-8"))
+
+    def test_relay_checks_score_before_requesting_player_position(self):
+        for sample, status, message in (
+            ("score: 1", "fail", "1 !== 0"),
+            ("score: 0, player: {}", "not-run", "player.position"),
+            ("score: 0, player: {position: {z: 0}}", "not-run", "player.position.x"),
+            ("score: 0, player: {position: {x: 0}}", "not-run", "player.position.z"),
+        ):
+            with self.subTest(sample=sample):
+                name = message if status == "not-run" else "bad-score"
+                game = self.build(self.canvas + """
+                    <div id="score-value">0</div><div id="status-line">Collect relays</div>
+                    <div id="timer-value">00:00</div><button id="touch-stick">Steer</button>
+                    <script>
+                    const d = window.__THREE_GAME_DIAGNOSTICS__ = {frame: 3, elapsed: 0, complete: false, %s};
+                    function tick() { d.frame++; requestAnimationFrame(tick); }
+                    tick();
+                    </script>""" % sample, f"game-{name}")
+                folder = self.replay("relay", game, name, status)
+                for mode in ("keyboard", "touch"):
+                    path = folder / f"relay-{mode}"
+                    if status == "fail":
+                        self.assertIn(message, (path / "play.log").read_text(encoding="utf-8"))
+                    else:
+                        self.assertIn(message, json.loads((path / "result.json").read_text(encoding="utf-8"))["observed"])
+
+    def test_missing_positions_cannot_prove_the_game_was_paused(self):
+        game = self.build(self.canvas + """
+            <div id="menu"><button autofocus data-intent="start">Next</button>
+              <button data-intent="resume" hidden>Resume</button></div>
+            <div id="hud">HUD</div><button id="btn-pause">Pause</button>
+            <div id="touch-controls"><button id="touch-stick">Move</button><button id="btn-throw">Throw</button></div>
+            <script>
+            const find = selector => document.querySelector(selector);
+            const touch = !!navigator.maxTouchPoints;
+            find('#touch-controls').hidden = !touch;
+            const d = window.__THREE_GAME_DIAGNOSTICS__ = {
+              frame: 3, screen: 'title', phase: 'play', team: 'flares', elapsed: 0,
+              inputMode: touch ? 'touch' : 'keyboard', cameraMode: touch ? 'behind' : 'side',
+              player: {hasBall: true, position: {x: 0, z: 0}}, ball: {mode: 'held', ownerTeam: 0},
+            };
+            function tick() { d.frame++; if (d.screen === 'match') d.elapsed++; requestAnimationFrame(tick); }
+            tick();
+            const screens = ['teamSelect', 'versus', 'match'];
+            const resume = find('[data-intent="resume"]');
+            find('[data-intent="start"]').onclick = () => {
+              d.screen = screens.shift();
+              find('#menu').hidden = d.screen === 'match';
+            };
+            function toggle() {
+              const paused = d.screen === 'match';
+              d.screen = paused ? 'paused' : 'match';
+              find('#menu').hidden = resume.hidden = !paused;
+              if (paused) delete d.player.position;
+            }
+            function move() { d.player.position.x = -1; }
+            function charge() { d.player.charge = 0.5; }
+            function shoot() { d.ball.mode = 'shot'; }
+            find('#btn-pause').onclick = resume.onclick = toggle;
+            find('#touch-stick').ontouchstart = move;
+            find('#btn-throw').ontouchstart = charge;
+            find('#btn-throw').ontouchend = shoot;
+            window.onkeydown = e => ({KeyA: move, Escape: toggle, KeyJ: charge})[e.code]?.();
+            window.onkeyup = e => { if (e.code === 'KeyJ') shoot(); };
+            </script>""")
+        folder = self.replay("flame-dodge", game, "missing-position", "not-run")
+        for mode in ("keyboard", "touch"):
+            result = json.loads((folder / f"flame-dodge-{mode}/result.json").read_text(encoding="utf-8"))
+            self.assertIn("player.position", result["observed"])
+
+    def test_flame_names_missing_diagnostics(self):
+        for field in ("phase", "inputMode", "cameraMode", "player"):
+            with self.subTest(field=field):
+                game = self.build("""
+                    <div id="menu"><button autofocus data-intent="start">Next</button></div>
+                    <div id="hud">HUD</div><div id="touch-controls">Touch</div>
+                    <script>
+                    const touch = !!navigator.maxTouchPoints;
+                    document.querySelector('#touch-controls').hidden = !touch;
+                    const d = window.__THREE_GAME_DIAGNOSTICS__ = {
+                      frame: 3, screen: 'title', phase: 'play', team: 'flares', elapsed: 0,
+                      inputMode: touch ? 'touch' : 'keyboard', cameraMode: touch ? 'behind' : 'side',
+                      player: {hasBall: true, position: {x: 0}},
+                    };
+                    delete d.%s;
+                    const screens = ['teamSelect', 'versus', 'match'];
+                    document.querySelector('button').onclick = () => d.screen = screens.shift();
+                    </script>""" % field, f"game-{field}")
+                folder = self.replay("flame-dodge", game, field, "not-run")
+                for mode in ("keyboard", "touch"):
+                    result = json.loads((folder / f"flame-dodge-{mode}/result.json").read_text(encoding="utf-8"))
+                    self.assertIn(field, result["observed"])
+
+    def test_flame_waits_for_menu_progress_before_pressing_again(self):
+        game = self.build("""
+            <div id="menu"><button autofocus data-intent="start">Next</button></div>
+            <div id="hud">HUD</div><div id="touch-controls">Touch</div>
+            <script>
+            const d = window.__THREE_GAME_DIAGNOSTICS__ = { frame: 0, screen: 'title' };
+            document.querySelector('#touch-controls').hidden = !navigator.maxTouchPoints;
+            const screens = ['teamSelect', 'versus', 'match'];
+            let pending = false;
+            function tick() { d.frame++; requestAnimationFrame(tick); }
+            tick();
+            document.querySelector('button').onclick = () => {
+              if (pending) { console.error('repeated activation'); return; }
+              pending = true;
+              const start = d.frame;
+              function advance() {
+                if (d.frame - start < 20) return requestAnimationFrame(advance);
+                pending = false;
+                d.screen = screens.shift();
+                if (d.screen !== 'match') return;
+                d.inputMode = navigator.maxTouchPoints
+                  ? "broken-input Can't open display" : 'broken-input ERR_MODULE_NOT_FOUND';
+                setTimeout(() => d.phase = 'play', 300);
+              }
+              advance();
+            };
+            </script>""")
+        folder = self.replay("flame-dodge", game, "transition", "fail")
+        for mode in ("keyboard", "touch"):
+            log = (folder / f"flame-dodge-{mode}/play.log").read_text(encoding="utf-8")
+            self.assertNotIn("repeated activation", log)
+            self.assertIn("broken-input", log)
+
+    def test_incompatible_menu_order_identifies_the_adapter(self):
+        game = self.build("""
+            <div id="menu"><button autofocus data-intent="start">Next</button></div>
+            <script>
+            const d = window.__THREE_GAME_DIAGNOSTICS__ = { frame: 3, screen: 'title' };
+            document.querySelector('button').onclick = () => d.screen = 'match';
+            </script>""")
+        folder = self.replay("flame-dodge", game, "mismatch", "fail")
+        for mode in ("keyboard", "touch"):
+            log = (folder / f"flame-dodge-{mode}/play.log").read_text(encoding="utf-8")
+            self.assertIn("adapter", log)
+            self.assertIn("teamSelect", log)
+
+    def test_visible_disabled_menu_control_fails(self):
+        game = self.build("""
+            <div id="menu"><button autofocus data-intent="start" aria-disabled="true">Next</button></div>
+            <script>window.__THREE_GAME_DIAGNOSTICS__ = {frame: 3, screen: 'title'}</script>""")
+        self.replay("flame-dodge", game, "disabled", "fail")
+
+    def test_unobserved_menu_is_not_run(self):
+        game = self.build("""
+            <div id="menu"></div>
+            <script>window.__THREE_GAME_DIAGNOSTICS__ = {frame: 3, screen: 'title'}</script>""")
+        folder = self.replay("flame-dodge", game, "missing", "not-run")
+        for mode in ("keyboard", "touch"):
+            result = json.loads((folder / f"flame-dodge-{mode}/result.json").read_text(encoding="utf-8"))
+            self.assertIn("adapter", result["observed"])
 
 
 @unittest.skipUnless(os.environ.get("GAMEPLAY_WEB") == "1", "opt in to npm ci and Chromium")

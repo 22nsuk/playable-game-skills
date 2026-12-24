@@ -37,5 +37,8 @@ Design feedback around the primary verb. Give immediate acknowledgement, make an
 
 ## Tune, teach and tell
 
-- **Difficulty and balance.** Read [balance tuning](references/balance-tuning.md) before changing win rates, stats, costs, AI strength or progression. Turn the request into a target first. Prove that the bot or simulation can see the change, compare with the version players have now and keep the target fixed when a result misses it. A bot can rank versions. Players decide whether the challenge is right.
-- **Tutorials and story.** Read [tutorials and story](references/tutorials-and-story.md) when players must learn an action, or when scenes, dialogue or characters will grow over time. Advance lessons on demonstrated actions. Keep story content separate from code and give missing content a presentable fallback.
+- **Difficulty and balance.** Read [balance tuning](references/balance-tuning.md) before changing win rates, stats, costs, AI strength or progression. Turn the request into a target first. Prove that the bot or simulation can see the change, compare with the version players have now and keep the target fixed when a result misses it. Aim content behind a gate at the players who passed the gate. A bot can rank versions. Players decide whether the challenge is right.
+- **Tutorials and story.** Read [tutorials and story](references/tutorials-and-story.md) when players must learn an action, when scenes, dialogue or characters will grow over time, or when players hear the same hints, barks or quest text again. Advance lessons on demonstrated actions. Keep story content separate from code and give missing content a presentable fallback.
+- **Screens before every round.** When players pass a loadout, line-up, difficulty or briefing screen each time, remember the last choice and offer a direct start. Keep the full choice one step away.
+
+**Next in a larger job.** Before adding or retiming an action, load the game-feel skill. Before measuring or reporting that a change works, load the game-qa skill. Do this only when the job continues there, the skill is available and it is not already in view. A design-only request ends here.

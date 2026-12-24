@@ -24,6 +24,8 @@ Zones: top-left for objective, wave, distance, timer, route · top-right for sco
 
 Primary action first (resume, retry, continue, next), then secondary (settings, quit, restart, level select). Restrained panels with meaningful geometry, borders, ticks, glow accents, and material cues — not nested cards or a marketing hero layout inside a game. Icon buttons for pause, sound, restart, fullscreen, settings. Focus, hover, pressed, and disabled states on everything interactive. Debug panels sit behind a dev flag or query param.
 
+Request the next screen's pictures and models while the current screen is showing, or hold a finished placeholder of the same size. Nothing should pop in on a first visit.
+
 ## Touch controls
 
 - Pointer events, emitting the same game intents as keyboard and mouse.
@@ -34,7 +36,7 @@ Primary action first (resume, retry, continue, next), then secondary (settings, 
 
 ## Responsive constraints
 
-Stable dimensions from CSS variables, `clamp`, grid tracks, fixed icon slots, and fixed-width numerals. Don't scale text purely with viewport width, and avoid negative letter spacing. Check desktop, laptop, narrow tablet, and phone, using the longest likely values — high score, long labels, multi-digit timers. Nothing clipped, overlapping, unreadably small, or shifting as values change; menus stay reachable on every viewport.
+Stable dimensions from CSS variables, `clamp`, grid tracks, fixed icon slots, and fixed-width numerals. Text and portraits stay readable from the smallest to the largest supported view, including speech bubbles, banners and other short-lived text. A fixed pixel size or a cap chosen on a laptop can be too small on a large monitor. Where scaling is needed, combine a `rem` base with a share of the view's shorter side and set the `clamp` maximum on the largest supported display. Don't scale text purely with viewport width, and avoid negative letter spacing. Check the supported views among large display (such as 2560x1440), laptop, narrow tablet, and phone, using the longest likely values — high score, long labels, multi-digit timers. Nothing clipped, overlapping, unreadably small, or shifting as values change; menus stay reachable on every viewport.
 
 ## Style and cohesion
 
