@@ -125,8 +125,10 @@ export function readManifestCaptures(manifest, url) {
   }
   const outputs = new Set();
   function reserveOutput(file, index) {
-    // toLowerCase() writes a final Greek sigma differently, file systems do not.
-    const keys = [outputLocation(file.replaceAll('\\', '/')).toLowerCase().replaceAll('\u03c2', '\u03c3')];
+    // toLowerCase() writes a final Greek sigma differently, file systems do not. macOS
+    // also treats composed and decomposed characters as the same name.
+    const keys = [outputLocation(file.replaceAll('\\', '/')).toLowerCase()
+      .replaceAll('\u03c2', '\u03c3').normalize('NFC')];
     const existing = statSync(file, { bigint: true, throwIfNoEntry: false });
     if (existing) keys.push(`${existing.dev}:${existing.ino}`);
     for (const key of keys) {
@@ -508,10 +510,54 @@ const CANVAS_AREA_STYLE = `${CANVAS_ONLY_STYLE}
   }
 `;
 
-// Apply and remove the styles above at once. Transitions that already run keep their timing.
-const INSTANT_STYLE = `
+// Hold CSS animations of the canvas, and apply and remove the styles above at once.
+// Transitions that already run keep their timing.
+const HOLD_STYLE = `
+  :is(canvas, :has(canvas)) { animation-play-state: paused !important; }
   *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }
 `;
+
+// Long enough for an intro transition or a camera shake to end.
+const STILL_TIMEOUT_MS = 2000;
+
+// Compare the place of the canvas and of its unclipped part in every frame.
+function watchMotion(page) {
+  return page.evaluateHandle(() => {
+    const canvas = document.querySelector('canvas');
+    const place = () => {
+      const box = canvas.getBoundingClientRect();
+      let { left, top, right, bottom } = box;
+      const root = document.documentElement;
+      let element = canvas;
+      // Parents do not clip a fixed element.
+      while (getComputedStyle(element).position !== 'fixed') {
+        element = element.parentElement;
+        if (!element || element === root) break;
+        // The page takes over the overflow of the body unless the root sets its own.
+        if (element === document.body && getComputedStyle(root).overflow === 'visible') break;
+        if (getComputedStyle(element).overflow === 'visible') continue;
+        const clip = element.getBoundingClientRect();
+        left = Math.max(left, clip.left);
+        top = Math.max(top, clip.top);
+        right = Math.min(right, clip.right);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+      return [box.left, box.top, box.right, box.bottom, left, top, right, bottom].join();
+    };
+    const start = place();
+    let moved = false;
+    let frame = requestAnimationFrame(function check() {
+      moved ||= place() !== start;
+      frame = requestAnimationFrame(check);
+    });
+    return {
+      stop() {
+        cancelAnimationFrame(frame);
+        return moved || place() !== start;
+      },
+    };
+  });
+}
 
 export async function sampleCanvas(page, mode, screenshotPath) {
   const { PNG } = await loadDependency('pngjs');
@@ -536,14 +582,25 @@ export async function sampleCanvas(page, mode, screenshotPath) {
   }
 
   const isolated = { ...screenshot, omitBackground: true };
-  const instant = await page.addStyleTag({ content: INSTANT_STYLE });
+  const hold = await page.addStyleTag({ content: HOLD_STYLE });
+  const deadline = Date.now() + STILL_TIMEOUT_MS;
   let drawing;
   let area;
   try {
-    drawing = await page.screenshot({ ...isolated, style: CANVAS_ONLY_STYLE });
-    area = await page.screenshot({ ...isolated, style: CANVAS_AREA_STYLE });
+    for (;;) {
+      const motion = await watchMotion(page);
+      let moved;
+      try {
+        drawing = await page.screenshot({ ...isolated, style: CANVAS_ONLY_STYLE });
+        area = await page.screenshot({ ...isolated, style: CANVAS_AREA_STYLE });
+      } finally {
+        moved = await motion.evaluate((watch) => watch.stop());
+      }
+      if (!moved) break;
+      if (Date.now() > deadline) return { ok: false, reason: 'canvas-moved', rect };
+    }
   } finally {
-    await instant.evaluate((style) => {
+    await hold.evaluate((style) => {
       // Settle the page's own styles before transitions can start again.
       document.documentElement.getBoundingClientRect();
       style.remove();

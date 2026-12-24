@@ -95,6 +95,7 @@ async function captureFixture(t, canvas, { review = canvas, renderer, area = { .
   });
   let saved;
   page.addStyleTag = async () => ({ evaluate() {} });
+  page.evaluateHandle = async () => ({ evaluate: async () => false });
   page.screenshot = async ({ path, style }) => {
     const shot = style ? style === inspector.CANVAS_ONLY_STYLE ? canvas : area : review;
     if (path) saved = shot;
@@ -304,6 +305,61 @@ test('Chromium measures the drawing, not CSS clipping, letterboxing or the page 
   }
 
   const page = await browser.newPage();
+  for (const [name, css, script] of [
+    ['a page that grows behind a fixed canvas', 'canvas { position:fixed; inset:0; width:100vw; height:100vh }',
+      "aside.style.height = '900px';"],
+    ['a clipping parent that grows around a fixed canvas', 'canvas { position:fixed; inset:0 } main { overflow:hidden; height:20px }',
+      "main.style.height = '900px';"],
+    ['a clipping parent that grows beyond the canvas', 'main { overflow:hidden; height:200px }', "main.style.height = '900px';"],
+    ['a script that waits for the animation of another element', 'aside { animation:flash .3s }',
+      `let on = true; aside.onanimationend = () => { on = false; };
+        (function move() { canvas.style.marginLeft = on ? Math.random() * 16 + 'px' : 0; if (on) requestAnimationFrame(move); })();`],
+  ]) {
+    await t.test(`still canvas beside ${name}`, async () => {
+      await page.setContent(`<style>@keyframes flash { to { opacity:.5 } } main, aside { transition:height 5s linear } ${css}</style>
+        <main><canvas width="96" height="64"></canvas></main><aside style="height:10px"></aside>`);
+      await page.evaluate((script) => {
+        const [canvas, main, aside] = ['canvas', 'main', 'aside'].map((tag) => document.querySelector(tag));
+        canvas.getContext('2d').fillRect(40, 30, 8, 8);
+        main.getBoundingClientRect();
+        new Function('canvas', 'main', 'aside', script)(canvas, main, aside);
+      }, script);
+      assert.equal((await sampleCanvas(page)).reason, 'nonblank');
+    });
+  }
+
+  const shake = 'c.style.transform = `translate(${Math.random() * 16 - 8}px, ${Math.random() * 16 - 8}px)`; ';
+  for (const [name, css, script, never] of [
+    ['CSS animation', 'position:relative;animation:slide 1s infinite alternate linear', ''],
+    ['transition', 'transition:transform .5s linear', "c.getBoundingClientRect(); c.style.transform = 'translateX(200px)';"],
+    ['script', '', `const end = performance.now() + 400; (function move() { ${shake} if (performance.now() < end) requestAnimationFrame(move); })();`],
+    ['growing body that clips it', '', `const { style } = document.body; document.documentElement.style.overflow = style.overflow = 'hidden';
+      style.height = '40px'; style.transition = 'height .5s linear'; c.getBoundingClientRect(); style.height = '76px';`],
+    ['endless script', '', `(function move() { ${shake} requestAnimationFrame(move); })();`, true],
+  ]) {
+    await t.test(`canvas moved by a ${name}`, async () => {
+      for (const sprite of never ? [false] : [false, true]) {
+        await page.setContent(`<style>
+          @keyframes slide { from { left:0 } to { left:200px; transform:translateY(40px) } }
+          body { margin:60px; background:#111 }
+          canvas { display:block; border:6px solid white; ${css} }
+        </style><canvas width="96" height="64"></canvas>`);
+        await page.evaluate(({ script, sprite }) => {
+          const c = document.querySelector('canvas');
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = 'red';
+          ctx.fillRect(0, 0, 96, 64);
+          ctx.fillStyle = 'white';
+          if (sprite) ctx.fillRect(40, 30, 8, 8);
+          new Function('c', script)(c);
+        }, { script, sprite });
+        assert.equal((await sampleCanvas(page)).reason, never ? 'canvas-moved' : sprite ? 'nonblank' : 'low-variance');
+      }
+      if (name === 'CSS animation') {
+        assert.equal(await page.evaluate(() => document.getAnimations()[0].playState), 'running');
+      }
+    });
+  }
   await page.setViewportSize({ width: 500, height: 200 });
   await page.setContent(`<style>
     section { display:flex; width:200px }
@@ -364,6 +420,26 @@ test('only pixels inside the marked canvas area count, not its border, blended e
   assert.deepEqual(await inspector.sampleCanvas(page), {
     ok: false, reason: 'low-variance', alphaPixels: 28 * 28, variance: 0, colorBuckets: 1,
   });
+});
+
+test('a canvas that moved while it was captured is captured again', async (t) => {
+  const { page, inspector } = await captureFixture(t, image([0, 0, 0]));
+  const moved = [true, true, false];
+  const drawings = [image([0, 0, 0], [255, 255, 255]), image([0, 0, 0], [255, 255, 255]), image([0, 0, 0])];
+  const { screenshot } = page;
+  page.evaluateHandle = async () => ({ evaluate: async () => moved.shift() });
+  page.screenshot = async (options) => (options.style === inspector.CANVAS_ONLY_STYLE ? drawings.shift() : screenshot(options));
+  assert.equal((await inspector.sampleCanvas(page)).reason, 'low-variance');
+  assert.deepEqual([moved.length, drawings.length], [0, 0]);
+});
+
+test('a failed capture stops watching the canvas', async (t) => {
+  const { page, inspector } = await captureFixture(t, image([0, 0, 0]));
+  let stopped = 0;
+  page.evaluateHandle = async () => ({ evaluate: async () => { stopped += 1; } });
+  page.screenshot = async () => { throw new Error('Timeout exceeded'); };
+  await assert.rejects(inspector.sampleCanvas(page), /Timeout exceeded/);
+  assert.equal(stopped, 1);
 });
 
 test('a canvas without visible pixels is too small to judge', async (t) => {
@@ -822,6 +898,8 @@ test('new outputs cannot collide through a linked folder or file', async (t) => 
     [at('images', 'new', 'deep', 'sample.json'), at('alias', 'new', 'deep', 'sample.json')],
     [at('images', 'sample.json'), path.relative('.', at('alias', 'sample.json'))],
     [at('images', '\u039f\u03a3.json'), at('alias', '\u03bf\u03c3.json')],
+    [at('caf\u00e9.json'), at('cafe\u0301.json')],
+    [at('\uc815\uc6d0.json'), at('\uc815\uc6d0'.normalize('NFD') + '.json')],
   ];
   if (process.platform !== 'win32') {
     await symlink('images/later.json', at('dangling.json'));
