@@ -93,7 +93,8 @@ const hdrTarget = new THREE.WebGLRenderTarget(width, height, {
   samples: renderer.capabilities.isWebGL2 ? 4 : 0,
 });
 const composer = new EffectComposer(renderer, hdrTarget);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
 
 // Selective bloom: only HDR pixels > 1.05 bloom; tight radius keeps graphic edges sharp.
 const bloomPass = new UnrealBloomPass(
@@ -143,6 +144,8 @@ function resizePipeline(w: number, h: number, maxDpr: number): void {
   impactPass.uniforms.uAspect.value = w / Math.max(1, h);
 }
 ```
+
+When the active camera changes, use the new one for the depth pre-pass and set `renderPass.camera` to it. `DEPTH_FADE_GLSL` reads that camera's projection by itself and no longer needs `uCameraNear` and `uCameraFar`.
 
 > **Note on Three.js r184 shadows:** Prefer `renderer.shadowMap.type = THREE.PCFShadowMap` (matches the scaffold; `PCFSoftShadowMap` is deprecated in modern Three.js).
 

@@ -13,17 +13,23 @@ export interface DepthSharedUniforms {
   uHasDepth: THREE.IUniform<number>;
 }
 
+/**
+ * Reads the projection Three.js supplies for the camera drawing the mesh, so perspective, orthographic
+ * and a switch between them need no extra uniform. Render the depth pre-pass with that same camera.
+ * A full-screen pass has a camera of its own, so convert depth there from the scene camera instead.
+ */
 export const DEPTH_FADE_GLSL = /* glsl */ `
   uniform sampler2D tDepth;
   uniform vec2 uResolution;
   uniform float uCameraNear;
   uniform float uCameraFar;
   uniform float uHasDepth;
+  uniform mat4 projectionMatrix;
 
   float linearizeSceneDepth(float z) {
     float ndc = z * 2.0 - 1.0;
-    return (2.0 * uCameraNear * uCameraFar) /
-           max(0.0001, uCameraFar + uCameraNear - ndc * (uCameraFar - uCameraNear));
+    return (projectionMatrix[3][2] - ndc * projectionMatrix[3][3]) /
+           min(-1e-7, projectionMatrix[2][2] - ndc * projectionMatrix[2][3]);
   }
 
   float getSceneDepthDiff() {
@@ -77,6 +83,7 @@ export interface GroundVortexOptions {
 /**
  * Polar-twisted stylized ground vortex / shockwave disc with 2-phase curl flowmap advection
  * and hot dissolve rim. Pair with createPolarRingGeometry().
+ * noiseScaleU rounds to whole repeats around the ring.
  */
 export function createGroundVortexMaterial(
   noiseTex: THREE.Texture,
@@ -157,8 +164,12 @@ export function createGroundVortexMaterial(
         float angle = vUv.x;
         float rad = clamp(vUv.y, 0.0, 1.0);
 
+        // A fraction of a repeat would leave a step where angle 1 meets angle 0.
+        float repeats = floor(uScaleUV.x + 0.5);
+        float warpRepeats = floor(uScaleUV.x * 1.5 + 0.5);
+
         float twist = pow(max(0.0001, 1.0 - rad), 1.35) * uSwirlTwist;
-        vec2 baseUV = vec2(angle * uScaleUV.x + twist - uTime * uSpinSpeed, rad * uScaleUV.y + uTime * uRadialSpeed);
+        vec2 baseUV = vec2(angle * repeats + twist - uTime * uSpinSpeed, rad * uScaleUV.y + uTime * uRadialSpeed);
 
         vec4 n1;
         if (uUseFlow > 0.5) {
@@ -173,7 +184,7 @@ export function createGroundVortexMaterial(
         }
 
         vec2 warpUV = vec2(
-          angle * (uScaleUV.x * 1.5) + twist * 1.3 - uTime * (uSpinSpeed * 1.25) + (n1.r - 0.5) * 0.24,
+          angle * warpRepeats + twist * 1.3 - uTime * (uSpinSpeed * 1.25) + (n1.r - 0.5) * 0.24,
           rad * (uScaleUV.y * 1.35) - uTime * (uRadialSpeed * 0.6) + (n1.g - 0.5) * 0.16
         );
         vec4 n2 = texture2D(uNoise, warpUV);

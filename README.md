@@ -85,7 +85,7 @@ Use a new destination for each starter. The examples are optional. Keep an exist
 | --- | --- | --- |
 | Godot 4 GDScript | [Night Ferry](skills/godot4-gdscript/references/night-ferry.md) | Collect lanterns, reject a return through the wake and reach the harbor by either route. |
 | Godot 4 GDScript | [Sunskip and Foxglove Isles](skills/godot4-gdscript/references/realtime.md) | Jump, pause and retry in 2D and 3D. |
-| Three.js web | [Relay](skills/threejs-gameplay-systems/assets/threejs-vite-game/) | Collect eight relays with keyboard or touch and check the final score and timer. |
+| Three.js web | [Relay](skills/threejs-gameplay-systems/assets/threejs-vite-game/) | Collect eight relays with keyboard or touch and check the final score and timer. Its rules can be [moved to another engine](skills/threejs-gameplay-systems/references/portable-rules.md). |
 
 See [gameplay evaluations](evals/gameplay/README.md) for repeatable checks, including the same [lantern](evals/gameplay/lantern.svg) in two engines.
 
@@ -404,7 +404,7 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 - `game-asset-production` handles asset inventories and delivery. Use `--intent assets` for a standalone inventory or engine-independent files. Use `--intent edit --focus assets` with the project facts for integration. Add the relevant specialties, for example `--focus assets image model` for a Three.js web concept followed by model generation.
 - `game-feel` leads focused response tuning across engines. Use `--focus feel` on router edits. The matching engine workflow supplies implementation details, including [Three.js examples](skills/threejs-gameplay-systems/references/game-feel.md) and [Godot movement](skills/godot4-gdscript/references/realtime.md).
 - `game-qa` owns the shared playtest workflow, measurements, [saved data checks](skills/game-qa/references/saved-data.md) and target-specific evidence. For Three.js web verification, the router lists it before `threejs-qa-release`.
-- `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.
+- `threejs-gameplay-systems` implements the loop and levels with rules, controls, camera, physics, and feedback such as hitstop, screenshake and easing. [Portable rules](skills/threejs-gameplay-systems/references/portable-rules.md) explains how to keep them apart from the browser and move them.
 - `threejs-aaa-graphics-builder`: visual scorecard with calibration anchors, technical art budgets, PBR/surface shader cookbook, asset architecture, models, materials, lighting, render polish.
 - `threejs-aaa-vfx-builder`: real-time AAA game VFX: 5-beat choreography, anti-circle 3D topology diversity, 2-pass HDR `DepthTexture` soft particles & contact rims, procedural noise/flowmap atlases, dynamic trails/lightning, bone-anchored cast/muzzle anticipation, and optical impact post-passes.
 - `threejs-game-ui-designer`: HUDs, menus, overlays, responsive UI, icons, safe areas, UI states.
@@ -421,7 +421,7 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 - `skills/`: the full public package. Each skill owns its required `SKILL.md`, `references/`, `scripts/`, and `assets/`.
 - [Genre design patterns](skills/game-design/references/genre-design.md) cover real-time, discrete, open-ended and hybrid play. The former gameplay reference points here for older links.
 - `skills/game-design/scripts/check_balance.py`: judges recorded success rates against targets set before the runs. It rejects widened targets and stops when an instrument check fails. It needs only Python 3 and runs no game.
-- `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold for empty projects. Includes development-only test hooks, a seeded RNG, visual and bot test templates, and a production preview smoke test.
+- `skills/threejs-gameplay-systems/assets/threejs-vite-game/`: packaged game scaffold for empty projects. Rules, numbers and drawing are separate, and a recorded run checks the rules without a browser. Includes development-only test hooks, a seeded RNG, visual and bot test templates, and a production preview smoke test.
 - `skills/threejs-aaa-vfx-builder/assets/vfx-kit/`: drop-in strict-TypeScript VFX starter kit (deterministic timeline curves, procedural seamless 4-channel noise atlas & 2D curl flowmap, parametric VFX geometry, camera-facing lightning/trails, NaN-safe depth-softened shaders, and optical `ImpactPostPass`).
 - `skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs`: packaged browser/canvas inspection helper: pixel metrics and render-budget rows. `--manifest` captures every declared viewport/state in one browser and prints one summary line per capture; explicit `--state` captures require an awaited matching acknowledgment.
 - `skills/threejs-aaa-graphics-builder/assets/scorecard-anchors/`: calibration reference screenshots for the visual scorecard.
@@ -487,12 +487,13 @@ Check a newly generated Three.js scaffold outside the skills directory:
 python3 skills/threejs-gameplay-systems/scripts/create_threejs_game.py ../my-threejs-game
 cd ../my-threejs-game
 npm ci
+npm run test:rules
 npx playwright install --no-shell chromium
 npm run verify:visual
 npm run verify:release
 ```
 
-`verify:visual` exercises the development server on port 5188. `verify:release` builds the game, starts a fresh Vite preview on port 4188 and checks rendering and player input in desktop and mobile Chromium. It fails if the preview port is occupied. Inspect the per-project `canvas.json`, `canvas.png` and `after-pickup.png` in `test-results/` before the next Playwright run. Adapt the sample pickup check to the game's objective. Server-backed games also need their production runtime and API checks.
+`test:rules` needs no browser. `verify:visual` exercises the development server on port 5188. `verify:release` builds the game, starts a fresh Vite preview on port 4188 and checks rendering and player input in desktop and mobile Chromium. It fails if the preview port is occupied. Inspect the per-project `canvas.json`, `canvas.png` and `after-pickup.png` in `test-results/` before the next Playwright run. Adapt the sample pickup check to the game's objective. Server-backed games also need their production runtime and API checks.
 
 The [manifest reference](skills/threejs-game-director/references/evidence-manifest.md) documents capture paths and the state-hook contract. The [workflow evaluation scenarios](skills/threejs-game-director/references/workflow-evaluations.md) compare observable behavior with fixed prompts, seeds, environments, and model settings. Helper tests use mocked provider responses without spending credits; passing them is not a claim of improved visual quality.
 

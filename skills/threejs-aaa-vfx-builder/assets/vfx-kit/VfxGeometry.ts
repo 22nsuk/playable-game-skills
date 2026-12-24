@@ -7,7 +7,7 @@ import { createSeededRng } from './VfxTimeline';
  */
 
 /**
- * Polar-mapped flat or cupped disc/ring.
+ * Polar-mapped flat or cupped disc/ring. The front faces +Y (the inside of the cup).
  * U = normalized angle [0..1] (seamless), V = normalized radius [0..1].
  */
 export function createPolarRingGeometry(
@@ -40,7 +40,7 @@ export function createPolarRingGeometry(
       const b = a + 1;
       const c = (ir + 1) * stride + it;
       const d = c + 1;
-      indices.push(a, c, b, b, c, d);
+      indices.push(a, b, c, b, d, c);
     }
   }
 
@@ -49,6 +49,17 @@ export function createPolarRingGeometry(
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+
+  // The first and last column share positions; one common normal keeps the join invisible when lit.
+  const normal = geo.getAttribute('normal');
+  const first = new THREE.Vector3();
+  const last = new THREE.Vector3();
+  for (let i = 0; i < normal.count; i += stride) {
+    first.fromBufferAttribute(normal, i);
+    first.add(last.fromBufferAttribute(normal, i + thetaSegs)).normalize();
+    normal.setXYZ(i, first.x, first.y, first.z);
+    normal.setXYZ(i + thetaSegs, first.x, first.y, first.z);
+  }
   return geo;
 }
 
@@ -69,6 +80,7 @@ export interface ArcRibbonOptions {
 
 /**
  * Sweeping 3D slash / helical energy ribbon with calligraphic width tapering and banking.
+ * The front faces +Y, tilted towards the arc centre by a positive bankAngle.
  * U runs [0..1] along arc length; V runs [0..1] across width.
  */
 export function createArcRibbonGeometry({
@@ -138,6 +150,7 @@ export function createArcRibbonGeometry({
 
 /**
  * Conically flared shockwave ring oriented perpendicular to +Z (muzzle/thruster axis).
+ * The front is the inside of the flare, seen from +Z.
  */
 export function createMuzzleRingGeometry(
   radius = 1.0,
@@ -161,6 +174,7 @@ export function createMuzzleRingGeometry(
 
 /**
  * Open-bottom cupola energy dome with slight base flare for depth-softened contact rims.
+ * The front is the outside.
  */
 export function createEnergyDomeGeometry(
   radius = 3.5,
@@ -199,7 +213,7 @@ export function createEnergyDomeGeometry(
       const b = a + 1;
       const c = (ih + 1) * stride + iw;
       const d = c + 1;
-      indices.push(a, b, c, b, d, c);
+      indices.push(a, c, b, b, c, d);
     }
   }
 
@@ -228,7 +242,7 @@ export function createBeamGeometry(
 }
 
 /**
- * Twisting 3D helical energy ribbon wrapping around a beam along +Z.
+ * Twisting 3D helical energy ribbon wrapping around a beam along +Z. The front faces -Z, back to the emitter.
  */
 export function createBeamHelixGeometry(
   length = 1.0,
@@ -320,6 +334,8 @@ export interface DynamicLightningStrip {
 /**
  * Zero-allocation camera-facing jagged fractal lightning ribbon strip.
  * Pass quantized time `Math.floor(t * 24)` into `seed` for crisp 24fps stepped arcs.
+ * The front faces cameraPos, but half of a segment turns over where the bolt doubles back on screen,
+ * so strong jitter still needs a DoubleSide material.
  */
 export function createLightningStrip(
   segments = 20,
@@ -338,7 +354,7 @@ export function createLightningStrip(
     uvs[i * 4 + 3] = 1;
     if (i < segments) {
       const a = i * 2;
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
   }
 
@@ -455,6 +471,7 @@ export interface DynamicRibbonTrail {
 
 /**
  * Zero-allocation camera-facing ring-buffer trail for weapon swings, hands, missiles, and thrusters.
+ * The front faces cameraPos.
  * Call reset(origin) on teleport, respawn, or timeline scrub jumps to prevent stretching.
  */
 export function createRibbonTrail(

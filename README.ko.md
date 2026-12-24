@@ -49,7 +49,7 @@ npx skills add 22nsuk/playable-game-skills --skill '*' -a antigravity -g -y
 
 > game-design을 사용해 후반을 지금보다 조금 어렵게 조정해 줘. 1단계는 그대로 두고. 나는 1단계를 3번 모두 이겼고 5단계는 4번 중 1번 이겼어.
 
-[Three.js 웹](skills/threejs-game-director/SKILL.md)과 [Godot 4 GDScript](skills/godot4-gdscript/SKILL.md)는 전용 구현 지침을 제공합니다. 다른 엔진은 공통 스킬과 프로젝트 자체 도구를 조합합니다. [시작 예제](README.md#starter-projects)와 [플레이 평가 과제](evals/gameplay/README.md)에서 실제 검증 방법을 확인할 수 있습니다.
+[Three.js 웹](skills/threejs-game-director/SKILL.md)과 [Godot 4 GDScript](skills/godot4-gdscript/SKILL.md)는 전용 구현 지침을 제공합니다. 다른 엔진은 공통 스킬과 프로젝트 자체 도구를 조합합니다. 웹 시작 예제의 규칙은 화면 코드와 나뉘어 있어 [다른 엔진으로 옮길 수 있습니다](skills/threejs-gameplay-systems/references/portable-rules.md). [시작 예제](README.md#starter-projects)와 [플레이 평가 과제](evals/gameplay/README.md)에서 실제 검증 방법을 확인할 수 있습니다.
 
 ## 출처
 

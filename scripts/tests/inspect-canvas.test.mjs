@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, link, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,9 +10,12 @@ import test from 'node:test';
 import {
   applyTestHooks,
   inspectPage,
+  loadDependency,
   parseArgs,
   prepareCapture,
   readManifestCaptures,
+  sampleCanvas,
+  sampleImage,
   settleWait,
   summarize,
 } from '../../skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs';
@@ -61,6 +65,52 @@ async function fixturePackage(root, name, source) {
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, 'package.json'), JSON.stringify({ name, version: '1.0.0', main: 'index.cjs' }));
   await writeFile(path.join(directory, 'index.cjs'), source);
+}
+
+function image(top, bottom = top) {
+  const data = Buffer.alloc(32 * 32 * 4);
+  data.fill(Buffer.from([...top, 255]), 0, data.length / 2);
+  data.fill(Buffer.from([...bottom, 255]), data.length / 2);
+  return { width: 32, height: 32, data };
+}
+
+function insetImage(size, inset, extent) {
+  const data = Buffer.alloc(size * size * 4, 255);
+  for (let y = inset; y < inset + extent; y += 1) {
+    const start = (y * size + inset) * 4;
+    data.fill(Buffer.from([220, 0, 0, 255]), start, start + extent * 4);
+  }
+  return { width: size, height: size, data };
+}
+
+async function captureFixture(t, canvas, { review = canvas, renderer, box, css } = {}) {
+  const { installed, game, inspector } = await isolatedInspector(t);
+  await fixturePackage(installed, 'pngjs', 'exports.PNG = { sync: { read: image => image } };');
+  const page = mockPage(null, [], undefined, {
+    window: { scrollX: 0, scrollY: 0, __THREE_GAME_DIAGNOSTICS__: renderer && { renderer } },
+    getComputedStyle: () => ({
+      borderLeftWidth: '0px', borderTopWidth: '0px', borderRightWidth: '0px', borderBottomWidth: '0px',
+      paddingLeft: '0px', paddingTop: '0px', paddingRight: '0px', paddingBottom: '0px',
+      ...css,
+    }),
+    document: { querySelector: () => ({
+      width: canvas.width, height: canvas.height,
+      getBoundingClientRect: () => box ?? { left: 0, top: 0, width: canvas.width, height: canvas.height },
+    }) },
+  });
+  let saved;
+  let applied = '';
+  page.addStyleTag = async ({ content }) => {
+    applied = content;
+    return { evaluate: (callback) => callback({ remove() { applied = ''; } }) };
+  };
+  page.screenshot = async ({ path, style }) => {
+    const shot = applied + style === inspector.CANVAS_ONLY_STYLE ? canvas : review;
+    if (path) saved = shot;
+    return shot;
+  };
+  const report = await inspector.inspectPage(page, parseArgs(['--out', game, '--wait', '0']));
+  return { report, saved, page, inspector };
 }
 
 test('imports without executing the CLI or loading browser dependencies', () => {
@@ -146,6 +196,190 @@ test('installed dependency errors are preserved instead of reported as absent pa
 
 test('both packaged inspector copies are identical', async () => {
   assert.equal(await readFile(inspectorUrl, 'utf8'), await readFile(scaffoldInspectorUrl, 'utf8'));
+});
+
+test('the starter exposes a screenshot style and a dependency-free RGBA sampler', async () => {
+  const { CANVAS_ONLY_STYLE, sampleImage } = await import(scaffoldInspectorUrl.href);
+  assert.equal(typeof CANVAS_ONLY_STYLE, 'string');
+  assert.deepEqual(sampleImage(image([0, 0, 0], [255, 255, 255])), {
+    ok: true, reason: 'nonblank', alphaPixels: 1024, variance: 255, colorBuckets: 2,
+  });
+});
+
+test('a uniform canvas is blank regardless of hue or brightness', () => {
+  for (const rgb of [[255, 0, 0], [18, 42, 122], [0, 0, 0], [255, 255, 255]]) {
+    const sample = sampleImage(image(rgb));
+    assert.equal(sample.ok, false, rgb.join(','));
+    assert.equal(sample.reason, 'low-variance');
+    assert.equal(sample.variance, 0);
+  }
+});
+
+test('a small change in one channel is visible even within a single dark color bucket', () => {
+  const sample = sampleImage(image([2, 2, 2], [2, 3, 2]));
+  assert.equal(sample.ok, true);
+  assert.equal(sample.variance, 1);
+  assert.equal(sample.colorBuckets, 1);
+});
+
+test('alpha variation counts even for a single white pixel on transparency', () => {
+  const sprite = image([255, 255, 255]);
+  for (let i = 3; i < sprite.data.length; i += 4) sprite.data[i] = 0;
+  sprite.data[3] = 255;
+  const sample = sampleImage(sprite);
+  assert.equal(sample.ok, true);
+  assert.equal(sample.alphaPixels, 1);
+  assert.equal(sample.variance, 255);
+});
+
+test('fully transparent pixels carry no color evidence and a uniform translucent fill is blank', () => {
+  const transparent = image([255, 0, 0], [0, 255, 0]);
+  const translucent = image([35, 50, 220]);
+  for (let i = 3; i < transparent.data.length; i += 4) {
+    transparent.data[i] = 0;
+    translucent.data[i] = 127;
+  }
+  for (const canvas of [transparent, translucent]) {
+    const sample = sampleImage(canvas);
+    assert.equal(sample.ok, false);
+    assert.equal(sample.variance, 0);
+  }
+});
+
+test('Chromium measures the drawing, not CSS clipping, letterboxing or the page background', async (t) => {
+  let chromium;
+  try {
+    ({ chromium } = await loadDependency('@playwright/test'));
+  } catch (error) {
+    if (error.cause?.code !== 'MODULE_NOT_FOUND') throw error;
+    return t.skip('offline helper lane: @playwright/test is not installed');
+  }
+  if (!existsSync(chromium.executablePath())) return t.skip('Playwright Chromium is not installed');
+  const browser = await chromium.launch({ channel: 'chromium' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 160, height: 120 } });
+  for (const [name, parent, canvas, sprite] of [
+    ['rounded canvas', '', 'border-radius:20px'],
+    ['rounded parent', 'border-radius:20px;overflow:hidden', ''],
+    ['clipped parent', 'width:60px;overflow:hidden', ''],
+    ['clipped block margins', 'margin-top:20px;overflow:hidden', 'margin-top:10px'],
+    ['clip path', 'clip-path:inset(8px)', ''],
+    ['letterboxing', '', 'object-fit:contain'],
+    ['white sprite on transparency', '', 'background:#111', true],
+  ]) {
+    await t.test(name, async () => {
+      await page.setContent(`<style>
+        body { margin:0; background:#111 }
+        main, canvas { display:block; width:96px; height:64px }
+        main { ${parent} }
+        canvas { ${canvas} }
+      </style><main><canvas width="64" height="64"></canvas></main>`);
+      await page.evaluate((sprite) => {
+        const ctx = document.querySelector('canvas').getContext('2d');
+        ctx.fillStyle = sprite ? 'white' : 'red';
+        const size = sprite ? 2 : 64;
+        ctx.fillRect(0, 0, size, size);
+      }, sprite);
+      const review = await page.screenshot();
+      const sample = await sampleCanvas(page);
+      assert.deepEqual(await page.screenshot(), review);
+      assert.equal(sample.ok, Boolean(sprite));
+      assert.equal(sample.variance, sprite ? 255 : 0);
+    });
+  }
+
+  await page.setViewportSize({ width: 500, height: 200 });
+  await page.setContent(`<style>
+    section { display:flex; width:200px }
+    main { flex:1; overflow:hidden }
+    canvas { display:block; margin:auto }
+    aside { width:300px }
+  </style><section><main><canvas width="120" height="64"></canvas><aside></aside></main></section>`);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'inspector-flex-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const sprite of [false, true]) {
+    await t.test(`flex reflow: ${sprite ? 'right-edge sprite' : 'solid canvas'}`, async () => {
+      await page.evaluate((sprite) => {
+        const ctx = document.querySelector('canvas').getContext('2d');
+        ctx.clearRect(0, 0, 120, 64);
+        ctx.fillStyle = 'red';
+        if (sprite) ctx.fillRect(116, 30, 4, 4);
+        else ctx.fillRect(0, 0, 120, 64);
+      }, sprite);
+      const review = await page.screenshot({ fullPage: true });
+      const file = path.join(dir, sprite ? 'sprite.png' : 'solid.png');
+      const sample = await sampleCanvas(page, 'desktop', file);
+      assert.deepEqual(sample.rect, { x: 48, y: 8, width: 120, height: 64 });
+      assert.deepEqual(await readFile(file), review);
+      assert.deepEqual(await page.screenshot({ fullPage: true }), review);
+      assert.equal(sample.ok, sprite);
+      assert.equal(sample.variance, sprite ? 255 : 0);
+    });
+  }
+});
+
+test('only the canvas contributes to the verdict and metrics, but the saved review keeps the HUD', async (t) => {
+  const review = image([0, 0, 0], [255, 255, 255]);
+  const { report, saved } = await captureFixture(t, image([0, 0, 0]), { review });
+  assert.equal(saved, review);
+  assert.equal(report.result.reason, 'low-variance');
+  assert.equal(report.result.metrics.colorBuckets, 1);
+});
+
+test('a solid canvas stays blank inside a contrasting CSS border and padding', async (t) => {
+  const css = {
+    borderLeftWidth: '1px', borderTopWidth: '2px', borderRightWidth: '3px', borderBottomWidth: '1px',
+    paddingLeft: '2px', paddingTop: '1px', paddingRight: '2px', paddingBottom: '4px',
+  };
+  const { report } = await captureFixture(t, insetImage(40, 3, 32), { css });
+  assert.equal(report.result.reason, 'low-variance');
+  assert.deepEqual(report.result.rect, { x: 0, y: 0, width: 40, height: 40 });
+  assert.equal(report.result.alphaPixels, 32 * 32);
+  assert.equal(report.result.metrics.colorBuckets, 1);
+});
+
+test('only whole pixels inside a fractionally positioned and sized canvas count', async (t) => {
+  const box = { left: 0.25, top: 0.25, width: 33.5, height: 33.5 };
+  const { report, page, inspector } = await captureFixture(t, insetImage(34, 1, 32), { box });
+  assert.equal(report.result.reason, 'low-variance');
+  assert.deepEqual(report.result.rect, { x: 0.25, y: 0.25, width: 33.5, height: 33.5 });
+  assert.equal(report.result.alphaPixels, 32 * 32);
+  assert.equal(report.result.metrics.colorBuckets, 1);
+  assert.deepEqual(await inspector.sampleCanvas(page), {
+    ok: false, reason: 'low-variance', alphaPixels: 32 * 32, variance: 0, colorBuckets: 1,
+  });
+});
+
+test('a tiny drawn object on a plain canvas counts even between coarse samples', async (t) => {
+  const canvas = insetImage(128, 65, 1);
+  const { report } = await captureFixture(t, canvas);
+  assert.equal(report.result.ok, true);
+  assert.equal(report.result.variance, 255);
+});
+
+test('missing or incomplete renderer diagnostics are unreported, not a budget pass or capture failure', async (t) => {
+  for (const renderer of [undefined, {}, { calls: 2 }]) {
+    const { report } = await captureFixture(t, image([0, 0, 0], [255, 255, 255]), { renderer });
+    const budget = report.result.renderBudget;
+    assert.equal(budget?.withinBudget, null);
+    assert.match(budget.note, /not reported/i);
+    assert.match(summarize(report, 'r.json'), /^PASS .*budget=not-reported/);
+  }
+});
+
+test('known overages are still reported when other metrics are missing', async (t) => {
+  const { report } = await captureFixture(t, image([0, 0, 0], [255, 255, 255]), { renderer: { calls: 301 } });
+  assert.equal(report.result.renderBudget.withinBudget, false);
+  const line = summarize(report, 'r.json');
+  assert.match(line, /over-budget=calls:301>300/);
+  assert.match(line, /budget=not-reported/);
+});
+
+test('a complete renderer report can confirm the budget', async (t) => {
+  const renderer = { calls: 10, triangles: 100, geometries: 1, textures: 0 };
+  const { report } = await captureFixture(t, image([0, 0, 0], [255, 255, 255]), { renderer });
+  assert.equal(report.result.renderBudget.withinBudget, true);
+  assert.match(summarize(report, 'r.json'), /budget=ok/);
 });
 
 test('parses run IDs while preserving legacy null defaults', () => {
@@ -523,6 +757,34 @@ test('manifest captures are validated before any browser work', () => {
   assert.throws(() => readManifestCaptures({ ...base, captures: [{ mode: 'desktop', report: 'a.json' }] }), /requires state/);
   assert.throws(() => readManifestCaptures({ ...base, captures: [{ mode: 'desktop', state: '../boss', report: 'a.json' }] }), /safe/);
   assert.throws(() => readManifestCaptures({ ...base, captures: [{ mode: 'desktop', state: null, report: 'a.png' }] }), /\.json path/);
+});
+
+test('manifest outputs cannot collide through case, relative segments or path separators', () => {
+  for (const report of ['out/game.json', 'Out/Game.json', './out/game.json', 'out\\game.json', 'out/a/../game.json']) {
+    assert.throws(() => readManifestCaptures({
+      runId: 'pass-1', captures: [
+        { mode: 'desktop', state: null, report: 'out/game.json' },
+        { mode: 'mobile', state: null, report },
+      ],
+    }), /duplicate|collision/i, report);
+  }
+});
+
+test('a report cannot overwrite an image through another name for the same file', async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'inspector-outputs-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const imagePath = path.join(dir, 'first.png');
+  const alias = path.join(dir, 'second.json');
+  await writeFile(imagePath, 'previous capture');
+  await link(imagePath, alias);
+  for (const report of [alias, imagePath]) {
+    assert.throws(() => readManifestCaptures({
+      runId: 'pass-1', captures: [
+        { mode: 'desktop', state: null, report: path.join(dir, 'first.json') },
+        { mode: 'mobile', state: null, report },
+      ],
+    }), /duplicate|collision/i);
+  }
 });
 
 test('browser errors are counted in full but stored deduplicated and capped', async () => {

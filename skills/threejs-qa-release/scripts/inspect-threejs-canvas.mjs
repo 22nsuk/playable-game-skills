@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -108,18 +108,30 @@ export function readManifestCaptures(manifest, url) {
   if (!Array.isArray(manifest.captures) || manifest.captures.length === 0) {
     throw new Error('manifest requires a nonempty captures list');
   }
+  const outputs = new Set();
+  function reserveOutput(file, index) {
+    const keys = [path.resolve(file.replaceAll('\\', '/')).toLowerCase()];
+    const existing = statSync(file, { bigint: true, throwIfNoEntry: false });
+    if (existing) keys.push(`${existing.dev}:${existing.ino}`);
+    for (const key of keys) {
+      if (outputs.has(key)) throw new Error(`capture ${index} duplicate output path: ${file}`);
+      outputs.add(key);
+    }
+  }
   return manifest.captures.map((capture, index) => {
     if (!capture || typeof capture !== 'object') throw new Error(`capture ${index} must be an object`);
     const { mode, state, report } = capture;
     if (mode !== 'desktop' && mode !== 'mobile') throw new Error(`capture ${index} mode must be desktop or mobile`);
     if (!('state' in capture)) throw new Error(`capture ${index} requires state (a name or null)`);
     if (state !== null) validateIdentifier(state, `capture ${index} state`);
+    if (typeof report === 'string') reserveOutput(report, index);
     if (typeof report !== 'string' || !report.endsWith('.json')) {
       throw new Error(`capture ${index} report must be a .json path`);
     }
-    return { mobile: mode === 'mobile', state, runId: manifest.runId, reportPath: report,
-      ...(manifest.targetUrl && { targetUrl: manifest.targetUrl }),
-      screenshotPath: report.replace(/\.json$/, '.png') };
+    const screenshotPath = report.replace(/\.json$/, '.png');
+    reserveOutput(screenshotPath, index);
+    return { mobile: mode === 'mobile', state, runId: manifest.runId, reportPath: report, screenshotPath,
+      ...(manifest.targetUrl && { targetUrl: manifest.targetUrl }) };
   });
 }
 
@@ -372,32 +384,33 @@ async function readGpuInfo(page) {
 }
 
 function checkRenderBudget(renderer, mode) {
-  if (!renderer) return null;
   const budget = RENDER_BUDGETS[mode];
   const rows = Object.entries(budget).map(([metric, limit]) => {
-    const actual = renderer[metric];
+    const actual = renderer?.[metric];
     return {
       metric,
-      actual: typeof actual === 'number' ? actual : null,
+      actual: Number.isFinite(actual) ? actual : null,
       limit,
-      ok: typeof actual === 'number' ? actual <= limit : null,
+      ok: Number.isFinite(actual) ? actual <= limit : null,
     };
   });
+  const missing = rows.filter((row) => row.ok === null).map((row) => row.metric);
   return {
     tier: mode,
-    note: 'starting-point budget; adjust per game and document overrides',
+    note: missing.length ? `renderer metrics not reported: ${missing.join(', ')}` :
+      'starting-point budget; adjust per game and document overrides',
     rows,
-    withinBudget: rows.every((row) => row.ok !== false),
+    withinBudget: rows.some((row) => row.ok === false) ? false : missing.length ? null : true,
   };
 }
 
-function cropImage(png, rect) {
-  const clamp = (value, max) => Math.min(max, Math.max(0, Math.round(value)));
-  const x0 = clamp(rect.x, png.width);
-  const y0 = clamp(rect.y, png.height);
-  const width = clamp(rect.x + rect.width, png.width) - x0;
-  const height = clamp(rect.y + rect.height, png.height) - y0;
-  const data = Buffer.alloc(Math.max(0, width * height * 4));
+function cropImage(png, content) {
+  const x0 = Math.max(0, Math.ceil(content.left));
+  const y0 = Math.max(0, Math.ceil(content.top));
+  const width = Math.min(png.width, Math.floor(content.right)) - x0;
+  const height = Math.min(png.height, Math.floor(content.bottom)) - y0;
+  if (width < 32 || height < 32) return null;
+  const data = Buffer.alloc(width * height * 4);
   for (let y = 0; y < height; y += 1) {
     const from = ((y0 + y) * png.width + x0) * 4;
     png.data.copy(data, y * width * 4, from, from + width * 4);
@@ -405,60 +418,120 @@ function cropImage(png, rect) {
   return { width, height, data };
 }
 
-// One CSS-scale full-page screenshot serves as both the review image and the
-// canvas sample: a device-pixel mobile capture costs several times the image
-// tokens and screenshot time for no extra evidence at this sampling density.
-async function captureCanvas(page, mode, screenshotPath) {
+const UNCLIP_STYLE = `
+  :is(canvas, :has(canvas)) {
+    background: none !important;
+    border-radius: 0 !important;
+    clip: auto !important;
+    clip-path: none !important;
+    mask: none !important;
+    overflow: visible !important;
+  }
+  canvas { object-fit: fill !important; }
+`;
+
+// A later canvas follows either the first canvas or one of its ancestors.
+const HIDE_OVERLAYS_STYLE = `
+  *, *::before, *::after { visibility: hidden !important; }
+  canvas { visibility: visible !important; }
+  :is(canvas, :has(canvas)) ~ canvas,
+  :is(canvas, :has(canvas)) ~ * canvas { visibility: hidden !important; }
+`;
+
+export const CANVAS_ONLY_STYLE = UNCLIP_STYLE + HIDE_OVERLAYS_STYLE;
+
+export async function sampleCanvas(page, mode, screenshotPath) {
   const { PNG } = await loadDependency('pngjs');
   const layout = await page.evaluate(() => {
     const canvas = document.querySelector('canvas');
-    const box = canvas?.getBoundingClientRect();
+    if (!canvas) return { rect: null };
+    const box = canvas.getBoundingClientRect();
     return {
-      rect: box ? { x: box.left + window.scrollX, y: box.top + window.scrollY, width: box.width, height: box.height } : null,
-      drawingBuffer: canvas ? { width: canvas.width, height: canvas.height } : null,
+      rect: { x: box.left + window.scrollX, y: box.top + window.scrollY, width: box.width, height: box.height },
+      drawingBuffer: { width: canvas.width, height: canvas.height },
       game: window.__THREE_GAME_DIAGNOSTICS__ ?? null,
     };
   });
-  await mkdir(path.dirname(screenshotPath), { recursive: true });
-  const buffer = await page.screenshot({ path: screenshotPath, fullPage: true, scale: 'css' });
+  const screenshot = { fullPage: true, scale: 'css' };
+  if (screenshotPath) {
+    await mkdir(path.dirname(screenshotPath), { recursive: true });
+    await page.screenshot({ ...screenshot, path: screenshotPath });
+  }
   const { rect } = layout;
   if (!rect || rect.width < 32 || rect.height < 32) {
     return { ok: false, reason: 'canvas-too-small', rect };
   }
 
-  const png = cropImage(PNG.sync.read(buffer), rect);
-  if (png.width < 32 || png.height < 32) return { ok: false, reason: 'canvas-too-small', rect };
-  let min = 255;
-  let max = 0;
+  // Removing overflow can reflow flex items. Measure and capture under the same layout.
+  const unclipped = await page.addStyleTag({ content: UNCLIP_STYLE });
+  let content;
+  let buffer;
+  try {
+    content = await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      const box = canvas.getBoundingClientRect();
+      const x = box.left + window.scrollX;
+      const y = box.top + window.scrollY;
+      const css = getComputedStyle(canvas);
+      return {
+        left: x + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft),
+        top: y + parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop),
+        right: x + box.width - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight),
+        bottom: y + box.height - parseFloat(css.borderBottomWidth) - parseFloat(css.paddingBottom),
+      };
+    });
+    buffer = await page.screenshot({ ...screenshot, style: HIDE_OVERLAYS_STYLE, omitBackground: true });
+  } finally {
+    await unclipped.evaluate((style) => style.remove());
+  }
+  const png = cropImage(PNG.sync.read(buffer), content);
+  if (!png) return { ok: false, reason: 'canvas-too-small', rect };
+  const sample = sampleImage(png);
+  if (!mode) return sample;
+  return {
+    ...sample,
+    rect,
+    drawingBuffer: layout.drawingBuffer,
+    metrics: computePixelMetrics(png),
+    renderBudget: checkRenderBudget(layout.game?.renderer ?? null, mode),
+    diagnostics: layout.game,
+  };
+}
+
+export function sampleImage(png) {
+  const min = [255, 255, 255, 255];
+  const max = [0, 0, 0, 0];
   let alphaPixels = 0;
   const colors = new Set();
   const stride = Math.max(1, Math.floor((png.width * png.height) / 4096));
 
-  for (let pixel = 0; pixel < png.width * png.height; pixel += stride) {
+  // Keep the reported counts sampled, but don't let a tiny object fall between samples.
+  for (let pixel = 0; pixel < png.width * png.height; pixel += 1) {
     const offset = pixel * 4;
-    const r = png.data[offset];
-    const g = png.data[offset + 1];
-    const b = png.data[offset + 2];
     const a = png.data[offset + 3];
-    min = Math.min(min, r, g, b);
-    max = Math.max(max, r, g, b);
-    if (a > 0) alphaPixels += 1;
-    colors.add(`${r >> 4},${g >> 4},${b >> 4},${a >> 6}`);
+    if (pixel % stride === 0) {
+      const r = png.data[offset];
+      const g = png.data[offset + 1];
+      const b = png.data[offset + 2];
+      colors.add(`${r >> 4},${g >> 4},${b >> 4},${a >> 6}`);
+      if (a > 0) alphaPixels += 1;
+    }
+    // RGB is undefined at zero alpha, but the alpha itself still carries evidence.
+    for (let channel = a === 0 ? 3 : 0; channel < 4; channel += 1) {
+      const value = png.data[offset + channel];
+      min[channel] = Math.min(min[channel], value);
+      max[channel] = Math.max(max[channel], value);
+    }
   }
 
-  const variance = max - min;
-  const ok = alphaPixels > 256 && (variance > 8 || colors.size > 3);
+  const variance = Math.max(0, ...max.map((value, channel) => value - min[channel]));
+  const ok = variance > 0;
   return {
     ok,
     reason: ok ? 'nonblank' : 'low-variance',
-    rect,
-    drawingBuffer: layout.drawingBuffer,
     alphaPixels,
     variance,
     colorBuckets: colors.size,
-    metrics: computePixelMetrics(png),
-    renderBudget: checkRenderBudget(layout.game?.renderer ?? null, mode),
-    diagnostics: layout.game,
   };
 }
 
@@ -505,7 +578,7 @@ export async function inspectPage(page, args) {
     report.appliedState = applied.appliedState;
     report.gpu = await readGpuInfo(page);
     const screenshotPath = args.screenshotPath ?? path.join(args.out, `${baseName}.png`);
-    report.result = await captureCanvas(page, mode, screenshotPath);
+    report.result = await sampleCanvas(page, mode, screenshotPath);
     report.screenshotPath = screenshotPath;
     // Avoid persisting unexpected redirect URLs, which can contain credentials.
     if (args.targetUrl) {
@@ -550,10 +623,13 @@ export function summarize(report, reportPath) {
     parts.push(`entropy=${metrics.colorEntropyBits} edges=${metrics.edgeDensity} ` +
       `contrast=${metrics.luminance.contrast} dominant=${metrics.dominantColorShare}`);
   }
-  if (result.renderBudget) {
-    const over = result.renderBudget.rows.filter((row) => row.ok === false)
+  if (result.renderBudget || result.ok) {
+    const rows = result.renderBudget?.rows ?? [];
+    const over = rows.filter((row) => row.ok === false)
       .map((row) => `${row.metric}:${row.actual}>${row.limit}`);
-    parts.push(over.length ? `over-budget=${over.join(',')}` : 'budget=ok');
+    if (over.length) parts.push(`over-budget=${over.join(',')}`);
+    if (!rows.length || rows.some((row) => row.ok === null)) parts.push('budget=not-reported');
+    else if (!over.length) parts.push('budget=ok');
   }
   for (const [field, count] of [['consoleErrors', 'consoleErrorCount'], ['pageErrors', 'pageErrorCount']]) {
     if (report[count] > 0) {

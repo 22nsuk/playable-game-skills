@@ -5,7 +5,7 @@ Use these Three.js implementation examples after identifying which response need
 - In the browser, compare the input event, simulation step and first frame submitted with a visible cue. Check the displayed result separately. Keep deliberate wind-up and recovery. Use the project's timing targets.
 - Try the keyboard and touch paths when supported. Release a stick during a turn, interrupt capture and start another drag. Compare neutral input with residual velocity. Check UI focus and held input across a restart.
 - Trigger presentation from the committed outcome. Separate motion of a visual child from the collider, restore the base camera before adding offsets and keep sound and visual cues aligned. Remove effects that hide the next decision.
-- Adapt the TypeScript snippets to the project's loop and settings. The scaffold uses `update(delta, elapsed)`, class systems and `createSeededRandom`. Verify the integrated result with ordinary player settings and reduced motion.
+- Adapt the TypeScript snippets to the project's loop and settings. The scaffold runs its rules in fixed steps and calls the view once per frame with the real seconds since the last one. Use those seconds as `delta` for tweens, shake and other feedback. Verify the integrated result with ordinary player settings and reduced motion.
 
 ## Tween / Easing Helper
 
@@ -103,37 +103,28 @@ Recommended trauma per event: pickup `0.15`, hit `0.4`, explosion `0.7`. Cap at 
 
 ## Hitstop
 
-A brief freeze on heavy contact sells weight. Scale the gameplay delta, never the render loop.
+A brief freeze on heavy contact sells weight. Scale the time that turns into steps, never the step length or the render loop. The rules and a recorded run stay the same.
 
 ```ts
-// Fields on Game:
-private timeScale = 1;
-private hitstopRemaining = 0;
+// Loop: slow the time that becomes steps for a while.
+private slowSeconds = 0;
+private slowScale = 1;
 
-hitstop(durationMs: number, scale = 0.05): void {
-  this.hitstopRemaining = Math.max(this.hitstopRemaining, durationMs / 1000);
-  this.timeScale = scale;
+slow(seconds: number, scale = 0.05): void {
+  this.slowSeconds = Math.max(this.slowSeconds, seconds);
+  this.slowScale = scale;
 }
 
-private update(delta: number, elapsed: number): void {
-  if (this.hitstopRemaining > 0) {
-    this.hitstopRemaining -= delta; // decay in REAL time
-    if (this.hitstopRemaining <= 0) this.timeScale = 1;
-  }
-  const gameplayDelta = delta * this.timeScale;
+// In frame(), in place of `this.pending += seconds`:
+const slowed = Math.min(this.slowSeconds, seconds);
+this.slowSeconds -= slowed;
+this.pending += seconds - slowed + slowed * this.slowScale;
 
-  // Gameplay reads the scaled delta so the world crawls...
-  this.player.update(gameplayDelta, elapsed, this.input, this.tuning, ARENA);
-  for (const pickup of this.pickups) pickup.update(gameplayDelta, elapsed);
-
-  // ...but camera, shake, tweens, and HUD read the REAL delta so feedback stays live.
-  this.cameraRig.update(delta, this.player.group.position, this.tuning.cameraLag);
-  this.shakeRig.update(delta, this.camera);
-  this.tweens.update(delta);
-}
+// Game, when an event reports a heavy hit:
+this.loop.slow(0.07);
 ```
 
-Recommended: 60-90ms at `0.05` scale on heavy hits only. Never call `loop.stop()` or skip `requestAnimationFrame` to freeze — the frame must keep drawing so the frozen moment is visible. Only the gameplay delta is scaled.
+Recommended: 60-90ms at `0.05` scale on heavy hits only. Never call `loop.stop()` or skip `requestAnimationFrame` to freeze — the frame must keep drawing so the frozen moment is visible. The slowdown starts with the next frame, and steps already due in this one still run. Camera, shake, tweens and HUD use the real seconds passed to the draw callback, so feedback stays live.
 
 ## Squash-and-Stretch
 
@@ -319,4 +310,4 @@ Own one effective motion-comfort policy for players: initialize from `window.mat
 
 ## Determinism
 
-Route **all** randomness — pitch variance, spawn jitter, shake seeds if you seed them — through `createSeededRandom` (see `src/utils/random.ts`), never `Math.random`. Drive time-based effects (shake noise, ambient motion) from accumulated game time passed through `update(delta, elapsed)`, not `performance.now()` or `Date.now()`. This keeps the `seed()` and `setReducedMotion()` test hooks reproducible so visual baselines and bot playtests stay stable.
+Route presentation randomness — pitch variance, particle jitter, shake seeds if you seed them — through `createSeededRandom` (see `src/utils/random.ts`), never `Math.random`. Randomness that affects the outcome, such as spawns, keeps its generator state in the run. Drive time-based effects (shake noise, ambient motion) from accumulated game time, as `GameView` does, not from `performance.now()` or `Date.now()`. This keeps the `seed()` and `setReducedMotion()` test hooks reproducible so visual baselines and bot playtests stay stable.

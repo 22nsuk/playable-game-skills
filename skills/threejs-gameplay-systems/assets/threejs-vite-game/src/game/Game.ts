@@ -1,78 +1,59 @@
-import * as THREE from 'three';
+import { Vector2 } from 'three';
 import { InputController } from '../core/InputController';
 import { Loop } from '../core/Loop';
-import { createRenderer, resizeRenderer } from '../core/Renderer';
-import { Pickup } from '../entities/Pickup';
-import { Player, type ArenaBounds } from '../entities/Player';
+import relayData from '../data/relay.json';
+import { createRun, elapsedSeconds, stepRun, type RelayData, type RelayRun } from '../rules/relay';
 import { AudioSystem } from '../systems/AudioSystem';
-import { CameraRig } from '../systems/CameraRig';
-import { CollisionSystem } from '../systems/CollisionSystem';
-import { DebugTools, type DebugTuning } from '../systems/DebugTools';
+import { DebugTools } from '../systems/DebugTools';
 import { Hud } from '../systems/Hud';
 import { createSeededRandom } from '../utils/random';
+import { GameView, type Motion } from '../view/GameView';
 
-const ARENA: ArenaBounds = {
-  halfWidth: 11,
-  halfDepth: 7,
-};
-
+// The browser host: it turns input into intents, runs the rules in fixed steps
+// and passes their events and state to sound, HUD and view.
 export class Game {
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 80);
+  // A copy, because the development panel tunes it.
+  private readonly data: RelayData = structuredClone(relayData);
+  private readonly stepSeconds = 1 / this.data.stepsPerSecond;
+  private readonly view: GameView;
   private readonly input: InputController;
-  private readonly player = new Player();
-  private readonly pickups: Pickup[] = [];
-  private readonly collision = new CollisionSystem();
   private readonly audio = new AudioSystem();
   private readonly hud = new Hud();
-  private readonly cameraRig = new CameraRig(this.camera);
+  private readonly debugTools: DebugTools;
   private readonly loop = new Loop(
-    (delta, elapsed) => this.update(delta, elapsed),
-    () => this.render(),
+    this.stepSeconds,
+    () => this.step(),
+    (blend, seconds) => {
+      this.frame += 1;
+      if (this.pausedForScreenshot) this.draw(1, 0);
+      else this.draw(blend, seconds);
+    },
   );
 
-  private readonly tuning: DebugTuning = {
-    speed: 5.8,
-    dashMultiplier: 1.75,
-    acceleration: 13,
-    cameraLag: 0.16,
-    exposure: 1.05,
-    maxDpr: 2,
-  };
-
-  private readonly debugTools: DebugTools;
+  private run = createRun(this.data);
+  private previous: Motion = this.run;
   private frame = 0;
-  private score = 0;
-  private elapsed = 0;
-  private complete = false;
-  // Route ALL gameplay randomness through this.rng (never Math.random) so the
-  // seed() test hook keeps screenshot baselines and bot playtests deterministic.
-  private rng = createSeededRandom(1);
+  private readonly move = new Vector2();
+  // For presentation only, such as the resting angle of a relay; the seed() test
+  // hook keeps captures the same. Randomness that affects the outcome belongs in
+  // the run: see references/portable-rules.md in threejs-gameplay-systems.
+  private viewRandom = createSeededRandom(1);
   private pausedForScreenshot = false;
   private captureReducedMotion = false;
   private readonly motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    this.renderer = createRenderer(canvas);
-    this.renderer.toneMappingExposure = this.tuning.exposure;
-
-    const stick = this.getElement('#touch-stick');
-    const knob = this.getElement('#touch-knob');
-    const dashButton = this.getElement('#dash-button');
-    this.input = new InputController(stick, knob, dashButton);
-
-    this.debugTools = new DebugTools(this.tuning, () => {
-      this.renderer.toneMappingExposure = this.tuning.exposure;
-      resizeRenderer(this.renderer, this.camera, this.tuning.maxDpr);
-    });
-
-    this.createScene();
-    this.hud.setTarget(this.pickups.length);
-    this.cameraRig.snapTo(this.player.group.position);
-    resizeRenderer(this.renderer, this.camera, this.tuning.maxDpr);
+    this.view = new GameView(canvas, this.data);
+    this.input = new InputController(
+      this.getElement('#touch-stick'),
+      this.getElement('#touch-knob'),
+      this.getElement('#dash-button'),
+    );
+    this.debugTools = new DebugTools(this.data, this.view.tuning);
+    this.hud.setTarget(this.data.relays.length);
+    canvas.addEventListener('webglcontextlost', this.onContextLost);
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored);
     if (import.meta.env.DEV) this.installTestHooks();
-    this.publishDiagnostics();
   }
 
   start(): void {
@@ -81,181 +62,56 @@ export class Game {
 
   dispose(): void {
     this.loop.stop();
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.input.dispose();
     this.audio.dispose();
     this.debugTools.dispose();
-    for (const pickup of this.pickups) pickup.dispose();
-    this.player.dispose();
-    this.renderer.dispose();
+    this.view.dispose();
     window.__THREE_GAME_DIAGNOSTICS__ = undefined;
     window.__THREE_GAME_TEST_HOOKS__ = undefined;
   }
 
-  private update(delta: number, elapsed: number): void {
-    this.frame += 1;
-    if (this.pausedForScreenshot) {
-      this.publishDiagnostics();
-      return;
+  private step(): void {
+    if (this.pausedForScreenshot) return;
+    const { x, z, vx, vz } = this.run;
+    this.previous = { x, z, vx, vz };
+    this.input.readMovement(this.move);
+    const intent = { moveX: this.move.x, moveZ: this.move.y, dash: this.input.readDash(this.stepSeconds) };
+    for (const event of stepRun(this.run, intent, this.data)) {
+      if (event.type !== 'collected') continue;
+      this.audio.pickup(event.index);
+      this.hud.flashPickup(this.reducedMotion);
     }
-    if (!this.complete) this.elapsed += delta;
+  }
 
-    resizeRenderer(this.renderer, this.camera, this.tuning.maxDpr);
-    // The test hook alone freezes ambient animation time for stable captures.
-    // The live preference removes decorative player bob/HUD translation without
-    // pausing simulation or changing movement, collection, or ambient time.
-    const comfort = this.captureReducedMotion || this.motionPreference.matches;
-    const animDelta = this.captureReducedMotion ? 0 : delta;
-    const animElapsed = this.captureReducedMotion ? 0 : elapsed;
-    this.player.update(delta, comfort ? 0 : animElapsed, this.input, this.tuning, ARENA);
-
-    for (const pickup of this.pickups) {
-      pickup.update(animDelta, animElapsed);
-    }
-
-    const collected = this.collision.collectPickups(this.player.group.position, this.pickups, 0.55);
-    for (const pickup of collected) {
-      this.score += 1;
-      this.audio.pickup(pickup.index);
-      this.hud.flashPickup(comfort);
-    }
-
-    if (this.score >= this.pickups.length) {
-      this.complete = true;
-    }
-
-    this.cameraRig.update(delta, this.player.group.position, this.tuning.cameraLag);
-    this.hud.update(this.score, this.pickups.length, this.elapsed, this.complete);
+  private draw(blend: number, seconds: number): void {
+    const { run, previous, reducedMotion } = this;
+    this.view.draw({ previous, run, blend, seconds, reducedMotion, still: this.captureReducedMotion });
+    this.hud.update(run.score, this.data.relays.length, elapsedSeconds(run, this.data), run.complete);
     this.publishDiagnostics();
   }
 
-  private render(): void {
-    this.renderer.render(this.scene, this.camera);
+  // The test hook alone freezes ambient animation time for stable captures.
+  // The live preference removes decorative player bob/HUD translation without
+  // pausing simulation or changing movement, collection, or ambient time.
+  private get reducedMotion(): boolean {
+    return this.captureReducedMotion || this.motionPreference.matches;
   }
 
-  private createScene(): void {
-    this.scene.background = new THREE.Color('#151713');
-    this.scene.fog = new THREE.Fog('#151713', 20, 44);
+  private readonly onContextLost = () => {
+    this.loop.stop();
+    this.input.setEnabled(false);
+    this.audio.setPaused(true);
+    this.hud.showGraphicsLost(true);
+  };
 
-    const hemisphere = new THREE.HemisphereLight('#f6f1df', '#2b322d', 1.7);
-    this.scene.add(hemisphere);
-
-    const sun = new THREE.DirectionalLight('#fff1bf', 2.6);
-    sun.position.set(-5, 9, 6);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 0.5;
-    sun.shadow.camera.far = 30;
-    sun.shadow.camera.left = -14;
-    sun.shadow.camera.right = 14;
-    sun.shadow.camera.top = 12;
-    sun.shadow.camera.bottom = -12;
-    this.scene.add(sun);
-
-    this.scene.add(this.createArena());
-    this.scene.add(this.player.group);
-    this.createPickups();
-  }
-
-  private createArena(): THREE.Group {
-    const arena = new THREE.Group();
-    const floorTexture = this.createFloorTexture();
-    floorTexture.wrapS = THREE.RepeatWrapping;
-    floorTexture.wrapT = THREE.RepeatWrapping;
-    floorTexture.repeat.set(ARENA.halfWidth / 2, ARENA.halfDepth / 2);
-
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(ARENA.halfWidth * 2, ARENA.halfDepth * 2, 1, 1),
-      new THREE.MeshStandardMaterial({
-        color: '#2a2c25',
-        map: floorTexture,
-        roughness: 0.72,
-        metalness: 0.02,
-      }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    arena.add(floor);
-
-    const railMaterial = new THREE.MeshStandardMaterial({
-      color: '#d94f35',
-      roughness: 0.52,
-      metalness: 0.08,
-    });
-    const longRailGeometry = new THREE.BoxGeometry(ARENA.halfWidth * 2 + 1, 0.55, 0.42);
-    const shortRailGeometry = new THREE.BoxGeometry(0.42, 0.55, ARENA.halfDepth * 2 + 1);
-    const rails = [
-      new THREE.Mesh(longRailGeometry, railMaterial),
-      new THREE.Mesh(longRailGeometry, railMaterial),
-      new THREE.Mesh(shortRailGeometry, railMaterial),
-      new THREE.Mesh(shortRailGeometry, railMaterial),
-    ];
-    rails[0].position.set(0, 0.28, -ARENA.halfDepth - 0.24);
-    rails[1].position.set(0, 0.28, ARENA.halfDepth + 0.24);
-    rails[2].position.set(-ARENA.halfWidth - 0.24, 0.28, 0);
-    rails[3].position.set(ARENA.halfWidth + 0.24, 0.28, 0);
-    for (const rail of rails) {
-      rail.castShadow = true;
-      rail.receiveShadow = true;
-      arena.add(rail);
-    }
-
-    const markerMaterial = new THREE.MeshBasicMaterial({ color: '#f5ba49' });
-    const markerGeometry = new THREE.RingGeometry(0.68, 0.72, 48);
-    const centerMarker = new THREE.Mesh(markerGeometry, markerMaterial);
-    centerMarker.rotation.x = -Math.PI / 2;
-    centerMarker.position.y = 0.018;
-    arena.add(centerMarker);
-
-    return arena;
-  }
-
-  private createPickups(): void {
-    const positions = [
-      [-8, -4],
-      [-3, -5],
-      [3, -4.8],
-      [8, -3],
-      [-7.5, 3.5],
-      [-1.5, 4.7],
-      [4.5, 3.8],
-      [8.2, 1.4],
-    ];
-
-    positions.forEach(([x, z], index) => {
-      const pickup = new Pickup(index, new THREE.Vector3(x, 0.8, z));
-      this.pickups.push(pickup);
-      this.scene.add(pickup.group);
-    });
-  }
-
-  private createFloorTexture(): THREE.CanvasTexture {
-    const size = 256;
-    const textureCanvas = document.createElement('canvas');
-    textureCanvas.width = size;
-    textureCanvas.height = size;
-    const context = textureCanvas.getContext('2d');
-    if (!context) throw new Error('Could not create floor texture context.');
-
-    context.fillStyle = '#282a24';
-    context.fillRect(0, 0, size, size);
-    context.strokeStyle = 'rgba(246, 241, 223, 0.08)';
-    context.lineWidth = 1;
-    for (let i = 0; i <= size; i += 32) {
-      context.beginPath();
-      context.moveTo(i, 0);
-      context.lineTo(i, size);
-      context.moveTo(0, i);
-      context.lineTo(size, i);
-      context.stroke();
-    }
-    context.strokeStyle = 'rgba(245, 186, 73, 0.24)';
-    context.lineWidth = 2;
-    context.strokeRect(8, 8, size - 16, size - 16);
-
-    const texture = new THREE.CanvasTexture(textureCanvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
-  }
+  private readonly onContextRestored = () => {
+    this.hud.showGraphicsLost(false);
+    this.audio.setPaused(false);
+    this.input.setEnabled(true);
+    this.loop.start();
+  };
 
   private installTestHooks(): void {
     // Deterministic hooks consumed by tests/visual-regression.template.ts and
@@ -263,14 +119,17 @@ export class Game {
     // produce flaky screenshot baselines.
     window.__THREE_GAME_TEST_HOOKS__ = {
       seed: (value: number) => {
-        this.rng = createSeededRandom(value);
+        this.viewRandom = createSeededRandom(value);
       },
       setState: (name: string) => {
         if (name !== 'active-play' && name !== 'complete') throw new Error(`Unknown test state: ${name}`);
-        this.resetRun();
-        if (name === 'complete') this.completeRun();
-        this.render();
-        this.publishDiagnostics();
+        const run = createRun(this.data);
+        if (name === 'complete') {
+          run.collected.fill(true);
+          run.score = run.collected.length;
+          run.complete = true;
+        }
+        this.restart(run);
         return { state: name };
       },
       setPausedForScreenshot: (paused: boolean) => {
@@ -278,12 +137,7 @@ export class Game {
       },
       setReducedMotion: (enabled: boolean) => {
         this.captureReducedMotion = enabled;
-        if (enabled) {
-          this.player.stabilizeVisuals();
-          for (const pickup of this.pickups) pickup.stabilizeVisuals();
-        }
-        this.render();
-        this.publishDiagnostics();
+        this.draw(1, 0);
       },
       hideDebugUi: (hidden: boolean) => {
         this.debugTools.setHidden(hidden);
@@ -291,57 +145,28 @@ export class Game {
     };
   }
 
-  private resetRun(): void {
-    this.score = 0;
-    this.elapsed = 0;
-    this.complete = false;
-    this.player.reset();
-    for (const pickup of this.pickups) {
-      pickup.reset(this.rng() * Math.PI * 2);
-    }
-    this.cameraRig.snapTo(this.player.group.position);
-    this.hud.setTarget(this.pickups.length);
-    this.hud.update(this.score, this.pickups.length, this.elapsed, this.complete);
-  }
-
-  private completeRun(): void {
-    for (const pickup of this.pickups) {
-      if (pickup.active) pickup.collect();
-    }
-    this.score = this.pickups.length;
-    this.complete = true;
-    this.hud.update(this.score, this.pickups.length, this.elapsed, this.complete);
+  private restart(run: RelayRun): void {
+    this.run = run;
+    this.previous = run;
+    this.view.restart(run, this.viewRandom);
+    this.draw(1, 0);
   }
 
   private publishDiagnostics(): void {
-    const info = this.renderer.info;
+    const { run } = this;
+    const { playerHeight, renderer, canvas } = this.view.diagnostics();
     window.__THREE_GAME_DIAGNOSTICS__ = {
       frame: this.frame,
-      elapsed: this.elapsed,
-      score: this.score,
-      targetScore: this.pickups.length,
-      complete: this.complete,
+      elapsed: elapsedSeconds(run, this.data),
+      score: run.score,
+      targetScore: this.data.relays.length,
+      complete: run.complete,
       player: {
-        position: {
-          x: this.player.group.position.x,
-          y: this.player.group.position.y,
-          z: this.player.group.position.z,
-        },
-        speed: this.player.velocity.length(),
+        position: { x: run.x, y: playerHeight, z: run.z },
+        speed: Math.hypot(run.vx, run.vz),
       },
-      renderer: {
-        calls: info.render.calls,
-        triangles: info.render.triangles,
-        geometries: info.memory.geometries,
-        textures: info.memory.textures,
-      },
-      canvas: {
-        clientWidth: this.canvas.clientWidth,
-        clientHeight: this.canvas.clientHeight,
-        width: this.canvas.width,
-        height: this.canvas.height,
-        dpr: Math.min(window.devicePixelRatio || 1, this.tuning.maxDpr),
-      },
+      renderer,
+      canvas,
     };
   }
 

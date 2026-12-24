@@ -289,7 +289,8 @@ export function setImpactTargetWorldPos(
   camera: THREE.Camera,
 ): boolean {
   _projTmp.copy(worldPos).project(camera);
-  if (_projTmp.z > 1.0) return false;
+  // Points behind the camera project past z = 1 in perspective, but below z = -1 in orthographic.
+  if (_projTmp.z > 1.0 || ('isOrthographicCamera' in camera && _projTmp.z < -1.0)) return false;
   (pass.uniforms.uTargetUV.value as THREE.Vector2).set(
     _projTmp.x * 0.5 + 0.5,
     _projTmp.y * 0.5 + 0.5,

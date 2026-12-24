@@ -15,6 +15,9 @@ These changes come from reviewing the skills actually loaded during a long multi
 - `install.sh --force` keeps the old folder until its replacement is in place. After a failure or interruption it restores that folder, or keeps it and reports where it is. `--prune-managed` removes only folders it can identify as its own, instead of trusting the name. Retired skills from earlier installations are kept and reported.
 - The evidence checker requires a separate, undamaged PNG for each capture. The balance helper prints counts, notes thin samples and never passes an exact target. The gameplay evaluator reports a missing observation as NOT RUN and an observed failure as FAIL.
 - The npm scripts run from the Windows command prompt. CI runs every offline Python and Node test on Linux and Windows.
+- The Three.js starter keeps its rules, numbers and drawing apart and runs in fixed steps, so it plays the same at any display rate. A recorded run and a [guide](skills/threejs-gameplay-systems/references/portable-rules.md) help move the rules to another engine. The character faces where it moves, sound and play stop while the graphics connection is lost, and the HUD stays readable on large displays.
+- The canvas check fails a canvas of one color, whatever the color, and ignores the HUD above it. Capture manifests with colliding file names are rejected. The starter generator no longer copies into its own folder.
+- The VFX kit supports orthographic cameras, shows rings, domes and lightning from their front side and closes the vortex without a seam. Games that copied the kit keep their copy until they replace it.
 
 ## [v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0) — 2026-12-23
 

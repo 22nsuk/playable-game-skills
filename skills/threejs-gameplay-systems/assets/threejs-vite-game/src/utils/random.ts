@@ -1,7 +1,8 @@
 /**
- * Deterministic seeded RNG (mulberry32). Route ALL gameplay randomness through
- * a seeded generator instead of Math.random so the __THREE_GAME_TEST_HOOKS__
- * seed() hook keeps visual baselines and bot playtests reproducible.
+ * Deterministic seeded RNG (mulberry32) for presentation. Use it instead of
+ * Math.random so the __THREE_GAME_TEST_HOOKS__ seed() hook keeps visual
+ * baselines reproducible. Its state is hidden in the returned function, so
+ * randomness that affects the outcome needs its own state in the run instead.
  */
 export function createSeededRandom(seed: number): () => number {
   let state = seed >>> 0;

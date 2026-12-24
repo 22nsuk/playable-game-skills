@@ -1,0 +1,19 @@
+{
+  "stepsPerSecond": 60,
+  "speed": 5.8,
+  "dashMultiplier": 1.75,
+  "acceleration": 13,
+  "arena": { "halfWidth": 11, "halfDepth": 7, "margin": 0.8 },
+  "playerRadius": 0.55,
+  "relayRadius": 0.62,
+  "relays": [
+    { "x": -8, "z": -4 },
+    { "x": -3, "z": -5 },
+    { "x": 3, "z": -4.8 },
+    { "x": 8, "z": -3 },
+    { "x": -7.5, "z": 3.5 },
+    { "x": -1.5, "z": 4.7 },
+    { "x": 4.5, "z": 3.8 },
+    { "x": 8.2, "z": 1.4 }
+  ]
+}
