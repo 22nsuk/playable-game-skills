@@ -107,6 +107,22 @@ async function expectHudText(page, selector, text, message) {
   }, { message }).toBe(text.toLowerCase());
 }
 
+// On a slow machine many frames pass between two samples. Keeping them all lets
+// a pickup be judged on the frame where the score changed.
+function recordFrames(page) {
+  return page.evaluateHandle(() => {
+    const frames = [];
+    const record = () => {
+      const { elapsed, score, complete, player } = window.__THREE_GAME_DIAGNOSTICS__ ?? {};
+      const position = { x: player?.position?.x, z: player?.position?.z };
+      frames.push({ elapsed, score, complete, player: { position } });
+      requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+    return frames;
+  });
+}
+
 async function relay(page) {
   const completionText = 'Relay grid online';
   await expectHudText(page, '#score-value', '0', 'Starting score');
@@ -115,6 +131,9 @@ async function relay(page) {
   assert.equal(initial.read('score'), 0);
   assert.equal(initial.read('complete'), false);
   let pickupElapsed = initial.elapsed;
+  let shownElapsed = initial.elapsed;
+  const recorded = await recordFrames(page);
+  const frames = [];
   await checkCanvas(page);
   await capture(page, 'start');
 
@@ -122,8 +141,10 @@ async function relay(page) {
   const stick = touch && await finger(page, '#touch-stick');
   const keys = ['KeyD', 'KeyA', 'KeyS', 'KeyW'];
   let held = [];
-  const targets = [[4.5, 3.8], [8.2, 1.4], [8, -3], [3, -4.8],
-    [-3, -5], [-8, -4], [-7.5, 3.5], [-1.5, 4.7]];
+  // A slow machine releases the controls late. In this order the player does not
+  // coast from one relay straight into another.
+  const targets = [[4.5, 3.8], [-3, -5], [-1.5, 4.7], [-7.5, 3.5],
+    [-8, -4], [3, -4.8], [8, -3], [8.2, 1.4]];
   for (const [i, [x, z]] of targets.entries()) {
     const pickup = i + 1;
     const final = pickup === targets.length;
@@ -133,26 +154,35 @@ async function relay(page) {
       const deadline = Date.now() + 12000;
       while (true) {
         const d = await relayState(page);
-        assert(d.elapsed >= lastElapsed,
-          `Invalid clock on the way to pickup ${pickup} (${lastElapsed} -> ${d.elapsed})`);
-        const score = d.read('score');
-        if (score !== i) {
+        if (d.read('score') < targets.length) shownElapsed = d.elapsed;
+        frames.push(...await recorded.evaluate(list => list.splice(0)));
+        let contact;
+        while (!contact && frames.length) {
+          const frame = frames.shift();
+          const elapsed = diagnostic(frame, 'elapsed');
+          assert(elapsed >= lastElapsed,
+            `Invalid clock on the way to pickup ${pickup} (${lastElapsed} -> ${elapsed})`);
+          if (diagnostic(frame, 'score') === i) lastElapsed = elapsed;
+          else contact = frame;
+        }
+        if (contact) {
+          const { score, elapsed } = contact;
           assert.equal(score, pickup, 'One pickup must count once');
-          assert(Math.hypot(x - d.read('player.position.x'), z - d.read('player.position.z')) < 1.6,
-            'Score changed away from the expected relay');
-          assert.equal(d.read('complete'), final, 'Completion must match the eighth pickup');
-          console.log('pickup', score, d.read('player.position'), d.elapsed);
-          // A clock that resumed after contact could already have ticked by this sample.
+          assert(Math.hypot(x - diagnostic(contact, 'player.position.x'),
+            z - diagnostic(contact, 'player.position.z')) < 1.6,
+          'Score changed away from the expected relay');
+          assert.equal(diagnostic(contact, 'complete'), final, 'Completion must match the eighth pickup');
+          console.log('pickup', score, contact.player.position, elapsed);
+          // A clock that resumed on contact could already have ticked on this frame.
           assert(lastElapsed > pickupElapsed,
             `Clock did not advance from score ${i} to ${pickup} (${pickupElapsed} -> ${lastElapsed})`);
           if (final) {
-            assert(Math.floor(lastElapsed) > Math.floor(initial.elapsed),
+            assert(Math.floor(shownElapsed) > Math.floor(initial.elapsed),
               'No visible timer tick observed before completion');
           }
-          pickupElapsed = d.elapsed;
+          pickupElapsed = elapsed;
           break;
         }
-        lastElapsed = d.elapsed;
         assert(Date.now() < deadline, 'Unreachable relay ' + pickup);
         const dx = x - d.read('player.position.x');
         const dz = z - d.read('player.position.z');

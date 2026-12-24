@@ -791,18 +791,26 @@ test('preparation uses one total deadline instead of restarting it for each hook
     /Capture preparation did not finish within 45ms/);
 });
 
-test('a timed-out hook cannot resume later preparation steps', async () => {
+test('a timed-out hook cannot resume later preparation steps', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   let finishHook;
+  let enterHook;
+  const entered = new Promise((resolve) => { enterHook = resolve; });
   let nextStepCalled = false;
   const hooks = {
     setState(name) { return { state: name }; },
     setPausedForScreenshot() {},
-    setReducedMotion() { return new Promise((resolve) => { finishHook = resolve; }); },
+    setReducedMotion() { return new Promise((resolve) => { finishHook = resolve; enterHook(); }); },
     hideDebugUi() { nextStepCalled = true; },
   };
-  await assert.rejects(prepareCapture(mockPage(hooks), { state: 'active-play', timeoutMs: 15 }), /did not finish within 15ms/);
+  const page = mockPage(hooks, [], Promise.resolve(), { Date });
+  const rejected = assert.rejects(prepareCapture(page, { state: 'active-play', timeoutMs: 15 }),
+    /did not finish within 15ms/);
+  await entered;
+  t.mock.timers.tick(15);
+  await rejected;
   finishHook();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise(setImmediate);
   assert.equal(nextStepCalled, false);
 });
 

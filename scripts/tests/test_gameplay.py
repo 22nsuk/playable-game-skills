@@ -418,4 +418,7 @@ class RelayTests(EvaluatorCase):
             ("hidden-score", "systems/Hud.ts", "this.setText(this.scoreValue,",
              "this.scoreValue.style.opacity = score === 7 ? '0' : '1'; this.setText(this.scoreValue,",
              "Visible score at pickup 7"),
+            ("distant-pickup", "rules/relay.ts", "const reach = data.playerRadius + data.relayRadius;",
+             "const reach = run.score === 0 ? 4 : data.playerRadius + data.relayRadius;",
+             "Score changed away from the expected relay"),
         )
