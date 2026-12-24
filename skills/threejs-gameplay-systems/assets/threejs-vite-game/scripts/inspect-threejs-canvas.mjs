@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -96,6 +96,21 @@ export function settleWait(wait, state) {
   return wait ?? (state ? 0 : 750);
 }
 
+// Where a write would land. Links count even when the file does not exist yet.
+function outputLocation(file) {
+  try {
+    return realpathSync.native(file);
+  } catch (error) {
+    if (error.code === 'ELOOP') throw error;
+  }
+  const parent = path.dirname(file);
+  if (parent === file) return path.resolve(file);
+  const location = path.join(outputLocation(parent), path.basename(file));
+  if (!lstatSync(location, { throwIfNoEntry: false })?.isSymbolicLink()) return location;
+  const target = readlinkSync(location);
+  return outputLocation(path.isAbsolute(target) ? target : `${path.dirname(location)}/${target}`);
+}
+
 export function readManifestCaptures(manifest, url) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error('manifest must be a JSON object');
@@ -110,7 +125,8 @@ export function readManifestCaptures(manifest, url) {
   }
   const outputs = new Set();
   function reserveOutput(file, index) {
-    const keys = [path.resolve(file.replaceAll('\\', '/')).toLowerCase()];
+    // toLowerCase() writes a final Greek sigma differently, file systems do not.
+    const keys = [outputLocation(file.replaceAll('\\', '/')).toLowerCase().replaceAll('\u03c2', '\u03c3')];
     const existing = statSync(file, { bigint: true, throwIfNoEntry: false });
     if (existing) keys.push(`${existing.dev}:${existing.ino}`);
     for (const key of keys) {
@@ -404,41 +420,98 @@ function checkRenderBudget(renderer, mode) {
   };
 }
 
-function cropImage(png, content) {
-  const x0 = Math.max(0, Math.ceil(content.left));
-  const y0 = Math.max(0, Math.ceil(content.top));
-  const width = Math.min(png.width, Math.floor(content.right)) - x0;
-  const height = Math.min(png.height, Math.floor(content.bottom)) - y0;
-  if (width < 32 || height < 32) return null;
+// A turned or scaled drawing blends with its surroundings this many pixels further in
+// than the marker does.
+const EDGE = 2;
+
+// Cut out the pixels marked as canvas. Where its outline is not a rectangle, repeat
+// the pixel before it, so that the outline itself adds no contrast.
+function cropImage(png, marker) {
+  const { width: columns, height: rows } = marker;
+  const colors = new Uint32Array(columns * rows);
+  const counts = new Map();
+  for (let pixel = 0; pixel < colors.length; pixel += 1) {
+    if (marker.data[pixel * 4 + 3] === 0) continue;
+    colors[pixel] = marker.data.readUInt32LE(pixel * 4);
+    counts.set(colors[pixel], (counts.get(colors[pixel]) ?? 0) + 1);
+  }
+  // Blended edges and shadows cover less than the canvas itself.
+  let canvas;
+  for (const [color, count] of counts) {
+    if (count > (counts.get(canvas) ?? 0)) canvas = color;
+  }
+  const inside = (x, y) => {
+    for (let row = Math.max(0, y - EDGE); row <= Math.min(rows - 1, y + EDGE); row += 1) {
+      for (let column = Math.max(0, x - EDGE); column <= Math.min(columns - 1, x + EDGE); column += 1) {
+        if (colors[row * columns + column] !== canvas) return false;
+      }
+    }
+    return true;
+  };
+  const pixels = [];
+  let [left, right] = [columns, -1];
+  for (let pixel = 0; pixel < colors.length; pixel += 1) {
+    const x = pixel % columns;
+    if (colors[pixel] !== canvas || !inside(x, Math.floor(pixel / columns))) continue;
+    pixels.push(pixel);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+  }
+  if (!pixels.length) return null;
+  const top = Math.floor(pixels[0] / columns);
+  const width = right - left + 1;
+  const height = Math.floor(pixels.at(-1) / columns) - top + 1;
+  if (width < 32 - 2 * EDGE || height < 32 - 2 * EDGE) return null;
   const data = Buffer.alloc(width * height * 4);
+  let next = 0;
   for (let y = 0; y < height; y += 1) {
-    const from = ((y0 + y) * png.width + x0) * 4;
-    png.data.copy(data, y * width * 4, from, from + width * 4);
+    for (let x = 0; x < width; x += 1) {
+      if (pixels[next + 1] === (top + y) * columns + left + x) next += 1;
+      data.writeUInt32LE(png.data.readUInt32LE(pixels[next] * 4), (y * width + x) * 4);
+    }
   }
   return { width, height, data };
 }
 
-const UNCLIP_STYLE = `
+// Nothing here may change the layout. A later canvas follows either the first canvas
+// or one of its ancestors.
+export const CANVAS_ONLY_STYLE = `
+  *, *::before, *::after { visibility: hidden !important; }
   :is(canvas, :has(canvas)) {
     background: none !important;
     border-radius: 0 !important;
     clip: auto !important;
     clip-path: none !important;
     mask: none !important;
-    overflow: visible !important;
   }
-  canvas { object-fit: fill !important; }
-`;
-
-// A later canvas follows either the first canvas or one of its ancestors.
-const HIDE_OVERLAYS_STYLE = `
-  *, *::before, *::after { visibility: hidden !important; }
-  canvas { visibility: visible !important; }
+  canvas {
+    visibility: visible !important;
+    border-color: transparent !important;
+    border-image: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    filter: none !important;
+    object-fit: fill !important;
+  }
   :is(canvas, :has(canvas)) ~ canvas,
   :is(canvas, :has(canvas)) ~ * canvas { visibility: hidden !important; }
 `;
 
-export const CANVAS_ONLY_STYLE = UNCLIP_STYLE + HIDE_OVERLAYS_STYLE;
+// Paint the canvas area instead of its drawing. The browser applies borders, clipping,
+// zoom and transforms to both alike. A muted color stands out from opaque shadows,
+// even after a filter.
+const CANVAS_AREA_STYLE = `${CANVAS_ONLY_STYLE}
+  canvas {
+    background: #7b5a9c content-box !important;
+    object-fit: none !important;
+    object-position: -99999px !important;
+  }
+`;
+
+// Apply and remove the styles above at once. Transitions that already run keep their timing.
+const INSTANT_STYLE = `
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }
+`;
 
 export async function sampleCanvas(page, mode, screenshotPath) {
   const { PNG } = await loadDependency('pngjs');
@@ -462,29 +535,21 @@ export async function sampleCanvas(page, mode, screenshotPath) {
     return { ok: false, reason: 'canvas-too-small', rect };
   }
 
-  // Removing overflow can reflow flex items. Measure and capture under the same layout.
-  const unclipped = await page.addStyleTag({ content: UNCLIP_STYLE });
-  let content;
-  let buffer;
+  const isolated = { ...screenshot, omitBackground: true };
+  const instant = await page.addStyleTag({ content: INSTANT_STYLE });
+  let drawing;
+  let area;
   try {
-    content = await page.evaluate(() => {
-      const canvas = document.querySelector('canvas');
-      const box = canvas.getBoundingClientRect();
-      const x = box.left + window.scrollX;
-      const y = box.top + window.scrollY;
-      const css = getComputedStyle(canvas);
-      return {
-        left: x + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft),
-        top: y + parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop),
-        right: x + box.width - parseFloat(css.borderRightWidth) - parseFloat(css.paddingRight),
-        bottom: y + box.height - parseFloat(css.borderBottomWidth) - parseFloat(css.paddingBottom),
-      };
-    });
-    buffer = await page.screenshot({ ...screenshot, style: HIDE_OVERLAYS_STYLE, omitBackground: true });
+    drawing = await page.screenshot({ ...isolated, style: CANVAS_ONLY_STYLE });
+    area = await page.screenshot({ ...isolated, style: CANVAS_AREA_STYLE });
   } finally {
-    await unclipped.evaluate((style) => style.remove());
+    await instant.evaluate((style) => {
+      // Settle the page's own styles before transitions can start again.
+      document.documentElement.getBoundingClientRect();
+      style.remove();
+    });
   }
-  const png = cropImage(PNG.sync.read(buffer), content);
+  const png = cropImage(PNG.sync.read(drawing), PNG.sync.read(area));
   if (!png) return { ok: false, reason: 'canvas-too-small', rect };
   const sample = sampleImage(png);
   if (!mode) return sample;

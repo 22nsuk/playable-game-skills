@@ -83,29 +83,20 @@ function insetImage(size, inset, extent) {
   return { width: size, height: size, data };
 }
 
-async function captureFixture(t, canvas, { review = canvas, renderer, box, css } = {}) {
+async function captureFixture(t, canvas, { review = canvas, renderer, area = { ...canvas, data: Buffer.alloc(canvas.data.length, 255) } } = {}) {
   const { installed, game, inspector } = await isolatedInspector(t);
   await fixturePackage(installed, 'pngjs', 'exports.PNG = { sync: { read: image => image } };');
   const page = mockPage(null, [], undefined, {
     window: { scrollX: 0, scrollY: 0, __THREE_GAME_DIAGNOSTICS__: renderer && { renderer } },
-    getComputedStyle: () => ({
-      borderLeftWidth: '0px', borderTopWidth: '0px', borderRightWidth: '0px', borderBottomWidth: '0px',
-      paddingLeft: '0px', paddingTop: '0px', paddingRight: '0px', paddingBottom: '0px',
-      ...css,
-    }),
     document: { querySelector: () => ({
       width: canvas.width, height: canvas.height,
-      getBoundingClientRect: () => box ?? { left: 0, top: 0, width: canvas.width, height: canvas.height },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: canvas.width, height: canvas.height }),
     }) },
   });
   let saved;
-  let applied = '';
-  page.addStyleTag = async ({ content }) => {
-    applied = content;
-    return { evaluate: (callback) => callback({ remove() { applied = ''; } }) };
-  };
+  page.addStyleTag = async () => ({ evaluate() {} });
   page.screenshot = async ({ path, style }) => {
-    const shot = applied + style === inspector.CANVAS_ONLY_STYLE ? canvas : review;
+    const shot = style ? style === inspector.CANVAS_ONLY_STYLE ? canvas : area : review;
     if (path) saved = shot;
     return shot;
   };
@@ -257,43 +248,68 @@ test('Chromium measures the drawing, not CSS clipping, letterboxing or the page 
   if (!existsSync(chromium.executablePath())) return t.skip('Playwright Chromium is not installed');
   const browser = await chromium.launch({ channel: 'chromium' });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 160, height: 120 } });
-  for (const [name, parent, canvas, sprite] of [
-    ['rounded canvas', '', 'border-radius:20px'],
-    ['rounded parent', 'border-radius:20px;overflow:hidden', ''],
-    ['clipped parent', 'width:60px;overflow:hidden', ''],
-    ['clipped block margins', 'margin-top:20px;overflow:hidden', 'margin-top:10px'],
-    ['clip path', 'clip-path:inset(8px)', ''],
-    ['letterboxing', '', 'object-fit:contain'],
-    ['white sprite on transparency', '', 'background:#111', true],
-  ]) {
-    await t.test(name, async () => {
-      await page.setContent(`<style>
-        body { margin:0; background:#111 }
-        main, canvas { display:block; width:96px; height:64px }
-        main { ${parent} }
-        canvas { ${canvas} }
-      </style><main><canvas width="64" height="64"></canvas></main>`);
-      await page.evaluate((sprite) => {
-        const ctx = document.querySelector('canvas').getContext('2d');
-        ctx.fillStyle = sprite ? 'white' : 'red';
-        const size = sprite ? 2 : 64;
-        ctx.fillRect(0, 0, size, size);
-      }, sprite);
-      const review = await page.screenshot();
-      const sample = await sampleCanvas(page);
-      assert.deepEqual(await page.screenshot(), review);
-      assert.equal(sample.ok, Boolean(sprite));
-      assert.equal(sample.variance, sprite ? 255 : 0);
-    });
+  for (const deviceScaleFactor of [1, 3]) {
+    const page = await browser.newPage({ viewport: { width: 400, height: 300 }, deviceScaleFactor });
+    for (const [name, parent, canvas, transparent] of [
+      ['rounded canvas', '', 'border-radius:20px'],
+      ['rounded parent', 'border-radius:20px;overflow:hidden', ''],
+      ['clipped parent', 'width:60px;overflow:hidden', ''],
+      ['clipped block margins', 'margin-top:20px;overflow:hidden', 'margin-top:10px'],
+      ['clip path', 'clip-path:inset(8px)', ''],
+      ['letterboxing', '', 'object-fit:contain'],
+      ['border and padding', '', 'border:6px solid white;padding:3px 5px'],
+      ['scaled border', '', 'border:6px solid white;transform:scale(2)'],
+      ['border in a scaled parent', 'scale:1.37', 'border:6px solid white'],
+      ['zoomed border', '', 'border:6px solid white;zoom:2'],
+      ['uneven border turned by 90 degrees', 'transform:rotate(90deg)', 'border:solid white;border-width:2px 14px 6px 10px'],
+      ['tilted border', '', 'border:6px solid white;transform:rotate(17deg)'],
+      ['border in perspective', 'perspective:300px', 'border:6px solid white;transform:rotateY(35deg)'],
+      ['fractional position', 'margin:.4px', 'border:1.5px solid white;width:90.3px;height:60.6px'],
+      ['border with a transition', '', 'border:6px solid white;transition:all 3s;transform:scale(2)'],
+      ['hard shadow', '', 'filter:drop-shadow(8px 8px 0 white)'],
+      ['hard shadow of the parent', 'filter:drop-shadow(8px 8px 0 white)', 'border:6px solid white;transform:scale(2)'],
+      ['filtered shadow of the parent', 'filter:saturate(1.25) drop-shadow(8px 8px 0 lime)', 'transform:scale(1.25)'],
+      ['translucent parent', 'opacity:.5', 'border:6px solid white;transform:scale(1.5)'],
+      ['transparent canvas', '', 'background:#111;border:6px solid white;transform:scale(2)', true],
+    ]) {
+      await t.test(`${name} at ${deviceScaleFactor}x`, async () => {
+        for (const sprite of [false, true]) {
+          await page.setContent(`<style>
+            body { margin:0; padding:60px; background:#111 }
+            main, canvas { display:block; width:96px; height:64px }
+            main { ${parent} }
+            canvas { ${canvas} }
+            aside { position:absolute; left:100px; top:80px; background:white; transition:all 3s }
+          </style><main><canvas width="64" height="64"></canvas></main><aside>HUD</aside>`);
+          await page.evaluate(({ sprite, transparent }) => {
+            const ctx = document.querySelector('canvas').getContext('2d');
+            ctx.fillStyle = 'red';
+            if (!transparent) ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = 'white';
+            if (sprite) ctx.fillRect(28, 30, 4, 4);
+          }, { sprite, transparent });
+          const appearance = () => page.evaluate(() => [document.documentElement.outerHTML,
+            ...Array.from(document.querySelectorAll('canvas, aside'), (element) => {
+              const css = getComputedStyle(element);
+              return [css.visibility, css.borderTopColor, css.backgroundColor, css.objectPosition, css.filter].join();
+            })]);
+          const before = await appearance();
+          const sample = await sampleCanvas(page);
+          assert.deepEqual(await appearance(), before);
+          assert.equal(sample.reason, sprite ? 'nonblank' : 'low-variance');
+        }
+      });
+    }
+    await page.close();
   }
 
+  const page = await browser.newPage();
   await page.setViewportSize({ width: 500, height: 200 });
   await page.setContent(`<style>
     section { display:flex; width:200px }
     main { flex:1; overflow:hidden }
     canvas { display:block; margin:auto }
-    aside { width:300px }
+    aside { width:300px; transition:width 1s 1000s }
   </style><section><main><canvas width="120" height="64"></canvas><aside></aside></main></section>`);
   const dir = await mkdtemp(path.join(os.tmpdir(), 'inspector-flex-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -308,7 +324,13 @@ test('Chromium measures the drawing, not CSS clipping, letterboxing or the page 
       }, sprite);
       const review = await page.screenshot({ fullPage: true });
       const file = path.join(dir, sprite ? 'sprite.png' : 'solid.png');
+      const waiting = await page.evaluate((width) => {
+        document.querySelector('aside').style.width = width;
+        return document.getAnimations().length;
+      }, sprite ? '280px' : '260px');
       const sample = await sampleCanvas(page, 'desktop', file);
+      assert.equal(waiting, 1);
+      assert.equal(await page.evaluate(() => document.getAnimations().length), 1, 'a layout transition was cut short');
       assert.deepEqual(sample.rect, { x: 48, y: 8, width: 120, height: 64 });
       assert.deepEqual(await readFile(file), review);
       assert.deepEqual(await page.screenshot({ fullPage: true }), review);
@@ -326,28 +348,28 @@ test('only the canvas contributes to the verdict and metrics, but the saved revi
   assert.equal(report.result.metrics.colorBuckets, 1);
 });
 
-test('a solid canvas stays blank inside a contrasting CSS border and padding', async (t) => {
-  const css = {
-    borderLeftWidth: '1px', borderTopWidth: '2px', borderRightWidth: '3px', borderBottomWidth: '1px',
-    paddingLeft: '2px', paddingTop: '1px', paddingRight: '2px', paddingBottom: '4px',
-  };
-  const { report } = await captureFixture(t, insetImage(40, 3, 32), { css });
+test('only pixels inside the marked canvas area count, not its border, blended edge or shadow', async (t) => {
+  const area = insetImage(40, 4, 32);
+  for (let pixel = 0; pixel < 40 * 40; pixel += 1) {
+    const [x, y] = [pixel % 40, Math.floor(pixel / 40)];
+    if (x < 3 || y < 3 || x > 36 || y > 36) area.data[pixel * 4 + 3] = 0;
+    else if (x === 3 || y === 3 || x === 36 || y === 36) area.data[pixel * 4 + 3] = 128;
+  }
+  area.data.fill(255, 0, 20);
+  const { report, page, inspector } = await captureFixture(t, insetImage(40, 5, 30), { area });
   assert.equal(report.result.reason, 'low-variance');
   assert.deepEqual(report.result.rect, { x: 0, y: 0, width: 40, height: 40 });
-  assert.equal(report.result.alphaPixels, 32 * 32);
-  assert.equal(report.result.metrics.colorBuckets, 1);
-});
-
-test('only whole pixels inside a fractionally positioned and sized canvas count', async (t) => {
-  const box = { left: 0.25, top: 0.25, width: 33.5, height: 33.5 };
-  const { report, page, inspector } = await captureFixture(t, insetImage(34, 1, 32), { box });
-  assert.equal(report.result.reason, 'low-variance');
-  assert.deepEqual(report.result.rect, { x: 0.25, y: 0.25, width: 33.5, height: 33.5 });
-  assert.equal(report.result.alphaPixels, 32 * 32);
+  assert.equal(report.result.alphaPixels, 28 * 28);
   assert.equal(report.result.metrics.colorBuckets, 1);
   assert.deepEqual(await inspector.sampleCanvas(page), {
-    ok: false, reason: 'low-variance', alphaPixels: 32 * 32, variance: 0, colorBuckets: 1,
+    ok: false, reason: 'low-variance', alphaPixels: 28 * 28, variance: 0, colorBuckets: 1,
   });
+});
+
+test('a canvas without visible pixels is too small to judge', async (t) => {
+  const canvas = image([0, 0, 0], [255, 255, 255]);
+  const { report } = await captureFixture(t, canvas, { area: { ...canvas, data: Buffer.alloc(canvas.data.length) } });
+  assert.equal(report.result.reason, 'canvas-too-small');
 });
 
 test('a tiny drawn object on a plain canvas counts even between coarse samples', async (t) => {
@@ -785,6 +807,33 @@ test('a report cannot overwrite an image through another name for the same file'
       ],
     }), /duplicate|collision/i);
   }
+});
+
+test('new outputs cannot collide through a linked folder or file', async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'inspector-links-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const at = (...names) => path.join(dir, ...names);
+  await mkdir(at('images', 'inner'), { recursive: true });
+  await symlink(at('images'), at('alias'), 'junction');
+  const read = (...reports) => readManifestCaptures({ runId: 'pass-1',
+    captures: reports.map((report) => ({ mode: 'desktop', state: null, report })) });
+  const collisions = [
+    [at('images', 'sample.json'), at('alias', 'sample.json')],
+    [at('images', 'new', 'deep', 'sample.json'), at('alias', 'new', 'deep', 'sample.json')],
+    [at('images', 'sample.json'), path.relative('.', at('alias', 'sample.json'))],
+    [at('images', '\u039f\u03a3.json'), at('alias', '\u03bf\u03c3.json')],
+  ];
+  if (process.platform !== 'win32') {
+    await symlink('images/later.json', at('dangling.json'));
+    await symlink('images/inner', at('inside'));
+    collisions.push([at('images', 'later.json'), at('dangling.json')],
+      [at('images', 'sample.json'), `${dir}/inside/../sample.json`],
+      [at('images', 'inner', 'sample.json'), `${dir}/missing/../inside/sample.json`]);
+    assert.equal(read(at('sample.json'), `${dir}/missing/../inside/../sample.json`).length, 2);
+  }
+  for (const reports of collisions) assert.throws(() => read(...reports), /duplicate output path/, reports[1]);
+  assert.equal(read(at('images', 'first.json'), at('alias', 'second.json'), at('sample.json')).length, 3);
+  assert.equal(read(at('Ma\u00dfe.json'), at('Masse.json')).length, 2);
 });
 
 test('browser errors are counted in full but stored deduplicated and capped', async () => {
