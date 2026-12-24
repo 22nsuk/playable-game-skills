@@ -803,7 +803,8 @@ test('a timed-out hook cannot resume later preparation steps', async (t) => {
     setReducedMotion() { return new Promise((resolve) => { finishHook = resolve; enterHook(); }); },
     hideDebugUi() { nextStepCalled = true; },
   };
-  const page = mockPage(hooks, [], Promise.resolve(), { Date });
+  // The host can time out before the browser runs its own timer, so that one never fires here.
+  const page = mockPage(hooks, [], Promise.resolve(), { Date, setTimeout: () => 0 });
   const rejected = assert.rejects(prepareCapture(page, { state: 'active-play', timeoutMs: 15 }),
     /did not finish within 15ms/);
   await entered;
