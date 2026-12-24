@@ -11,7 +11,19 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-BASH = shutil.which("bash") or "bash"
+MANIFEST = ".threejs-game-skills-managed"
+
+
+def find_bash():
+    # System32's bash.exe starts WSL, which expands "$1" before the script sees it.
+    git = shutil.which("git") if os.name == "nt" else None
+    for folder in Path(git).parents if git else ():
+        if (folder / "bin/bash.exe").is_file():
+            return str(folder / "bin/bash.exe")
+    return shutil.which("bash") or "bash"
+
+
+BASH = find_bash()
 
 
 class SkillPackTests(unittest.TestCase):
@@ -56,8 +68,8 @@ class SkillPackTests(unittest.TestCase):
         skill = self.skill("router")
         document = (skill / "SKILL.md").read_text(encoding="utf-8")
         for description, success in (
-                ("a" * 99 + ".", True), ("a" * 100 + ".", False), ("a" * 101, False),
-                ("Test Godot 4.x games. " + "More detail. " * 20, True), ("a" * 110 + ". Short.", False)):
+                ("a" * 159 + ".", True), ("a" * 160 + ".", False), ("a" * 161, False),
+                ("Test Godot 4.x games. " + "More detail. " * 20, True), ("a" * 170 + ". Short.", False)):
             with self.subTest(description=description):
                 (skill / "SKILL.md").write_text(document.replace("Test skill", description), encoding="utf-8")
                 output = self.validate(success=success)
@@ -295,40 +307,391 @@ my-game/references/controls.md
         self.assertTrue((self.root / "home/claude/router/SKILL.md").is_file())
 
         # Pruning the last managed skill also yields an empty manifest.
-        (codex / "legacy").mkdir()
-        manifest.write_bytes(b"legacy\r\n")
+        retired = self.skill("retired")
+        self.install("--codex")
+        shutil.rmtree(retired)
+        for file in (manifest, codex / f"{MANIFEST}.ids"):
+            file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n"))
         self.assertNotIn("unbound variable", self.install("--all", "--prune-managed"))
-        self.assertFalse((codex / "legacy").exists())
+        self.assertFalse((codex / "retired").exists())
         self.assertTrue((codex / "router/mine").is_file())
         self.assertEqual(b"", manifest.read_bytes())
 
-    def interrupt_install(self, when, *options):
+    def interrupt_install(self, when, *options, how="exit"):
+        """Stop once at a step: mv "fail"s, the shell "exit"s, or it gets the named signal."""
         output = self.command(BASH, "-c", """
             export AGENTS_SKILLS_DIR="$PWD/home/agents"
             interrupt_at() {
                 if [[ "$INTERRUPT" == "$1" ]]; then
+                    INTERRUPT=""
                     echo "interrupted at $1" >&2
-                    exit 77
+                    case "$HOW" in
+                        fail) return 42 ;;
+                        exit) exit 77 ;;
+                        *) sh -c 'kill -s "$0" "$PPID"; sleep 1' "$HOW" ;;
+                    esac
                 fi
             }
             mv() {
                 local src="${@: -2:1}" dst="${@: -1}"
-                if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at before; fi
-                if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at released; fi
+                if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at before || return; fi
+                if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at released || return; fi
+                if [[ "$src$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphacopied" ]]; then
+                    cp -R "$src" "$dst"
+                    interrupt_at copied || return
+                fi
+                if [[ "$dst$INTERRUPT" == "$AGENTS_SKILLS_DIR/alphalanded" ]]; then
+                    mkdir "$dst"
+                    cp -R "$src"/.threejs-* "$dst"
+                    interrupt_at landed || return
+                fi
                 command mv "$@" || return 1
-                if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at after; fi
-                if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at pruned; fi
-                if [[ "$dst" == "$AGENTS_SKILLS_DIR/"*.cleanup.alpha.* ]]; then interrupt_at committed; fi
+                if [[ "$dst" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at after || return; fi
+                if [[ "$src" == "$AGENTS_SKILLS_DIR/alpha" ]]; then interrupt_at pruned || return; fi
+                if [[ "$dst" == "$AGENTS_SKILLS_DIR/"*.cleanup.alpha.* ]]; then interrupt_at committed || return; fi
             }
             rmdir() {
-                command rmdir "$@" || return 1
+                # Bash 3.2 exits when "command" fails here, even if the caller handles it.
+                env rmdir "$@" || return 1
                 if [[ "$1" == "$AGENTS_SKILLS_DIR/alpha/"* ]]; then interrupt_at cleaned; fi
             }
             export -f interrupt_at mv rmdir
-            INTERRUPT="$1" bash install.sh --agents "${@:2}"
-        """, "test", when, *options, success=False)
+            INTERRUPT="$1" HOW="$2" bash install.sh --agents "${@:3}"
+        """, "test", when, how, *options, success=False)
         self.assertIn(f"interrupted at {when}", output)
         return self.root / "home/agents"
+
+    def managed(self, target):
+        return (target / MANIFEST).read_text().splitlines()
+
+    def entries(self, target):
+        # A kill leaves its staging directory behind.
+        return {path.name for path in target.iterdir() if not path.name.startswith(".install.")}
+
+    def older_install(self, target, *forced):
+        """Do what installers without ids did: copy plain folders and rewrite the list of names."""
+        names = {name for name in self.managed(target) if (target / name).is_dir()}
+        for name in forced:
+            shutil.rmtree(target / name)
+            shutil.copytree(self.skills / name, target / name)
+        (target / MANIFEST).write_bytes("".join(f"{name}\n" for name in sorted(names.union(forced))).encode())
+
+    def test_stopped_replacement_puts_the_previous_folder_back(self):
+        target = self.root / "home/agents"
+        for when, how, managed in (("before", "fail", False), ("before", "TERM", True),
+                                   ("after", "fail", True), ("after", "exit", False)):
+            with self.subTest(when=when, how=how, managed=managed):
+                self.skill("alpha", "old")
+                if managed:
+                    self.install("--agents")
+                else:
+                    (target / "alpha").mkdir(parents=True)
+                (target / "alpha/mine").touch()
+                self.skill("alpha", "new")
+                self.interrupt_install(when, "--force", how=how)
+                self.assertTrue((target / "alpha/mine").is_file())
+                self.assertEqual([], list(target.glob(".install.*")))
+                self.assertEqual([], list(target.glob("*.previous.*")))
+
+                self.install("--agents")
+                self.assertTrue((target / "alpha/mine").is_file())
+                self.assertEqual(["alpha"] if managed else [], self.managed(target))
+                self.assertEqual([], list(target.rglob("*.pending.*")))
+                self.install("--agents", "--force")
+                self.assertIn("new", (target / "alpha/SKILL.md").read_text())
+                self.assertFalse((target / "alpha/mine").exists())
+                self.assertEqual({"alpha", MANIFEST, f"{MANIFEST}.ids"}, {path.name for path in target.iterdir()})
+                shutil.rmtree(target)
+
+    def test_next_run_restores_the_previous_folder_after_a_kill(self):
+        source = self.skill("alpha", "old")
+        self.skill("beta")
+        self.install("--agents")
+        target = self.root / "home/agents"
+        (target / "alpha/mine").touch()
+        self.interrupt_install("before", "--force", how="KILL")
+        self.assertFalse((target / "alpha").exists())
+        output = self.install("--agents")
+        self.assertTrue((target / "alpha/mine").is_file(), output)
+        self.assertIn("Restored previous skill", output)
+        self.assertEqual(["alpha", "beta"], self.managed(target))
+        self.assertEqual([], [*target.glob("*.p*.alpha.*"), *target.glob("alpha/*.pending.*")])
+        shutil.rmtree(source)
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+
+    def test_next_run_reports_the_previous_folder_while_its_path_is_taken(self):
+        self.skill("alpha", "old")
+        self.install("--agents")
+        target = self.root / "home/agents"
+        (target / "alpha/mine").touch()
+        self.interrupt_install("before", "--force", how="KILL")
+        (target / "alpha").mkdir()
+        (target / "alpha/other").touch()
+        for options in ((), ("--prune-managed",)):
+            output = self.install("--agents", *options)
+            kept, = target.glob("*.previous.*")
+            self.assertIn(kept.name, output)
+            self.assertTrue((kept / "mine").is_file())
+            self.assertTrue((target / "alpha/other").is_file())
+            self.assertEqual([], self.managed(target))
+        shutil.rmtree(target / "alpha")
+        self.install("--agents")
+        self.assertTrue((target / "alpha/mine").is_file())
+        self.assertEqual([], [*target.glob("*.p*.alpha.*"), *target.glob("alpha/*.pending.*")])
+
+    def test_nothing_is_deleted_when_mv_had_to_copy_and_was_killed(self):
+        target = self.root / "home/agents"
+        for when in ("copied", "landed"):
+            with self.subTest(when=when):
+                self.skill("alpha", "old")
+                self.install("--agents")
+                (target / "alpha/mine").touch()
+                self.interrupt_install(when, "--force", how="KILL")
+                kept, = target.glob("*.previous.*")
+                for _ in range(2):
+                    output = self.install("--agents")
+                    self.assertTrue((kept / "mine").is_file(), output)
+                    self.assertIn(kept.name, output)
+                    self.assertEqual(when == "copied", (target / "alpha/mine").is_file())
+                shutil.rmtree(target)
+
+    def test_only_the_replacing_run_deletes_the_previous_folder(self):
+        for when in ("after", "committed"):
+            with self.subTest(when=when):
+                source = self.skill("alpha", "old")
+                self.skill("beta")
+                self.install("--agents")
+                self.skill("alpha", "new")
+                target = self.interrupt_install(when, "--force", how="KILL")
+                kept, = target.glob("*.previous.*")
+                (kept / "edit").touch()
+                (target / "alpha/edit").touch()
+                for _ in range(2):
+                    output = self.install("--agents")
+                    self.assertTrue((kept / "edit").is_file(), output)
+                    self.assertEqual(1, output.count(kept.name))
+                    self.assertTrue((target / "alpha/edit").is_file())
+                    self.assertIn("new", (target / "alpha/SKILL.md").read_text())
+                    self.assertEqual(["alpha", "beta"], self.managed(target))
+
+                shutil.rmtree(source)
+                self.install("--agents", "--prune-managed")
+                self.assertFalse((target / "alpha").exists())
+                self.assertTrue((kept / "edit").is_file())
+                shutil.rmtree(kept)
+                self.assertNotIn("alpha", self.install("--agents"))
+                self.assertEqual({"beta", MANIFEST, f"{MANIFEST}.ids"}, self.entries(target))
+                shutil.rmtree(target)
+
+    def test_later_runs_keep_what_a_killed_prune_set_aside(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        self.install("--agents")
+        shutil.rmtree(source)
+        target = self.interrupt_install("committed", "--prune-managed", how="KILL")
+        kept, = target.glob("*.previous.*")
+        kept.rename(self.root / "moved")
+        kept.mkdir()
+        (kept / "unrelated").touch()
+        for options in ((), ("--prune-managed",)):
+            output = self.install("--agents", *options)
+            self.assertTrue((kept / "unrelated").is_file(), output)
+            self.assertEqual(1, output.count(kept.name))
+            self.assertFalse((target / "alpha").exists())
+            self.assertEqual(["beta"], self.managed(target))
+        shutil.rmtree(kept)
+        self.assertNotIn("alpha", self.install("--agents"))
+        self.assertEqual({"beta", MANIFEST, f"{MANIFEST}.ids"}, self.entries(target))
+
+    def test_files_inside_markers_stay_and_stop_nothing(self):
+        for when in ("before", "after", "committed"):
+            with self.subTest(when=when):
+                shutil.rmtree(self.root / "home", ignore_errors=True)
+                source = self.skill("alpha")
+                self.skill("beta")
+                target = self.interrupt_install(when, how="KILL")
+                markers = [*target.glob("*.alpha.*"), *target.glob("alpha/*.alpha.*")]
+                self.assertEqual(1 if when == "before" else 2, len(markers))
+                for marker in markers:
+                    (marker / ".DS_Store").touch()
+                for _ in range(2):
+                    output = self.install("--agents")
+                    left = [*target.glob("*.alpha.*/.DS_Store"), *target.glob("alpha/*.alpha.*/.DS_Store")]
+                    self.assertEqual(len(markers), len(left))
+                    # The record is kept without a word while the folder's own marker remains.
+                    self.assertEqual(1, output.count(left[-1].parent.name))
+                    self.assertEqual(1, output.count("Leaving this marker"))
+                    self.assertEqual(["alpha", "beta"], self.managed(target))
+                    self.assertTrue((target / "beta/SKILL.md").is_file())
+                shutil.rmtree(source)
+                self.install("--agents", "--prune-managed")
+                self.assertFalse((target / "alpha").exists())
+                self.assertEqual(1, self.install("--agents").count("Leaving this marker"))
+                record, = target.glob("*.alpha.*")
+                self.assertTrue((record / ".DS_Store").is_file())
+                (record / ".DS_Store").unlink()
+                self.install("--agents")
+                self.assertEqual({"beta", MANIFEST, f"{MANIFEST}.ids"}, self.entries(target))
+
+    def test_leftover_marker_decides_nothing_about_later_changes(self):
+        self.skill("alpha")
+        self.install("--agents")
+        target = self.root / "home/agents"
+        (target / "alpha/first").touch()
+        self.interrupt_install("before", "--force", how="KILL")
+        record, = target.glob("*.pending.*")
+        (record / ".DS_Store").touch()
+        (target / "alpha").mkdir()
+        self.install("--agents")
+        self.install("--agents", "--force")
+        self.install("--agents")
+        self.assertEqual(["alpha"], self.managed(target))
+
+        (target / "alpha/second").touch()
+        self.interrupt_install("before", "--force", how="KILL")
+        output = self.install("--agents")
+        self.assertTrue((target / "alpha/second").is_file(), output)
+        self.assertEqual(["alpha"], self.managed(target))
+        shutil.rmtree(target / "alpha")
+        self.install("--agents")
+        self.assertTrue((target / "alpha/first").is_file())
+        self.assertEqual(1, len([*target.glob("*.alpha.*/.DS_Store")]))
+
+    def test_leftover_marker_does_not_renew_ownership(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        target = self.interrupt_install("committed", how="KILL")
+        record, = target.glob("*.cleanup.*")
+        (record / ".DS_Store").touch()
+        self.install("--agents")
+        moved = self.root / "moved"
+        (target / "alpha").rename(moved)
+        self.install("--agents")
+        shutil.rmtree(target / "alpha")
+        moved.rename(target / "alpha")
+        shutil.rmtree(source)
+        self.assertIn("No longer managing", self.install("--agents", "--prune-managed"))
+        self.assertTrue((target / "alpha/SKILL.md").is_file())
+
+    def test_stopped_prune_puts_the_skill_back(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        self.install("--agents")
+        shutil.rmtree(source)
+        for how in ("fail", "KILL"):
+            with self.subTest(how=how):
+                target = self.interrupt_install("pruned", "--prune-managed", how=how)
+                self.assertEqual(how == "fail", (target / "alpha/SKILL.md").is_file())
+                self.install("--agents")
+                self.assertTrue((target / "alpha/SKILL.md").is_file())
+                self.assertEqual(["alpha", "beta"], self.managed(target))
+        self.install("--agents", "--prune-managed")
+        self.assertEqual({"beta", MANIFEST, f"{MANIFEST}.ids"}, self.entries(target))
+
+    def test_prune_keeps_a_folder_that_took_a_managed_name(self):
+        target = self.root / "home/agents"
+        self.skill("beta")
+        for replacement in ("unrelated", "installed elsewhere"):
+            with self.subTest(replacement=replacement):
+                source = self.skill("alpha")
+                self.install("--agents", "--claude")
+                moved = self.root / "moved"
+                (target / "alpha").rename(moved)
+                if replacement == "unrelated":
+                    (target / "alpha").mkdir()
+                else:
+                    shutil.copytree(self.root / "home/claude/alpha", target / "alpha")
+                mine = target / "alpha/mine"
+                mine.touch()
+                shutil.rmtree(source)
+                output = self.install("--agents", "--prune-managed")
+                self.assertTrue(mine.is_file(), output)
+                self.assertIn("No longer managing", output)
+                self.assertNotIn("alpha", self.install("--agents", "--prune-managed"))
+                self.assertTrue(mine.is_file())
+                self.assertTrue((moved / "SKILL.md").is_file())
+                self.assertEqual(["beta"], self.managed(target))
+                shutil.rmtree(moved)
+                shutil.rmtree(target)
+
+    def test_manifest_without_ids_can_be_upgraded_and_is_never_pruned_by_name(self):
+        source = self.skill("alpha", "old")
+        self.skill("beta")
+        target = self.root / "home/agents"
+        shutil.copytree(self.skills, target)
+        (target / "retired").mkdir()
+        (target / MANIFEST).write_text("alpha\nbeta\nretired\n", encoding="utf-8")
+        self.skill("alpha", "new")
+        for _ in range(2):
+            output = self.install("--agents", "--prune-managed")
+            self.assertTrue((target / "retired").is_dir(), output)
+            self.assertRegex(output, r"Keeping unverified skill: .*/retired ")
+            self.assertIn("old", (target / "alpha/SKILL.md").read_text())
+            self.assertEqual(["alpha", "beta", "retired"], self.managed(target))
+
+        self.install("--agents", "--force")
+        self.assertIn("new", (target / "alpha/SKILL.md").read_text())
+        shutil.rmtree(source)
+        self.older_install(target)
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+        self.assertTrue((target / "retired").is_dir())
+        (target / "retired").rmdir()
+        self.assertNotIn("retired", self.install("--agents", "--prune-managed"))
+        self.assertEqual(["beta"], self.managed(target))
+
+    def test_older_installer_keeps_ids_usable_for_the_folders_it_left_alone(self):
+        alpha = self.skill("alpha")
+        beta = self.skill("beta")
+        self.skill("router")
+        self.install("--agents")
+        target = self.root / "home/agents"
+        self.older_install(target, "beta")
+        shutil.rmtree(alpha)
+        shutil.rmtree(beta)
+        output = self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+        self.assertTrue((target / "beta/SKILL.md").is_file())
+        self.assertRegex(output, r"No longer managing .*/beta:")
+        self.assertEqual(["router"], self.managed(target))
+
+    def test_source_copied_from_an_installation_gets_its_own_id(self):
+        source = self.skill("alpha")
+        self.skill("beta")
+        self.install("--agents")
+        target = self.root / "home/agents"
+        old = (target / "alpha" / f"{MANIFEST}.id").read_text()
+        shutil.rmtree(source)
+        shutil.copytree(target / "alpha", source)
+        self.install("--agents", "--force")
+        self.assertNotEqual(old, (target / "alpha" / f"{MANIFEST}.id").read_text())
+        shutil.rmtree(source)
+        self.install("--agents", "--prune-managed")
+        self.assertFalse((target / "alpha").exists())
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX links and permissions")
+    def test_force_restores_links_and_replaces_read_only_folders(self):
+        self.skill("alpha")
+        target = self.root / "home/agents"
+        external = self.root / "external"
+        external.mkdir()
+        (external / "mine").touch()
+        target.mkdir(parents=True)
+        (target / "alpha").symlink_to(external, target_is_directory=True)
+        self.interrupt_install("before", "--force", how="fail")
+        self.assertEqual(external, (target / "alpha").readlink())
+        self.install("--agents", "--force")
+        self.assertFalse((target / "alpha").is_symlink())
+        self.assertTrue((external / "mine").is_file())
+
+        shutil.rmtree(target)
+        (target / "alpha/data").mkdir(parents=True)
+        (target / "alpha/data/mine").touch()
+        for folder in (target / "alpha/data", target / "alpha"):
+            folder.chmod(0o555)
+        self.install("--agents", "--force")
+        self.assertEqual({"alpha", MANIFEST, f"{MANIFEST}.ids"}, {path.name for path in target.iterdir()})
 
     def test_interrupted_move_is_recovered_without_replacing_the_skill(self):
         self.skill("alpha")
@@ -392,11 +755,11 @@ my-game/references/controls.md
 
     def test_interrupted_force_drops_old_ownership_before_pruning(self):
         self.skill("beta")
-        for when in ("released", "after"):
+        for when, how in (("released", "exit"), ("after", "KILL")):
             with self.subTest(when=when):
                 source = self.skill("alpha")
                 self.install("--agents")
-                target = self.interrupt_install(when, "--force")
+                target = self.interrupt_install(when, "--force", how=how)
                 shutil.rmtree(target / "alpha")
                 shutil.copytree(source, target / "alpha")
                 mine = target / "alpha/mine"
@@ -436,7 +799,7 @@ my-game/references/controls.md
         self.install("--agents")
         self.assertEqual(["alpha", "beta", "router"], manifest.read_text().splitlines())
 
-        target = self.interrupt_install("pruned", "--prune-managed")
+        target = self.interrupt_install("pruned", "--prune-managed", how="KILL")
         self.assertFalse((target / "alpha").exists())
         self.assertEqual(["beta", "router"], manifest.read_text().splitlines())
         (target / "alpha").mkdir()
@@ -477,7 +840,7 @@ my-game/references/controls.md
         self.install("--agents", "--force")
         self.assertEqual(["alpha"], (target / ".threejs-game-skills-managed").read_text().splitlines())
 
-    def test_prune_keeps_skipped_collisions_and_honors_previous_installs(self):
+    def test_prune_keeps_skipped_collisions_and_names_from_earlier_installers(self):
         self.skill("router")
         owned = self.skill("godot-qa")
         skipped = self.skill("game-ui")
@@ -495,15 +858,15 @@ my-game/references/controls.md
         self.install("--agents")
         self.assertTrue((target / "godot-qa").is_dir())
         self.install("--agents", "--prune-managed")
-        self.assertFalse((target / "legacy").exists())
+        self.assertTrue((target / "legacy").is_dir())
         self.assertFalse((target / "godot-qa").exists())
         self.assertTrue((local / "mine").is_file())
-        self.assertEqual(["router"], manifest.read_text().splitlines())
+        self.assertEqual(["legacy", "router"], manifest.read_text().splitlines())
         self.skill("game-ui")
         self.install("--agents", "--force")
         self.assertTrue((local / "SKILL.md").is_file())
         self.assertFalse((local / "mine").exists())
-        self.assertEqual(["game-ui", "router"], manifest.read_text().splitlines())
+        self.assertEqual(["game-ui", "legacy", "router"], manifest.read_text().splitlines())
 
     def fail_gamma_copy(self, *options):
         # Simulate a copy error after some files have reached the destination.
@@ -522,6 +885,9 @@ my-game/references/controls.md
         self.assertEqual([], list((self.root / "home/agents").glob(".install.*")))
 
     def test_partial_install_tracks_completed_copies_and_retries_failed_skill(self):
+        retired = self.skill("retired")
+        self.install("--agents")
+        shutil.rmtree(retired)
         first = self.skill("alpha")
         skipped = self.skill("beta")
         self.skill("gamma")
@@ -530,23 +896,25 @@ my-game/references/controls.md
         (target / "beta/mine").touch()
         (target / "legacy").mkdir()
         manifest = target / ".threejs-game-skills-managed"
-        manifest.write_bytes(b"legacy")
+        manifest.write_bytes(b"retired\nlegacy")
 
         self.fail_gamma_copy("--prune-managed")
         self.assertTrue((target / "alpha/SKILL.md").is_file())
-        self.assertEqual(["alpha", "legacy"], manifest.read_text().splitlines())
+        self.assertTrue((target / "retired/SKILL.md").is_file())
+        self.assertEqual(["alpha", "legacy", "retired"], manifest.read_text().splitlines())
         self.assertFalse((target / "gamma").exists())
 
         self.install("--agents")
         self.assertTrue((target / "gamma/SKILL.md").is_file())
-        self.assertEqual(["alpha", "gamma", "legacy"], manifest.read_text().splitlines())
+        self.assertEqual(["alpha", "gamma", "legacy", "retired"], manifest.read_text().splitlines())
         shutil.rmtree(first)
         shutil.rmtree(skipped)
         self.install("--agents", "--prune-managed")
         self.assertFalse((target / "alpha").exists())
-        self.assertFalse((target / "legacy").exists())
+        self.assertFalse((target / "retired").exists())
+        self.assertTrue((target / "legacy").is_dir())
         self.assertTrue((target / "beta/mine").is_file())
-        self.assertEqual(["gamma"], manifest.read_text().splitlines())
+        self.assertEqual(["gamma", "legacy"], manifest.read_text().splitlines())
 
     def test_failed_forced_copy_preserves_existing_files(self):
         self.skill("alpha")

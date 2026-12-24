@@ -12,23 +12,36 @@ permissions:
 jobs:
   routing:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Validate the installed skill layout
         run: python3 -B -S scripts/validate_skills.py skills
-      - name: Check installation, upgrades, standalone skills, balance results and runtime evidence
-        run: >-
-          python3 -B -m unittest -v
-          scripts.tests.test_skill_pack
-          scripts.tests.test_packaging
-          scripts.tests.test_game_qa
-          scripts.tests.test_balance
-          scripts.tests.test_godot_ai
-      - name: Exercise routing cases and response grading
-        run: python3 -B -m unittest -v scripts.tests.test_routing scripts.tests.test_gameplay
+      - name: Check helper syntax
+        run: bash scripts/check-scripts.sh
+      - name: Run offline Python tests
+        run: python3 -B -m unittest discover -s scripts/tests -p "test_*.py"
+      - name: Run offline Node tests
+        run: node --test scripts/tests/*.test.mjs
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: cmd
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: npm run check:scripts
+      - run: npm run validate:skills
+      - run: npm run eval:routing
+      - run: npm run test:helpers
 
   web-gameplay:
     runs-on: ubuntu-24.04
@@ -48,6 +61,11 @@ jobs:
       - name: Check the local frame viewer and Relay HUD in Chromium
         if: matrix.test == 'release'
         run: node --test scripts/tests/art-frames.mjs scripts/tests/relay-hud.mjs
+      - name: Check observation failures and animated menus in Chromium
+        if: matrix.test == 'release'
+        env:
+          GAMEPLAY_WEB: '1'
+        run: python3 -B -m unittest -v scripts.tests.test_gameplay.WebObservationTests
       - name: Replay the production build and negative controls
         env:
           GAMEPLAY_WEB: '1'

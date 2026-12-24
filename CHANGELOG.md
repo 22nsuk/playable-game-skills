@@ -11,6 +11,9 @@ These changes come from reviewing the skills actually loaded during a long multi
 - The router accepts `--focus design` for difficulty and balance edits.
 - Every skill description now opens with a sentence of at most 100 characters. The validator enforces it.
 - The Flame Dodge evaluator accepts added screens before a match, still requires the original menus in order and taps animated buttons with real touch input.
+- `install.sh --force` keeps the old folder until its replacement is in place. After a failure or interruption it restores that folder, or keeps it and reports where it is. `--prune-managed` removes only folders it can identify as its own, instead of trusting the name. Retired skills from earlier installations are kept and reported.
+- The evidence checker requires a separate, undamaged PNG for each capture. The balance helper prints counts, notes thin samples and never passes an exact target. The gameplay evaluator reports a missing observation as NOT RUN and an observed failure as FAIL.
+- The npm scripts run from the Windows command prompt. CI runs every offline Python and Node test on Linux and Windows.
 
 ## [v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0) — 2026-12-23
 

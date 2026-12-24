@@ -9,6 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,7 @@ def snapshot(source, dest, web):
     names = (file.relative_to(source).as_posix() for file in source.rglob("*"))
     for name in sorted(names):
         rel = Path(name)
-        if not web and rel.parts[0] in (".godot", ".git", "tests"):
+        if not web and rel.parts[0].casefold() in (".godot", ".git", "tests"):
             continue
         file = source / rel
         if file.is_symlink() or file.resolve() != file:
@@ -146,7 +147,12 @@ def play(game, build, folder, check):
     except (OSError, subprocess.TimeoutExpired) as error:
         return dict(status="not-run", observed=str(error))
     output = log.read_text(encoding="utf-8", errors="replace").strip()
-    if run.returncode == 2 or "ERR_MODULE_NOT_FOUND" in output or "Can't open display" in output:
+    if web and run.returncode == 2:
+        reason = next((line for line in reversed(output.splitlines()) if line.startswith("NOT RUN: ")), "")
+        return dict(status="not-run", observed=(reason.removeprefix("NOT RUN: ") or
+                                              "Browser unavailable.") + " See play.log.")
+    if not web and (run.returncode == 2 or re.match(
+            r"^(?:Godot Engine v4\.[^\n]*\n+)?(?:ERROR: )?Can't open display(?:$|:)", output)):
         return dict(status="not-run", observed="Check the runtime installation and display. See play.log.")
     if run.returncode or (not web and "ERROR:" in output):
         return dict(status="fail", observed="Replay failed. See play.log and any failure capture.")

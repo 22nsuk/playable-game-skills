@@ -203,6 +203,15 @@ class GameQATests(unittest.TestCase):
         (self.directory / "test.log").write_bytes(b"")
         self.assertIn("empty", self.run_check(1))
 
+    def test_still_image_container_is_not_mp4_motion(self):
+        self.check["kind"] = "motion"
+        self.record(self.check, capture="run.mp4")
+        for brands in (b"avif" + bytes(4) + b"mif1avif", b"isom" + bytes(4) + b"avifmif1",
+                       b"heic" + bytes(4) + b"mif1heic"):
+            with self.subTest(brands=brands):
+                (self.directory / "run.mp4").write_bytes(b"\0\0\0\x18ftyp" + brands)
+                self.assertIn("motion capture", self.run_check(1))
+
     def test_web_motion_and_native_play_support_other_media_formats(self):
         self.check["kind"] = "motion"
         self.record(self.check, capture="run.mp4")
@@ -213,6 +222,15 @@ class GameQATests(unittest.TestCase):
         self.record(self.check, capture="play.jpg")
         (self.directory / "play.jpg").write_bytes(b"\xff\xd8\xff" + bytes(16))
         self.run_check()
+
+    def test_extended_ftyp_size_does_not_hide_still_brands(self):
+        self.check["kind"] = "motion"
+        self.record(self.check, capture="run.mp4")
+        header = b"\0\0\0\x01ftyp" + (32).to_bytes(8, "big")
+        for major, compatible, code in ((b"avif", b"isom", 1), (b"isom", b"avif", 1), (b"isom", b"mp42", 0)):
+            with self.subTest(major=major, compatible=compatible):
+                (self.directory / "run.mp4").write_bytes(header + major + bytes(4) + b"mp41" + compatible)
+                self.run_check(code)
 
     def test_portable_result_directory_names(self):
         plan = self.plan

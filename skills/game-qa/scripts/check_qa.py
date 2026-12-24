@@ -143,9 +143,27 @@ def local_file(folder, name):
     return path
 
 
+STILL_BRANDS = {b"avif", b"avis", b"mif1", b"msf1", b"heic", b"heix", b"hevc", b"hevx",
+                b"heim", b"heis", b"hevm", b"hevs", b"j2ki", b"j2is", b"jxl "}
+
+
 def check_capture(path, kind):
     with path.open("rb") as stream:
         header = stream.read(16)
+        if path.suffix.lower() == ".mp4" and header[4:8] == b"ftyp":
+            size = int.from_bytes(header[:4], "big")
+            brand_version = header[8:16]
+            if size == 1:
+                size = int.from_bytes(brand_version, "big")
+                brand_version = stream.read(8)
+            elif size == 0:
+                size = path.stat().st_size
+            if len(brand_version) != 8 or not stream.tell() <= size <= path.stat().st_size or size % 4:
+                raise ValueError(f"unexpected motion capture ftyp size in {path}")
+            if brand_version[:4] in STILL_BRANDS or any(
+                stream.read(4) in STILL_BRANDS for _ in range(stream.tell(), size, 4)
+            ):
+                raise ValueError(f"still image brand in motion capture {path}")
     suffix = path.suffix.lower()
     if kind == "play":
         valid = (suffix == ".png" and header.startswith(b"\x89PNG\r\n\x1a\n")

@@ -86,7 +86,7 @@ def measure(row):
 
 def judge(value, low, high, limits, variance, trials):
     first, last = limits
-    if first <= low and high <= last:
+    if first < last and first <= low and high <= last:
         return "PASS", ""
     if high < first or low > last:
         return "FAIL", "Change the game or take the evidence to the user."
@@ -123,9 +123,26 @@ def reject_constant(value):
     raise InvalidInput(f"{value} is not a finite number")
 
 
+def unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise InvalidInput(f"Duplicate key: {key}")
+        result[key] = value
+    return result
+
+
+def integer(token):
+    try:
+        return int(token)
+    except ValueError as error:
+        raise InvalidInput("Integer too large to parse") from error
+
+
 def load(path):
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=reject_constant)
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"), parse_constant=reject_constant,
+                          object_pairs_hook=unique_keys, parse_int=integer)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise InvalidInput(f"Cannot read {path}: {error}") from error
     if not isinstance(data, dict) or isinstance(data.get("version"), bool) or data.get("version") != 1:
@@ -134,6 +151,10 @@ def load(path):
         raise InvalidInput(f"{path} needs at least one rate")
     rows(data, "controls")
     return data
+
+
+def tally(row):
+    return f"{row['successes']}/{row['trials']}"
 
 
 def require_same_expectations(data, previous):
@@ -146,23 +167,39 @@ def require_same_expectations(data, previous):
             for field in fields:
                 if row.get(field) != old.get(field):
                     raise InvalidInput(f"Changed {field} for {old['id']}: {old.get(field)} became {row.get(field)}")
+            baseline = old.get("baseline")
+            if (key == "rates" and "change" in row and isinstance(baseline, dict)
+                    and {"successes", "trials"} <= baseline.keys()
+                    and any(baseline[field] != row["baseline"][field] for field in ("successes", "trials"))):
+                print(f"NOTE rate {row['id']}: baseline changed from {tally(baseline)} to {tally(row['baseline'])}")
+
+
+def display(value, limits):
+    short = f"{value:.2f}"
+    rounded = float(short)
+    if rounded != value and any(min(value, rounded) <= edge <= max(value, rounded) for edge in limits):
+        return str(value)
+    return short
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", help="JSON file described in references/balance-tuning.md")
-    parser.add_argument("--previous", help="Earlier results or plan. Only its ids and expectations are read")
+    parser.add_argument("--previous", help="Earlier results or plan. Check expectations and note changed baselines")
     args = parser.parse_args(argv)
     try:
         data = load(args.results)
-        if args.previous:
-            require_same_expectations(data, load(args.previous))
         controls = []
         for row in rows(data, "controls"):
             low, high = span(row.get("expected"), f"control {row['id']}: expected")
             observed = number(row.get("observed"), f"control {row['id']}: observed")
             controls.append((row["id"], observed, low, high))
-        measured = [(row["id"], "change" in row, *measure(row)) for row in rows(data, "rates")]
+        measured = [(row, *measure(row)) for row in rows(data, "rates")]
+        if args.previous:
+            require_same_expectations(data, load(args.previous))
+    except OverflowError:
+        print("INVALID integer too large for interval calculations", file=sys.stderr)
+        return 2
     except InvalidInput as error:
         print(f"INVALID {error}", file=sys.stderr)
         return 2
@@ -171,21 +208,31 @@ def main(argv=None):
     for name, observed, low, high in controls:
         passed = low <= observed <= high
         sound &= passed
-        print(f"{'PASS' if passed else 'FAIL'} control {name}: observed {observed:g}, expected {low:g} to {high:g}")
+        print(f"{'PASS' if passed else 'FAIL'} control {name}: observed {observed}, expected {low} to {high}")
     if not controls:
         print("NOTE no controls declared, so the instrument is unverified")
     if not sound:
         print("Rates not judged. Fix the instrument and measure again.")
 
     accepted = sound
-    for name, change, value, low, high, limits, variance, trials in measured:
+    if sound and len(measured) >= 10:
+        print(f"NOTE judging {len(measured)} rates: each 95% interval is per row, not for the whole set")
+    for row, value, low, high, limits, variance, trials in measured:
         verdict, advice = judge(value, low, high, limits, variance, trials) if sound else ("NOT JUDGED", "")
         accepted &= verdict == "PASS"
-        unit = " points" if change else "%"
-        print(f"{verdict} rate {name}: {value:.2f}{unit} (95% {low:.2f} to {high:.2f}), "
-              f"range {limits[0]:g} to {limits[1]:g}. {advice}".rstrip())
+        samples = [row, row["baseline"]] if "change" in row else [row]
+        unit = " points" if "change" in row else "%"
+        summary = " vs baseline ".join(map(tally, samples))
+        print(f"{verdict} rate {row['id']}: {display(value, limits)}{unit} "
+              f"(95% {display(low, limits)} to {display(high, limits)}), "
+              f"range {limits[0]} to {limits[1]}; {summary}. {advice}".rstrip())
+        if any(min(s["successes"], s["trials"] - s["successes"]) < 5 for s in samples):
+            print(f"NOTE rate {row['id']}: sparse counts (fewer than 5 successes or failures); "
+                  "each 95% interval is per row")
     return 0 if accepted else 1
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")
+    sys.stderr.reconfigure(errors="backslashreplace")
     raise SystemExit(main())

@@ -96,6 +96,16 @@ valid_skill_name() {
   [[ ${#1} -le 64 && "$1" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
 }
 
+# Everything one change leaves in the target ends in "<name>.<id>".
+valid_entry() {
+  local LC_ALL=C
+  [[ "$1" =~ ^[a-z0-9-]+\.[a-zA-Z0-9]{8}$ ]] && valid_skill_name "${1%.*}"
+}
+
+exists() {
+  [[ -e "$1" || -L "$1" ]]
+}
+
 # Discover the entire flat pack before touching any installation.
 skill_names=()
 for skill in "$source_dir"/*; do
@@ -171,12 +181,11 @@ lock_target() {
   fi
 }
 
-# The working list can be empty, including after pruning. Keep the same
+# The working lists can be empty, including after pruning. Keep the same
 # line-oriented representation on disk and in staging, even on Bash 3.2.
-publish_manifest() {
-  local stage="$1" manifest="$2"
-  LC_ALL=C sort -u "$stage/names" > "$stage/manifest"
-  mv -f "$stage/manifest" "$manifest"
+publish() {
+  LC_ALL=C sort -u "$1" > "$1.sorted"
+  mv -f "$1.sorted" "$2"
 }
 
 # Remove all occurrences of a validated name before freeing its path. A later
@@ -185,7 +194,26 @@ forget_skill() {
   local stage="$1" manifest="$2" name="$3"
   sed "/^$name\$/d" "$stage/names" > "$stage/kept"
   mv "$stage/kept" "$stage/names"
-  publish_manifest "$stage" "$manifest"
+  publish "$stage/names" "$manifest"
+}
+
+# Ids live beside the manifest because older installers rewrite it with names only.
+id_file=".threejs-game-skills-managed.id"
+
+has_id() {
+  local file="$1/$id_file" id=""
+  [[ -d "$1" && ! -L "$1" && -f "$file" && ! -L "$file" ]] || return 1
+  IFS= read -r id < "$file" || true
+  [[ "${id%$'\r'}" == "$2" ]]
+}
+
+# Replace the id recorded for a name, or drop it when none is given.
+record_id() {
+  local stage="$1" manifest="$2" name="$3" id="${4:-}"
+  sed "/^$name /d" "$stage/ids" > "$stage/kept"
+  [[ -z "$id" ]] || printf '%s %s\n' "$name" "$id" >> "$stage/kept"
+  mv "$stage/kept" "$stage/ids"
+  publish "$stage/ids" "$manifest.ids"
 }
 
 # Mark every managed candidate before enabling recovery. During replacement,
@@ -207,28 +235,96 @@ has_marker() {
   [[ -d "$dest" && ! -L "$dest" && -d "$marker" && ! -L "$marker" ]]
 }
 
+# Other programs can put files into a marker, such as .DS_Store.
+remove_marker() {
+  rmdir "$1" || echo "Leaving this marker and its contents in place." >&2
+}
+
+clear_marker() {
+  if has_marker "$1" "$2"; then
+    remove_marker "$1/${2##*/}"
+  fi
+}
+
+# Succeeds only when the folder is back at its path.
+restore_previous() {
+  local manifest="$1" entry="$2"
+  local previous="$manifest.previous.$entry" dest="${manifest%/*}/${entry%.*}"
+  exists "$previous" && ! exists "$dest" && mv "$previous" "$dest" || return 1
+  echo "Restored previous skill: $dest" >&2
+}
+
+report_previous() {
+  local manifest="$1" entry="$2"
+  local previous="$manifest.previous.$entry"
+  exists "$previous" || return 0
+  echo "Previous contents of ${manifest%/*}/${entry%.*} are kept at: $previous" >&2
+  echo "Move or delete that folder after checking it." >&2
+}
+
 finish_change() {
   local stage="$1" manifest="$2" pending="$3" dest="$4" phase="$5"
-  local cleanup="$manifest.cleanup.${pending#"$manifest.pending."}"
-  if [[ "$phase" == cleanup ]]; then
-    # The manifest is authoritative during setup and after commit.
-    if has_marker "$dest" "$pending"; then
-      rmdir "$dest/${pending##*/}"
-    fi
-  elif has_marker "$dest" "$pending"; then
-    printf '%s\n' "${dest##*/}" >> "$stage/names"
-    publish_manifest "$stage" "$manifest"
-    mv "$pending" "$cleanup"
-    rmdir "$dest/${pending##*/}"
-  elif [[ "$phase" == pending ]]; then
-    forget_skill "$stage" "$manifest" "${dest##*/}"
-    rmdir "$pending"
-    return
-  else
-    echo "Cannot verify installed skill: $dest" >&2
-    return 1
+  local entry="${pending#"$manifest.pending."}"
+  local cleanup="$manifest.cleanup.$entry" previous="$manifest.previous.$entry"
+  if [[ "$phase" == pending ]]; then
+    restore_previous "$manifest" "$entry" || true
   fi
-  rmdir "$cleanup"
+  if [[ "$phase" == pending || "$phase" == install ]]; then
+    # Where mv has to copy, an interrupted original can be at both paths. Its
+    # marker then proves nothing about the replacement.
+    if has_marker "$dest" "$pending" && { has_id "$dest" "${entry##*.}" || ! exists "$previous"; }; then
+      if has_id "$dest" "${entry##*.}"; then
+        # Keep the old id as well. Until the commit, its folder can still return.
+        printf '%s %s\n' "${dest##*/}" "${entry##*.}" >> "$stage/ids"
+        publish "$stage/ids" "$manifest.ids"
+      fi
+      printf '%s\n' "${dest##*/}" >> "$stage/names"
+      publish "$stage/names" "$manifest"
+      mv "$pending" "$cleanup"
+    elif [[ "$phase" == pending ]]; then
+      forget_skill "$stage" "$manifest" "${dest##*/}"
+      clear_marker "$dest" "$pending"
+      # If it cannot be removed, it must not be taken for a later change.
+      mv "$pending" "$manifest.leftover.$entry"
+      remove_marker "$manifest.leftover.$entry"
+      return
+    else
+      echo "Cannot verify installed skill: $dest" >&2
+      return 1
+    fi
+  fi
+
+  # The manifest is authoritative during setup and after commit.
+  if [[ "$phase" == install || "$phase" == prune ]] && exists "$previous"; then
+    # Only the run that set this folder aside knows that nobody has used it since.
+    prepare_stage_dirs "$previous"
+    mv "$previous" "$stage/previous.$entry"
+  fi
+  clear_marker "$dest" "$pending"
+  # The record keeps later runs from restoring a folder that was meant to go.
+  if ! exists "$previous" && ! has_marker "$dest" "$pending"; then
+    remove_marker "$cleanup"
+  fi
+}
+
+# Best effort. After a kill, the next run recovers from the same records.
+leave() {
+  local stage="$1" manifest="$2" entry="$3"
+  local dest="${manifest%/*}/${entry%.*}"
+  set +e
+  trap '' HUP INT PIPE TERM
+  if [[ -n "$entry" ]] && exists "$manifest.previous.$entry"; then
+    if [[ -d "$manifest.pending.$entry" ]]; then
+      # Only this run can know that nobody has edited the new copy yet.
+      if has_id "$dest" "${entry##*.}"; then
+        mv "$dest" "$stage/unconfirmed"
+      fi
+      restore_previous "$manifest" "$entry"
+    fi
+    report_previous "$manifest" "$entry"
+  fi
+  prepare_stage_dirs "$stage"
+  rm -rf "$stage"
 }
 
 install_skills() (
@@ -236,7 +332,7 @@ install_skills() (
   local label="$2"
   # Stable package identifier shared with earlier installations.
   local manifest="$target/.threejs-game-skills-managed"
-  local name dest stage pending entry record phase
+  local name id dest stage pending entry record phase file recorded change=""
 
   mkdir -p "$target"
   if [[ "$target" -ef "$source_dir" ]]; then
@@ -249,13 +345,19 @@ install_skills() (
   fi
   echo "Installing game skills for $label -> $target"
 
-  if [[ -L "$manifest" || ( -e "$manifest" && ! -f "$manifest" ) ]]; then
-    echo "Expected a regular managed manifest: $manifest" >&2
-    return 1
-  fi
+  for file in "$manifest" "$manifest.ids"; do
+    if [[ -L "$file" || ( -e "$file" && ! -f "$file" ) ]]; then
+      echo "Expected a regular managed manifest: $file" >&2
+      return 1
+    fi
+  done
   stage="$(mktemp -d "$target/.install.XXXXXXXX")"
   # Replaced, pruned and partially copied trees can also be read-only.
-  trap 'prepare_stage_dirs "$stage"; rm -rf "$stage"' EXIT
+  trap 'leave "$stage" "$manifest" "$change"' EXIT
+  # A handler also lets a running mv finish before the paths are inspected.
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   : > "$stage/names"
   if [[ -f "$manifest" ]]; then
     while IFS= read -r name || [[ -n "$name" ]]; do
@@ -266,23 +368,64 @@ install_skills() (
       printf '%s\n' "$name" >> "$stage/names"
     done < "$manifest"
   fi
+  : > "$stage/ids"
+  if [[ -f "$manifest.ids" ]]; then
+    while read -r name id || [[ -n "$name" ]]; do
+      id="${id%$'\r'}"
+      valid_entry "$name.$id" || continue
+      printf '%s %s\n' "$name" "$id" >> "$stage/ids"
+    done < "$manifest.ids"
+  fi
 
   # Recover before checking for collisions, even for skills no longer shipped.
-  for record in "$manifest".cleanup.* "$manifest".pending.*; do
-    [[ -d "$record" && ! -L "$record" ]] || continue
+  # Pending changes come before older folders that still wait for their path.
+  for record in "$manifest".cleanup.* "$manifest".pending.* "$manifest".previous.* "$manifest".leftover.*; do
     entry="${record#"$manifest."}"
     phase="${entry%%.*}"
     entry="${entry#*.}"
-    [[ "$entry" =~ ^([a-z0-9-]+)\.[a-zA-Z0-9]{8}$ ]] || continue
-    name="${BASH_REMATCH[1]}"
-    valid_skill_name "$name" || continue
-    finish_change "$stage" "$manifest" "$manifest.pending.$entry" "$target/$name" "$phase"
+    valid_entry "$entry" || continue
+    pending="$manifest.pending.$entry"
+    dest="$target/${entry%.*}"
+    if [[ "$phase" == previous ]]; then
+      if ! exists "$manifest.cleanup.$entry" && restore_previous "$manifest" "$entry"; then
+        clear_marker "$dest" "$pending"
+      fi
+      report_previous "$manifest" "$entry"
+    elif [[ ! -d "$record" || -L "$record" ]]; then
+      continue
+    elif [[ "$phase" == leftover ]]; then
+      remove_marker "$record"
+    else
+      finish_change "$stage" "$manifest" "$pending" "$dest" "$phase"
+    fi
   done
+
+  # A recorded name gives no authority over a folder that took its place.
+  LC_ALL=C sort -u "$stage/names" > "$stage/candidates"
+  : > "$stage/verified"
+  while IFS= read -r name; do
+    dest="$target/$name"
+    recorded=""
+    while read -r entry id; do
+      [[ "$entry" == "$name" ]] || continue
+      recorded="other"
+      if has_id "$dest" "$id"; then
+        recorded="this"
+        printf '%s %s\n' "$name" "$id" >> "$stage/verified"
+        break
+      fi
+    done < "$stage/ids"
+    if [[ "$recorded" == other ]]; then
+      echo "No longer managing $dest: it is not the folder this installer recorded"
+      forget_skill "$stage" "$manifest" "$name"
+    fi
+  done < "$stage/candidates"
+  mv "$stage/verified" "$stage/ids"
 
   for name in "${skill_names[@]}"; do
     dest="$target/$name"
 
-    if [[ ( -e "$dest" || -L "$dest" ) && "$force" != "true" ]]; then
+    if exists "$dest" && [[ "$force" != "true" ]]; then
       echo "Skipping existing skill: $dest"
       continue
     fi
@@ -295,11 +438,16 @@ install_skills() (
     else
       pending="$(begin_change "$manifest" "$name" "$stage/skill")"
     fi
-    if [[ "$force" == "true" && ( -e "$dest" || -L "$dest" ) ]]; then
-      mv "$dest" "$stage/removed-$name"
+    change="${pending#"$manifest.pending."}"
+    # The source can be a copy of an installed skill and carry its old id.
+    rm -rf "$stage/skill/$id_file"
+    printf '%s\n' "${change##*.}" > "$stage/skill/$id_file"
+    if [[ "$force" == "true" ]] && exists "$dest"; then
+      mv "$dest" "$manifest.previous.$change"
     fi
     mv "$stage/skill" "$dest"
     finish_change "$stage" "$manifest" "$pending" "$dest" install
+    record_id "$stage" "$manifest" "$name" "${change##*.}"
     echo "Installed $name -> $dest"
   done
 
@@ -310,18 +458,30 @@ install_skills() (
       [[ " ${skill_names[*]} " != *" $name "* ]] || continue
       dest="$target/$name"
       [[ -d "$dest" && ! -L "$dest" ]] || continue
+      id="$(sed -n "s/^$name //p" "$stage/ids")"
+      if [[ -z "$id" ]]; then
+        echo "Keeping unverified skill: $dest (an earlier installer recorded only its name; delete it yourself if unwanted)"
+        continue
+      fi
       pending="$(begin_change "$manifest" "$name" "$dest")"
+      change="${pending#"$manifest.pending."}"
       forget_skill "$stage" "$manifest" "$name"
-      if ! has_marker "$dest" "$pending"; then
+      mv "$dest" "$manifest.previous.$change"
+      # Checking after the move leaves no time to swap the folder.
+      if ! has_id "$manifest.previous.$change" "$id"; then
         echo "Cannot verify skill for pruning: $dest" >&2
         return 1
       fi
-      mv "$dest" "$stage/removed-$name"
-      rmdir "$pending"
+      mv "$pending" "$manifest.cleanup.$change"
+      finish_change "$stage" "$manifest" "$pending" "$dest" prune
+      record_id "$stage" "$manifest" "$name"
       echo "Pruned stale managed skill: $dest"
     done < "$stage/candidates"
   fi
-  publish_manifest "$stage" "$manifest"
+  publish "$stage/names" "$manifest"
+  if [[ -s "$stage/ids" || -f "$manifest.ids" ]]; then
+    publish "$stage/ids" "$manifest.ids"
+  fi
 )
 
 if [[ "$codex" == "true" ]]; then

@@ -1,6 +1,7 @@
 """The balance helper judges recorded counts without hiding weak evidence."""
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,7 +19,7 @@ class BalanceTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
 
-    def check(self, data, previous=None):
+    def check(self, data, previous=None, **env):
         path = self.root / "results.json"
         path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
         command = [sys.executable, "-B", str(SKILL / "scripts/check_balance.py"), str(path)]
@@ -26,7 +27,7 @@ class BalanceTests(unittest.TestCase):
             earlier = self.root / "previous.json"
             earlier.write_text(json.dumps(previous), encoding="utf-8")
             command += ["--previous", str(earlier)]
-        return subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+        return subprocess.run(command, capture_output=True, encoding="utf-8", env={**os.environ, **env})
 
     @staticmethod
     def data(successes, trials, **fields):
@@ -61,7 +62,8 @@ class BalanceTests(unittest.TestCase):
         # Rounding used to put the upper end for 10/10 at 99.99999999999999%.
         none = {"successes": 0, "trials": 10}
         for data in (self.data(10, 10, target=[100, 100]), self.data(0, 10, target=[0, 0]),
-                     self.data(10, 10, change=[100, 100], baseline=none)):
+                     self.data(10, 10, change=[100, 100], baseline=none),
+                     self.data(10**20, 10**20, target=[100, 100])):
             with self.subTest(data=data):
                 output = self.check(data).stdout
                 self.assertIn("UNDECIDED rate level", output)
@@ -84,6 +86,56 @@ class BalanceTests(unittest.TestCase):
         # Newcombe's published example: 56/70 against 48/80 gives 5.24 to 33.39 points.
         result = self.check(self.data(56, 70, baseline={"successes": 48, "trials": 80}, change=[0, 40]))
         self.assertIn("20.00 points (95% 5.24 to 33.39)", result.stdout)
+        self.assertIn("56/70", result.stdout)
+        self.assertIn("48/80", result.stdout)
+
+    def test_boundary_rounding_does_not_hide_why_the_interval_crosses(self):
+        result = self.check(self.data(500, 1000, target=[46.91, 60]))
+        self.assertIn("UNDECIDED rate level", result.stdout)
+        self.assertIn("500/1000", result.stdout)
+        low = re.search(r"95% ([0-9.]+) to", result.stdout)[1]
+        self.assertLess(float(low), 46.91)
+
+    def test_interval_notes_do_not_change_verdicts(self):
+        for count in (1, 99):
+            with self.subTest(successes=count):
+                result = self.check(self.data(count, 100, target=[0, 100]))
+                self.assertEqual(0, result.returncode)
+                self.assertRegex(result.stdout, r"NOTE .*level.*sparse.*95%.*per row")
+        data = self.data(500, 1000)
+        data["rates"] = [dict(data["rates"][0], id=str(i)) for i in range(10)]
+        result = self.check(data)
+        self.assertEqual(0, result.returncode)
+        self.assertRegex(result.stdout, r"NOTE .*95%.*per row")
+
+    def test_changed_baseline_is_noted_without_rejecting_the_run(self):
+        current = self.data(500, 1000, baseline={"successes": 560, "trials": 1000}, change=[-12, 0])
+        previous = self.data(490, 1000, baseline={"successes": 550, "trials": 1000}, change=[-12, 0])
+        result = self.check(current, previous=previous)
+        self.assertEqual(0, result.returncode)
+        self.assertRegex(result.stdout, r"NOTE .*level.*baseline.*550/1000.*560/1000")
+        self.assertNotIn("NOTE", self.check(current, previous=current).stdout)
+
+    def test_bom_and_non_ascii_ids_on_legacy_console(self):
+        data = self.data(500, 1000)
+        data["rates"][0]["id"] = "레벨"
+        for prefix in ("\ufeff", ""):
+            with self.subTest(bom=bool(prefix)):
+                result = self.check(prefix + json.dumps(data), PYTHONIOENCODING="ascii")
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn("PASS rate", result.stdout)
+
+    def test_rejects_duplicate_keys_and_oversize_integers(self):
+        text = json.dumps(self.data(500, 1000))
+        for invalid, reason in ((text.replace('"successes":', '"successes": 1, "successes":'), "duplicate"),
+                                (text.replace("1000", "1" * 250), "integer"),
+                                (text.replace("1000", "1" * 5000), "integer")):
+            with self.subTest(reason=reason, length=len(invalid)):
+                result = self.check(invalid)
+                self.assertEqual(2, result.returncode)
+                self.assertIn("INVALID", result.stderr)
+                self.assertIn(reason, result.stderr.lower())
+                self.assertNotIn("Traceback", result.stderr)
 
     def test_failed_control_blocks_every_rate(self):
         result = self.check(self.data(500, 1000, target=[40, 60],

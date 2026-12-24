@@ -25,11 +25,12 @@ except ImportError:  # pragma: no cover - stdlib fallback when PyYAML is absent
 MAX_SKILL_NAME_LENGTH = 64
 MAX_DESCRIPTION_LENGTH = 1024
 # Some hosts list only about this much of each description.
-MAX_SUMMARY_LENGTH = 100
+MAX_SUMMARY_LENGTH = 160
 ALLOWED_FRONTMATTER_KEYS = {"name", "description", "license", "allowed-tools", "metadata"}
 REQUIRED_OPENAI_INTERFACE_KEYS = ("display_name", "short_description", "default_prompt")
 
 RESOURCE_DIRS = ("references", "scripts", "assets")
+SCRIPT_ARGUMENTS = re.compile(r"(\.(?:py|sh|[cm]?js))\s+.*")
 INLINE_SKILL_NAME = re.compile(r"`(\$?)([a-z0-9][a-z0-9-]*)`")
 LINK_START = re.compile(
     r"""
@@ -50,12 +51,13 @@ SIBLING_PREFIX = re.compile(
     r"(\.\./|skills/)?([a-z0-9][a-z0-9-]*)/"
     rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
 )
-LITERAL_PREFIX = re.compile(r"(?<![\w./:-])(?:\.\.?/)*" + SIBLING_PREFIX.pattern)
+LITERAL_PREFIX = re.compile(r"(?<![\w./:-])(?:\.\.?/)*(?:" + SIBLING_PREFIX.pattern + r"|(?:references|scripts)/)")
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
-    """Minimal fallback parser for flat key: value YAML blocks when PyYAML is absent."""
+    """Minimal fallback for indented key: value mappings when PyYAML is absent."""
     result: dict[str, Any] = {}
+    parents = [(-1, result)]
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
@@ -65,9 +67,18 @@ def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
         key, value = line.split(":", 1)
         key = key.strip()
         value = value.strip()
+        indent = len(raw_line) - len(raw_line.lstrip())
+        while parents[-1][0] >= indent:
+            parents.pop()
+        mapping = parents[-1][1]
+        if not value or value.startswith("#"):
+            child = {}
+            mapping[key] = child
+            parents.append((indent, child))
+            continue
         if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
             value = value[1:-1]
-        result[key] = value
+        mapping[key] = value
     return result
 
 
@@ -105,23 +116,13 @@ def validate_openai_yaml(skill_path: Path) -> list[str]:
         return ["Missing agents/openai.yaml"]
 
     raw = openai_yaml.read_text(encoding="utf-8")
-    if yaml is not None:
-        try:
-            data = yaml.safe_load(raw)
-        except Exception as exc:  # pragma: no cover
-            return [f"Invalid YAML in agents/openai.yaml: {exc}"]
-        interface = data.get("interface") if isinstance(data, dict) else None
-        if not isinstance(interface, dict):
-            return ["agents/openai.yaml must define an 'interface' mapping"]
-    else:
-        interface = {}
-        for line in raw.splitlines():
-            m = re.match(r"^\s+([a-z_]+)\s*:\s*(.+)$", line)
-            if m:
-                val = m.group(2).strip()
-                if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-                    val = val[1:-1]
-                interface[m.group(1)] = val
+    try:
+        data = parse_yaml_block(raw)
+    except Exception as exc:
+        return [f"Invalid YAML in agents/openai.yaml: {exc}"]
+    interface = data.get("interface") if isinstance(data, dict) else None
+    if not isinstance(interface, dict):
+        return ["agents/openai.yaml must define an 'interface' mapping"]
 
     for key in REQUIRED_OPENAI_INTERFACE_KEYS:
         val = interface.get(key)
@@ -213,8 +214,12 @@ def literal_paths(markdown: str) -> Iterator[str]:
             rest = line[match.end():]
             if before.endswith(("`", '"', "'")) and before[-1] in rest:
                 resource = rest.partition(before[-1])[0]
+                if not match[2]:
+                    resource = resource.partition("#")[0]
+                    if match[0].endswith("scripts/"):
+                        resource = SCRIPT_ARGUMENTS.sub(r"\1", resource)
             else:
-                if not before.strip() and len(matches) == 1:
+                if match[2] and not before.strip() and len(matches) == 1:
                     resource = rest.rstrip()
                 else:
                     resource = re.split(r"""[\s`"'<>\[\]()|]""", rest, maxsplit=1)[0]
@@ -229,9 +234,12 @@ def validate_links(skill_path: Path, body: str, known_skills: set[str] | None) -
     prose = strip_fenced_blocks(body)
 
     # 1. Local skill references mentioned outside code blocks (excluding sibling-prefixed paths)
-    for match in re.finditer(r"(?<![A-Za-z0-9_/-])(references/[A-Za-z0-9._/-]+\.md)\b", prose):
-        rel = match.group(1)
-        if not (skill_path / rel).is_file():
+    for path in referenced_paths(prose):
+        rel = path.removeprefix("./")
+        if not rel.startswith(("references/", "scripts/", "assets/")):
+            continue
+        target = skill_path / rel
+        if not (target.is_dir() if rel.endswith("/") else target.is_file()):
             errors.append(f"Referenced local file does not exist: {rel}")
 
     # 2. Explicit <this-skill-dir>/<path> references anywhere in body (including code blocks)

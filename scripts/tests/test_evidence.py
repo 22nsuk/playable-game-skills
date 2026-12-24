@@ -4,16 +4,30 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / "skills/threejs-game-director/scripts/check_evidence.py"
 SPEC = importlib.util.spec_from_file_location("check_evidence", SCRIPT)
 evidence = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(evidence)
+
+
+def png_chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+PNG_HEADER = b"\x89PNG\r\n\x1a\n"
+PNG_INFO = png_chunk(b"IHDR", struct.pack(">IIBBBBB", 20, 20, 8, 2, 0, 0, 0))
+SCANLINES = b"".join(b"\0" + bytes([y, 127, 250]) * 20 for y in range(20))
+PIXELS = zlib.compress(SCANLINES, level=0)
+PNG_END = png_chunk(b"IEND", b"")
+PNG = PNG_HEADER + PNG_INFO + png_chunk(b"IDAT", PIXELS) + PNG_END
 
 
 class EvidenceTests(unittest.TestCase):
@@ -33,8 +47,7 @@ class EvidenceTests(unittest.TestCase):
         stem = f"{mode}-{state or 'default'}"
         screenshot = self.project / f"artifacts/{stem}.png"
         screenshot.parent.mkdir(parents=True, exist_ok=True)
-        # Content is immaterial to this file-existence check; pixels are tested by the inspector.
-        screenshot.write_bytes(b"screenshot fixture" * 100)
+        screenshot.write_bytes(PNG)
         data = {"runId": run_id, "mode": mode, "state": state,
                 "requestedState": state, "appliedState": state,
                 "screenshotPath": str(screenshot), "result": {"ok": True},
@@ -129,6 +142,58 @@ class EvidenceTests(unittest.TestCase):
     def test_missing_screenshot_field_fails(self):
         self.assertTrue(self.verify([self.capture(screenshotPath=None)])[1])
 
+    def test_manifest_screenshots_must_be_the_paired_png(self):
+        self.write_json("metrics.json", {})
+        self.assertTrue(self.verify([self.capture(mode, screenshotPath="metrics.json")
+                                     for mode in ("desktop", "mobile")])[1])
+
+    def test_unrelated_png_cannot_substitute_for_capture(self):
+        self.capture("desktop")
+        self.assertTrue(self.verify([self.capture("mobile", screenshotPath="artifacts/desktop-active-play.png")])[1])
+
+    def test_screenshot_header_must_match(self):
+        capture = self.capture()
+        (self.project / "artifacts/desktop-active-play.png").write_bytes(b"\xff\xd8\xff" + bytes(1024))
+        self.assertTrue(self.verify([capture])[1])
+
+    def test_screenshot_requires_a_complete_png(self):
+        capture = self.capture()
+        image = self.project / "artifacts/desktop-active-play.png"
+        for name, payload in (
+            ("signature only", PNG_HEADER + bytes(1024)),
+            ("missing IHDR", PNG_HEADER + png_chunk(b"IDAT", PIXELS) + PNG_END),
+            ("truncated IEND", PNG[:-1]),
+            ("truncated compressed stream", PNG_HEADER + PNG_INFO + png_chunk(b"IDAT", PIXELS[:-1]) + PNG_END),
+            ("wrong scanline size", PNG_HEADER + PNG_INFO +
+             png_chunk(b"IDAT", zlib.compress(SCANLINES[:-1], level=0)) + PNG_END),
+            ("chunk checksum", PNG[:-1] + b"\0"),
+            ("noncontiguous data", PNG_HEADER + PNG_INFO + png_chunk(b"IDAT", PIXELS[:8]) +
+             png_chunk(b"tEXt", b"Comment\0Break") + png_chunk(b"IDAT", PIXELS[8:]) + PNG_END),
+        ):
+            with self.subTest(name=name):
+                image.write_bytes(payload)
+                self.assertTrue(self.verify([capture])[1])
+
+    def test_multiple_image_data_chunks_share_one_compressed_stream(self):
+        capture = self.capture()
+        image = self.project / "artifacts/desktop-active-play.png"
+        info = png_chunk(b"IHDR", struct.pack(">IIBBBBB", 128, 64, 8, 6, 0, 0, 0))
+        pixels = zlib.compress((b"\0" + b"\xff\x55\xaa\xff" * 128) * 64, level=0)
+        image.write_bytes(PNG_HEADER + info + png_chunk(b"IDAT", pixels[:8]) +
+                          png_chunk(b"IDAT", pixels[8:]) + PNG_END)
+        self.assertEqual([], self.verify([capture])[1])
+
+    def test_two_names_for_one_image_cannot_cover_two_captures(self):
+        captures = [self.capture(), self.capture("mobile")]
+        mobile = self.project / "artifacts/mobile-active-play.png"
+        mobile.unlink()
+        os.link(self.project / "artifacts/desktop-active-play.png", mobile)
+        self.assertTrue(self.verify(captures)[1])
+
+    def test_invalid_report_path_fails_cleanly(self):
+        capture = dict(self.capture(), report="bad\0name.json")
+        self.assertIn("capture", self.verify([capture])[1][0])
+
     def test_errors_and_blank_pixels_fail(self):
         for overrides in ({"consoleErrors": ["asset failed"]}, {"pageErrors": ["boom"]},
                           {"result": {"ok": False}}, {"result": {"ok": "true"}}, {"result": []}):
@@ -219,6 +284,25 @@ class EvidenceTests(unittest.TestCase):
         process = subprocess.run([sys.executable, "-B", str(SCRIPT), str(self.project),
                                   "--manifest", "missing.json", "--skip-inspector"], capture_output=True, text=True)
         self.assertNotEqual(0, process.returncode)
+
+    def test_skip_inspector_needs_a_report(self):
+        process = subprocess.run([sys.executable, "-B", SCRIPT, self.project, "--skip-inspector"],
+                                 capture_output=True, text=True)
+        self.assertNotEqual(0, process.returncode)
+        self.assertIn("--report", process.stderr)
+
+    def test_drive_letter_paths_cannot_disappear(self):
+        self.write_json("metrics.json", {})
+        report = self.project / "report.md"
+        for citation, path in (("[Shot](C:/missing/mobile.png)", "C:/missing/mobile.png"),
+                               ("C:/x.png", "C:/x.png"), (r"C:\x.png", r"C:\x.png"),
+                               (r"C:\missing\mobile.png", r"C:\missing\mobile.png")):
+            with self.subTest(citation=citation):
+                report.write_text("[Data](metrics.json) " + citation, encoding="utf-8")
+                process = subprocess.run([sys.executable, "-B", SCRIPT, self.project, "--skip-inspector",
+                                          "--report", report], capture_output=True, text=True)
+                self.assertEqual(1, process.returncode, process.stdout + process.stderr)
+                self.assertIn(path, process.stdout)
 
 
 if __name__ == "__main__":

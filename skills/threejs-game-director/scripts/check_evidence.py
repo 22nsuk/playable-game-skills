@@ -19,7 +19,9 @@ import json
 import os
 import re
 import shlex
+import struct
 import sys
+import zlib
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -48,7 +50,7 @@ MEDIA_FLOORS = {
 # A path-like token: at least one directory separator, ending in a known
 # extension. Requiring the separator keeps prose words with dots out.
 PATH_TOKEN = re.compile(
-    r"(?<![\w/.:~-])((?:/|~/|\.{1,2}/)?(?:[\w.-]+/)+[\w.-]+\.(?:"
+    r"(?<![\w/.:~-])((?:[a-z]:[\\/](?:[\w.-]+[\\/])*|(?:/|~/|\.{1,2}/)?(?:[\w.-]+/)+)[\w.-]+\.(?:"
     + "|".join(ext.lstrip(".") for ext in MEDIA_FLOORS)
     + r"))(?![\w/])",
     re.IGNORECASE,
@@ -86,7 +88,9 @@ def find_paths(report_text: str) -> list[str]:
             if pattern is MARKDOWN_LINK:
                 raw = re.sub(r"\s+[\"'].*[\"']$", "", raw)
                 parsed = urlsplit(raw)
-                if parsed.scheme or parsed.netloc:
+                if re.match(r"^[A-Za-z]:[/\\]", raw):
+                    raw = unquote(raw[:2] + parsed.path)
+                elif parsed.scheme or parsed.netloc:
                     raw = ""
                 else:
                     raw = unquote(parsed.path)
@@ -173,15 +177,84 @@ def read_json_object(path: Path) -> dict:
     return data
 
 
-def inspect_report(report: Path, project: Path, data: dict, *, strict_paths: bool = False) -> tuple[list[str], list[str]]:
+def valid_png(path: Path) -> bool:
+    raw = memoryview(path.read_bytes())
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        return False
+    offset = 8
+    inflater = None
+    previous = None
+    palette = False
+    while offset + 12 <= len(raw):
+        length, kind = struct.unpack_from(">I4s", raw, offset)
+        end = offset + 8 + length
+        if end + 4 > len(raw) or zlib.crc32(raw[offset + 4:end]) != struct.unpack_from(">I", raw, end)[0]:
+            return False
+        data = raw[offset + 8:end]
+        offset = end + 4
+        if previous is None:
+            if kind != b"IHDR" or length != 13:
+                return False
+            width, height, depth, color, compression, filtering, interlace = struct.unpack(">IIBBBBB", data)
+            depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
+            if (not 0 < width < 2**31 or not 0 < height < 2**31 or depth not in depths.get(color, ())
+                    or compression or filtering or interlace > 1):
+                return False
+            bits = depth * {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color]
+            # Adam7 stores each nonempty pass as independently padded, filtered rows.
+            passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+                      (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) if interlace else ((0, 0, 1, 1),)
+            remaining = sum((1 + (len(range(x, width, dx)) * bits + 7) // 8) * len(range(y, height, dy))
+                            for x, y, dx, dy in passes if x < width)
+        elif kind == b"PLTE":
+            if palette or inflater or not 0 < length <= 768 or length % 3 or color in (0, 4):
+                return False
+            palette = True
+        elif kind == b"IDAT":
+            if (color == 3 and not palette) or (inflater and previous != b"IDAT"):
+                return False
+            if inflater is None:
+                inflater = zlib.decompressobj()
+            try:
+                for start in range(0, length, zlib.DEF_BUF_SIZE):
+                    part = data[start:start + zlib.DEF_BUF_SIZE]
+                    while part:
+                        remaining -= len(inflater.decompress(part, min(remaining + 1, zlib.DEF_BUF_SIZE)))
+                        if remaining < 0 or inflater.unused_data:
+                            return False
+                        part = inflater.unconsumed_tail
+            except zlib.error:
+                return False
+        elif kind == b"IEND":
+            return not length and offset == len(raw) and inflater is not None and inflater.eof and remaining == 0
+        elif not kind[:1].islower():
+            return False
+        previous = kind
+    return False
+
+
+def inspect_report(report: Path, project: Path, data: dict, *,
+                   screenshots: set[tuple[int, int]] | None = None) -> tuple[list[str], list[str]]:
     result = data.get("result")
     if not isinstance(result, dict) or result.get("ok") is not True:
         return [], [f"inspector {report} does not report a non-blank canvas"]
     shot = data.get("screenshotPath")
     if not isinstance(shot, str) or not shot.strip():
         return [], [f"inspector {report} has no screenshotPath"]
-    roots = [project] if strict_paths else [project, report.parent]
-    _, failures = check_artifacts([shot], roots, allow_cwd=not strict_paths)
+    roots = [project] if screenshots is not None else [project, report.parent]
+    _, failures = check_artifacts([shot], roots, allow_cwd=screenshots is None)
+    if screenshots is not None and not failures:
+        image = project / Path(shot).expanduser()
+        if report.suffix != ".json" or image.parent.resolve() / image.name != report.with_suffix(".png"):
+            failures.append(f"inspector {report} requires its matching .png screenshot: {shot}")
+        else:
+            if not valid_png(image):
+                failures.append(f"invalid PNG screenshot: {shot}")
+            stat = image.stat()
+            identity = (stat.st_dev, stat.st_ino)
+            if identity in screenshots:
+                failures.append(f"screenshot reused for multiple captures: {shot}")
+            screenshots.add(identity)
     for field in ("consoleErrors", "pageErrors"):
         errors = data.get(field, [])
         if not isinstance(errors, list) or errors:
@@ -240,6 +313,7 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
     failures: list[str] = []
     seen: set[tuple[str, str | None]] = set()
     reports: set[Path] = set()
+    screenshots: set[tuple[int, int]] = set()
     for index, capture in enumerate(captures):
         if not isinstance(capture, dict):
             failures.append(f"capture {index} must be an object")
@@ -255,8 +329,11 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
             failures.append(f"duplicate capture {mode}/{state or 'default'}")
             continue
         seen.add(key)
-        report = Path(report_name).expanduser()
-        report = (report if report.is_absolute() else project / report).resolve()
+        try:
+            report = (project / Path(report_name).expanduser()).resolve()
+        except (OSError, RuntimeError, ValueError) as exc:
+            failures.append(f"invalid capture {index} report path {report_name!r}: {exc}")
+            continue
         if report in reports:
             failures.append(f"inspector report reused for multiple captures: {report}")
             continue
@@ -274,7 +351,11 @@ def check_manifest(project: Path, manifest_path: Path) -> tuple[list[str], list[
         if mismatches:
             failures.append(f"inspector {report} mismatches declared capture: {', '.join(mismatches)}")
             continue
-        ok, bad = inspect_report(report, project, data, strict_paths=True)
+        try:
+            ok, bad = inspect_report(report, project, data, screenshots=screenshots)
+        except (OSError, RuntimeError, ValueError) as exc:
+            failures.append(f"invalid capture {index} screenshot: {exc}")
+            continue
         confirmed.extend(ok)
         failures.extend(bad)
 
@@ -320,6 +401,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.manifest and args.skip_inspector:
         parser.error("--manifest requires inspector verification; do not combine with --skip-inspector")
+    if args.skip_inspector and not args.report:
+        parser.error("--skip-inspector requires --report")
 
     project = Path(args.project).expanduser().resolve()
     if not project.is_dir():
