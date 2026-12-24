@@ -1,6 +1,6 @@
 ---
 name: game-router
-description: "Choose the project, engine and workflow for a game task; not for ordinary sites or viewers. Use for mixed repositories, unclear targets or scope, engine comparisons and games outside Three.js. A direct specialist request can skip it."
+description: "Choose the project, engine and workflow when a game task leaves them open; not when they are already named, nor for ordinary sites or viewers. Use for mixed repositories, unclear targets or scope, engine comparisons and games with several targets. A direct specialist request can skip it."
 ---
 
 # Game Router
@@ -47,7 +47,7 @@ For **edit**, keep the director out of focused changes. Assemble the skill list 
 1. **design** — Add `game-design` when the edit retunes difficulty, balance, economy or progression, or needs a tutorial or story designed. Setting one value the user already chose skips it.
 2. **art** — Add `game-art-direction` to define or unify a visual identity, or to distinguish roles by silhouette, palette and visual hierarchy in a scene. Making an individual asset, setting a material value or adjusting HUD layout alone does not require art direction.
 3. **assets** — Add `game-asset-production` for sourcing, making, adapting, importing or replacing game assets. For Three.js web add the appropriate specialists below, including image, model or audio for generation. Changing only playback code, settings, effects, layout or styling of existing elements skips production.
-4. **feel** — Add `game-feel` when tuning how play responds or communicates an action. Examples include jump buffering, sluggish steering, hit weight, unclear rejection and preserving impact cues with reduced motion. A specific height, collision fix, new binding or effect alone stays with its implementation specialist.
+4. **feel** — Add `game-feel` when adding an action whose timing matters, changing its speed or tuning how play responds or communicates. Examples include a new parry, jump buffering, sluggish steering, hit weight, unclear rejection and preserving impact cues with reduced motion. A specific height, collision fix, new binding or effect alone stays with its implementation specialist.
 5. Add the engine skills from the table. For Three.js web, use the **focused** route with explicitly targeted specialists in task order. Only when none is specified, default design to gameplay, art and assets to graphics, then feel to gameplay, listing each once. For **project**, add no engine skill.
 6. **qa** — Only for explicitly requested checks alongside the change, append `game-qa` and, for Three.js web, `threejs-qa-release`. A playtest without edits stays on the QA route.
 

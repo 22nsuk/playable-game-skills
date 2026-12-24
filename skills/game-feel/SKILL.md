@@ -1,6 +1,6 @@
 ---
 name: game-feel
-description: "Tune game controls, timing windows, impact and action feedback; not rules or playtests alone. Use for sluggish steering, missed jumps or parries, input buffering, movement weight, weak hits, unclear rejection or cues lost with reduced motion in any engine. Leave isolated asset work to its own workflow."
+description: "Add, retime, speed up or tune a player action, its controls, timing window or feedback in any engine; not rules, isolated asset work or playtests alone. Use for a new dash, parry or combo, sluggish steering, missed jumps, input buffering, movement weight, weak hits, unclear rejection or cues lost with reduced motion."
 ---
 
 # Game Feel
@@ -35,3 +35,5 @@ Use the project's engine workflow for APIs and event order. A visual change shou
 - For affected cues, try muted sound, absent vibration and the live reduced-motion setting. Preserve meaning without relying solely on color, sound or motion. Replace unnecessary flashes and check overlapping effects in ordinary play too. Capture stabilization alone cannot establish the player experience.
 - Keep a change when the intended difference is observable and protected behavior still works. Repair regressions or safely undo only your own change. Use the project's tests, and record the before and after evidence, tradeoff and any missing checks. Keep player opinions separate from measured results.
 - Use a short inline report for a small fix. Give the input, observed difference, counterexample tried and remaining uncertainty. Use unpaused sequences for timing and motion, real audio for audible claims and the appropriate hardware for device claims. Stills show appearance and logs show state. Neither establishes perceived responsiveness alone.
+
+**Next in a larger job.** Before changing rules, difficulty or AI strength, load the game-design skill. Before measuring or reporting that the change works, load the game-qa skill. Do this only when the job continues there, the skill is available and it is not already in view. A single tuned action with its own check ends here.

@@ -18,8 +18,9 @@ Use the project's supported launch and capture tools. Confirm that the expected 
 
 Other programs often use the same computer. Measure when the work reaches that step. Waiting for a quiet moment is never a requirement, and neither other people's programs nor an uncertain reading should hold up independent work.
 
+- **Serve one decision.** Before starting, name the decision, the scenarios that can settle it and the stopping point. Stop when it is settled. More scenes need a new decision.
 - **Compare in alternation.** Run old, new, new, old with the same scene, settings and tool. Reversing the second pair keeps a steadily growing load from looking like a slower build. If both versions change together, the machine changed. A gap that points the same way in both orders suggests a real difference, unless the recorded load rose and fell with it.
-- **Sequence your own load.** Do not run your own simulation, build and timing test on top of each other. Record other obvious load beside the result without stopping it.
+- **Take turns with your own load.** Do not run your own simulation, build and timing test on top of each other. Hold the machine only while a run is going. While its owner edits or reads results, other work can use it. An independent review needs little of it and goes on throughout. Record other obvious load beside the result without stopping it.
 - **Close uncertain results.** If a second round still disagrees, report the range as inconclusive, name the scene and the comparison that would settle it, then continue. Recheck only that scene the next time the build is measured anyway.
 - **Limit the claim.** A comparison supports "no slower than before here". A frame-rate promise for a particular device needs that device. Mark it NOT RUN when unavailable.
 

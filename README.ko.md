@@ -38,8 +38,8 @@ npx skills add 22nsuk/playable-game-skills --skill '*' -a antigravity -g -y
 | 규칙, 레벨, 난이도와 밸런스, 튜토리얼, 스토리 설계 | [game-design](skills/game-design/SKILL.md) |
 | 시각적 정체성과 플레이 화면의 가독성 | [game-art-direction](skills/game-art-direction/SKILL.md) |
 | 이미지, 모델, 오디오 제작과 적용 | [game-asset-production](skills/game-asset-production/SKILL.md) |
-| 입력 반응과 피드백 개선 | [game-feel](skills/game-feel/SKILL.md) |
-| 실제 플레이와 실행 환경별 증거 검토 | [game-qa](skills/game-qa/SKILL.md) |
+| 동작 추가와 속도 조정, 입력 반응과 피드백 개선 | [game-feel](skills/game-feel/SKILL.md) |
+| 실제 플레이, 성능 측정, 저장 데이터와 실행 환경별 증거 확인 | [game-qa](skills/game-qa/SKILL.md) |
 
 예를 들어 다음과 같이 요청하세요.
 

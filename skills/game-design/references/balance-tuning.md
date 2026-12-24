@@ -5,6 +5,8 @@ Use this when a change affects how hard, long or generous the game is, or whethe
 ## Set the target before measuring
 
 - Translate the user's words into a range. "About the same" becomes a small allowed change. "A little harder" becomes a drop with a lower and an upper limit. State which players and which part of the game must stay as they are.
+- Name whose difficulty it is. Content behind a gate, such as an unlocked mode, a post-game chapter or an expert deck, is played by people who passed the gate. Set its target for a bot or player profile that clears the gate in the version players have. An average newcomer profile does not describe them.
+- Use the user's own results when they exist, or ask for them. They show which profile is closest to the real audience.
 - Measure what players notice, such as completion or win rate, attempts, time, remaining resources or hints used. Add a spread check when characters, decks, factions or routes should stay comparable.
 - Write the range down before the first run. A miss means changing the game or taking the evidence back to the user. Widening the range so that a result passes hides the miss. If the target really changes, record who decided it and why.
 
@@ -21,10 +23,12 @@ Read the side counts in every run, not only the headline rate. One impossible va
 
 ## Spend runs in stages
 
+Each run settles one decision. Name it and the stopping point first, and stop when it is settled.
+
 1. **Scan.** Try a few well-separated values with small samples to find the direction and the strongest lever.
 2. **Narrow.** Change one related group of values. Reusing the same seeds for the old and new versions helps to compare them side by side.
 3. **Confirm.** Settle the values, then use seeds that played no part in tuning. Give the old and new versions different seeds when the helper below judges the change.
-4. **Full pass.** Run every level, skill and option once near the end. Rules changed later invalidate only the results that depend on them.
+4. **Full pass.** Run every level, skill and option once near the end. Include more than one skill profile along the whole curve, not only at its ends. A curve can be on target for one profile and trivial for the people who play it. Rules changed later invalidate only the results that depend on them.
 
 For a rate near 50%, about 400 independent plays give a margin of ±5 percentage points, 1,600 give ±2.5 and 10,000 give ±1. Aim for the middle of the range. A value resting on the edge will pass and fail as seeds change. Moving it inward is cheaper than adding plays. With many rows, expect an occasional borderline result.
 

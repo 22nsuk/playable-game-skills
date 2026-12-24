@@ -116,7 +116,7 @@ Use game-design to make the later levels of this game a little harder. Keep leve
 I won level 1 three times out of three and level 5 once in four tries.
 ```
 
-The [balance guide](skills/game-design/references/balance-tuning.md) sets a target first, checks the bot or simulation and compares with the version you have now. Its [helper](skills/game-design/scripts/check_balance.py) reports PASS, FAIL or UNDECIDED from recorded counts. The [tutorial and story guide](skills/game-design/references/tutorials-and-story.md) covers lessons players complete by doing and stories that can grow.
+The [balance guide](skills/game-design/references/balance-tuning.md) sets a target first, checks the bot or simulation and compares with the version you have now. Content that players unlock is tuned for the players who unlock it. Its [helper](skills/game-design/scripts/check_balance.py) reports PASS, FAIL or UNDECIDED from recorded counts. The [tutorial and story guide](skills/game-design/references/tutorials-and-story.md) covers lessons players complete by doing and stories that can grow.
 
 Use [game-art-direction](skills/game-art-direction/SKILL.md) for a visual brief or creative critique before choosing an engine. For an edit, pair it with the project's tools.
 
@@ -264,8 +264,8 @@ Provider notes:
 - Use `game-design` for playable rules, player decisions, pacing, progression, level design and acceptance criteria in any engine.
 - Use `game-art-direction` for visual identity, silhouette and palette decisions across the whole player view.
 - Use `game-asset-production` for sourcing, adaptation, asset delivery and in-game checks with the relevant specialist.
-- Use `game-feel` for control response, timing, movement weight and readable action feedback.
-- Use `game-qa` for playtesting, build checks and evidence review across engines.
+- Use `game-feel` to add or retime a player action, and for control response, movement weight and readable feedback.
+- Use `game-qa` for playtesting, performance measurement, build checks and evidence review across engines.
 - Use `godot4-gdscript` for Godot 4.x GDScript scenes, input, physics, gameplay and engine checks. The following entries cover the Three.js workflow.
 - Use `threejs-game-director` for whole-game builds, broad upgrades, or whole-game release preparation targeting a Three.js browser game.
 - Use `threejs-gameplay-systems` for mechanics, architecture, real-time or turn-based/puzzle/cozy loops, input, camera, applicable physics, progression, and game feel.
@@ -396,14 +396,14 @@ Premium/AAA claims should not rely on a static scene, placeholder cubes, generic
 ## Skill System
 
 - `game-router` selects a workflow by intent, engine and runtime. Its optional Python helper accepts one interpreted target per invocation. Use web, native or headless for the runtime. Native QA records further distinguish desktop, simulator and device.
-- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. A table in the director names the design, art direction, asset production, response tuning or QA skill to load before each kind of decision, and again after a long session is compacted.
+- `game-director` leads broad builds and upgrades. The router keeps its target route names and lists the shared director first, then an applicable engine skill. A table in the director names the design, art direction, asset production, response tuning or QA skill to load before each kind of decision. The director writes those names into the host's plan, so they remain after a long session is compacted.
 - `threejs-game-director` remains the direct Three.js web entry point and owns browser specialists, premium criteria, asset recovery and browser evidence.
 - `godot4-gdscript` handles the Godot 4 GDScript implementation and verification steps. Verification-only tasks start with `game-qa`.
 - `game-design` owns the shared design brief, core loop contract, level plan, genre patterns, balance targets, tutorials, story structure and playtest criteria. Use `--intent edit --focus design` to retune difficulty or balance in a known project.
 - `game-art-direction` guides visual identity and readability. Use `--intent art` for a brief or critique alone and `--intent edit --focus art` with the project facts for implementation. Specific asset jobs and isolated rendering fixes stay with their specialists.
 - `game-asset-production` handles asset inventories and delivery. Use `--intent assets` for a standalone inventory or engine-independent files. Use `--intent edit --focus assets` with the project facts for integration. Add the relevant specialties, for example `--focus assets image model` for a Three.js web concept followed by model generation.
 - `game-feel` leads focused response tuning across engines. Use `--focus feel` on router edits. The matching engine workflow supplies implementation details, including [Three.js examples](skills/threejs-gameplay-systems/references/game-feel.md) and [Godot movement](skills/godot4-gdscript/references/realtime.md).
-- `game-qa` owns the shared playtest workflow and target-specific evidence checks. For Three.js web verification, the router lists it before `threejs-qa-release`.
+- `game-qa` owns the shared playtest workflow, measurements, [saved data checks](skills/game-qa/references/saved-data.md) and target-specific evidence. For Three.js web verification, the router lists it before `threejs-qa-release`.
 - `threejs-gameplay-systems` implements the loop and levels with entities, controls, camera, physics, and feedback such as hitstop, screenshake and easing.
 - `threejs-aaa-graphics-builder`: visual scorecard with calibration anchors, technical art budgets, PBR/surface shader cookbook, asset architecture, models, materials, lighting, render polish.
 - `threejs-aaa-vfx-builder`: real-time AAA game VFX: 5-beat choreography, anti-circle 3D topology diversity, 2-pass HDR `DepthTexture` soft particles & contact rims, procedural noise/flowmap atlases, dynamic trails/lightning, bone-anchored cast/muzzle anticipation, and optical impact post-passes.
@@ -436,7 +436,7 @@ Installed skills are self-contained. They do not depend on root docs, root scaff
 
 Place each skill directly in `skills/<name>/` with a matching `name` in `SKILL.md` and an `agents/openai.yaml`. Use lowercase letters and digits separated by single hyphens, up to 64 characters. No engine prefix or registration step is required. Keep one flat directory per skill so sibling paths resolve the same way after installation. An empty pack or a visible category folder without its own `SKILL.md` fails validation and installation.
 
-Open each `description` with one sentence of at most 100 characters that names the task and the nearest exclusion. Some hosts show only about that much. Put triggers and details after it. The validator checks the length of the opening sentence.
+Open each `description` with one sentence of at most 160 characters. Name the moments that should select the skill and the nearest exclusion. Some hosts show only the first 160 characters and cut the rest at a word. Put further details after it. The validator checks the length of the opening sentence.
 
 In `SKILL.md`, use inline code such as `$router` or a link to `../router/SKILL.md` for an explicit sibling. Prefer `../router/references/routing.md`, `../router/scripts/check.py` or `../router/assets/template/` for resources. Paths starting with `../` or `skills/` catch missing siblings. Directory links such as `../router/assets/` must point to a directory. An unqualified path like `my-game/scripts/player.gd` is checked only if `my-game` is a skill in the pack.
 

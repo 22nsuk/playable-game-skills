@@ -1,6 +1,6 @@
 ---
 name: threejs-qa-release
-description: "Playtest and verify Three.js browser games and web builds; not native QA or bug triage."
+description: "Check a Three.js browser game or web build with real input, screenshots, bot runs and release checks before calling it done; not native QA or bug triage."
 ---
 
 # Three.js QA Release
@@ -17,7 +17,7 @@ Resolve `<this-skill-dir>` and local references from the actual loaded skill fil
 
 | File | Read it when |
 | --- | --- |
-| `references/release-checks.md` | mobile verification, access and comfort, UI/input or motion changes, production release, performance evidence, or release-failure traps |
+| `references/release-checks.md` | mobile or large-display verification, first visits to new screens, access and comfort, UI/input or motion changes, production release, performance evidence, or release-failure traps |
 | `references/visual-test-harness.md` | screenshot baselines, visual regression, UI or generated-asset regression protection |
 | `references/playtest-bot.md` | release-ready gameplay claims, difficulty and fairness checks, or a loop never driven by scripted input |
 

@@ -1,6 +1,6 @@
 ---
 name: threejs-game-ui-designer
-description: "Design Three.js game HUD, menus, and touch controls; not general web UI."
+description: "Design or fix a Three.js game's HUD, menus, dialogue, overlays, text size, safe areas and touch controls on any screen size; not general web UI."
 ---
 
 # Three.js Game UI Designer
@@ -29,7 +29,7 @@ Apply any user-selected general interface-design or accessibility skill to the g
 4. Replace utility stat cards with authored clusters, meters, badges, icons, alerts, and modal states.
 5. Use stable dimensions, safe-area padding, text-fit constraints, and hover/pressed/focus/disabled states.
 6. Wire UI to game state rather than duplicating game rules inside UI code.
-7. Check text fit and overlap with the longest likely values, safe areas, touch targets, and real state changes on both viewports.
+7. Check text fit and overlap with the longest likely values, safe areas, touch targets, and real state changes on the smallest and largest supported views.
 8. Check access and comfort: text contrast against real scene backgrounds, keyboard and button activation paths, input isolation, announcements, the live player's motion setting and flash safety per `references/ui-patterns.md`.
 
 ## What goes wrong

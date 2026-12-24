@@ -1,6 +1,6 @@
 ---
 name: threejs-aaa-graphics-builder
-description: "Improve Three.js scene art, geometry, materials, and lighting; not ability or impact VFX."
+description: "Improve how a Three.js scene looks: basic or flat screenshots, models, materials, lighting, shadows, world detail, surface shaders; not ability or impact VFX."
 ---
 
 # Three.js AAA Graphics Builder

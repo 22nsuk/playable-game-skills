@@ -1,4 +1,4 @@
 interface:
   display_name: "Game Feel"
-  short_description: "Tune control response, timing and readable feedback"
+  short_description: "Add and tune player actions, timing and feedback"
   default_prompt: "Use $game-feel to improve how my game responds to input and verify the difference in play."
