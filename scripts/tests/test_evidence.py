@@ -183,6 +183,35 @@ class EvidenceTests(unittest.TestCase):
                           png_chunk(b"IDAT", pixels[8:]) + PNG_END)
         self.assertEqual([], self.verify([capture])[1])
 
+    def test_every_scanline_requires_a_known_filter(self):
+        capture = self.capture()
+        image = self.project / "artifacts/desktop-active-play.png"
+        # Adam7 splits the 20x20 image into seven smaller ones, given as width and height.
+        for interlace, passes in enumerate((((20, 20),), ((3, 3), (2, 3), (5, 2), (5, 5), (10, 5), (10, 10), (20, 10)))):
+            info = png_chunk(b"IHDR", struct.pack(">IIBBBBB", 20, 20, 8, 2, 0, 0, interlace))
+            rows = [bytearray(1 + 3 * width) for width, height in passes for _ in range(height)]
+            for index in (0, 10, len(rows) - 1):
+                for value in (4, 5, 255):
+                    with self.subTest(interlace=interlace, row=index, filter=value):
+                        rows[index][0] = value
+                        image.write_bytes(PNG_HEADER + info + png_chunk(b"IDAT", zlib.compress(b"".join(rows), level=0))
+                                          + PNG_END)
+                        self.assertEqual(value > 4, bool(self.verify([capture])[1]))
+                rows[index][0] = 0
+
+    def test_scanline_filters_are_checked_beyond_the_first_data_chunk(self):
+        capture = self.capture()
+        image = self.project / "artifacts/desktop-active-play.png"
+        info = png_chunk(b"IHDR", struct.pack(">IIBBBBB", 128, 64, 8, 6, 0, 0, 0))
+        rows = [bytearray(1 + 4 * 128) for _ in range(64)]
+        for value in (4, 5):
+            rows[-1][0] = value
+            pixels = zlib.compress(b"".join(rows), level=0)
+            image.write_bytes(PNG_HEADER + info + png_chunk(b"IDAT", pixels[:20000]) +
+                              png_chunk(b"IDAT", pixels[20000:]) + PNG_END)
+            failures = self.verify([capture])[1]
+            self.assertEqual(value > 4, any("invalid PNG" in failure for failure in failures), failures)
+
     def test_two_names_for_one_image_cannot_cover_two_captures(self):
         captures = [self.capture(), self.capture("mobile")]
         mobile = self.project / "artifacts/mobile-active-play.png"

@@ -22,6 +22,7 @@ import shlex
 import struct
 import sys
 import zlib
+from itertools import accumulate
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -204,8 +205,12 @@ def valid_png(path: Path) -> bool:
             # Adam7 stores each nonempty pass as independently padded, filtered rows.
             passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
                       (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) if interlace else ((0, 0, 1, 1),)
-            remaining = sum((1 + (len(range(x, width, dx)) * bits + 7) // 8) * len(range(y, height, dy))
-                            for x, y, dx, dy in passes if x < width)
+            rows = [(1 + (len(range(x, width, dx)) * bits + 7) // 8, len(range(y, height, dy)))
+                    for x, y, dx, dy in passes if x < width]
+            size = sum(stride * count for stride, count in rows)
+            # Every row starts with its filter type.
+            filters = accumulate((stride for stride, count in rows for _ in range(count)), initial=0)
+            unpacked, next_filter = 0, next(filters)
         elif kind == b"PLTE":
             if palette or inflater or not 0 < length <= 768 or length % 3 or color in (0, 4):
                 return False
@@ -219,14 +224,19 @@ def valid_png(path: Path) -> bool:
                 for start in range(0, length, zlib.DEF_BUF_SIZE):
                     part = data[start:start + zlib.DEF_BUF_SIZE]
                     while part:
-                        remaining -= len(inflater.decompress(part, min(remaining + 1, zlib.DEF_BUF_SIZE)))
-                        if remaining < 0 or inflater.unused_data:
+                        pixels = inflater.decompress(part, min(size - unpacked + 1, zlib.DEF_BUF_SIZE))
+                        if unpacked + len(pixels) > size or inflater.unused_data:
                             return False
+                        while next_filter < unpacked + len(pixels):
+                            if pixels[next_filter - unpacked] > 4:
+                                return False
+                            next_filter = next(filters)
+                        unpacked += len(pixels)
                         part = inflater.unconsumed_tail
             except zlib.error:
                 return False
         elif kind == b"IEND":
-            return not length and offset == len(raw) and inflater is not None and inflater.eof and remaining == 0
+            return not length and offset == len(raw) and inflater is not None and inflater.eof and unpacked == size
         elif not kind[:1].islower():
             return False
         previous = kind

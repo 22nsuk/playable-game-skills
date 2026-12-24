@@ -13,6 +13,7 @@ import re
 import string
 import sys
 from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -52,13 +53,42 @@ SIBLING_PREFIX = re.compile(
     rf"(?=SKILL\.md|(?:{'|'.join(RESOURCE_DIRS)})(?![\w.-]))"
 )
 LITERAL_PREFIX = re.compile(r"(?<![\w./:-])(?:\.\.?/)*(?:" + SIBLING_PREFIX.pattern + r"|(?:references|scripts)/)")
+EXTERNAL_LINK = re.compile(r"[a-z][a-z0-9+.-]+:|//", re.IGNORECASE)
+LINK_LABEL = r"\[((?:\\.|[^\[\]\\])*)\]"
+REFERENCE_LINK = re.compile(rf"{LINK_LABEL}(?:{LINK_LABEL})?(?!\()")
+BLOCK_SCALAR = re.compile(r"[|>][-+]?(?:\s+#.*)?")
+QUOTED_SCALAR = re.compile(r"""("(?:\\.|[^"\\])*"|'(?:''|[^'])*')[ \t]*(?:\#[^\n]*)?(?=\n|\Z)""", re.DOTALL)
+MAPPING_KEY = re.compile(r"""(?:"[^"]*"|'[^']*'|[^\s'"][^:]*):(?:\s|$)""")
+
+
+def _fold(lines: list[str]) -> str:
+    """Join lines as YAML does: a break becomes a space, and blank lines become breaks."""
+    return re.sub(r"\n(\n*)", lambda breaks: breaks[1] or " ", "\n".join(lines))
+
+
+def _indentation(line: str) -> int:
+    return len(line) - len(line.lstrip())
 
 
 def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
-    """Minimal fallback for indented key: value mappings when PyYAML is absent."""
+    """Minimal fallback for indented mappings of strings when PyYAML is absent."""
     result: dict[str, Any] = {}
     parents = [(-1, result)]
-    for raw_line in text.splitlines():
+    lines = text.splitlines()
+    position = 0
+
+    def nested(indent: int) -> Iterator[str]:
+        nonlocal position
+        while position < len(lines):
+            line = lines[position]
+            if line.strip() and _indentation(line) <= indent:
+                return
+            position += 1
+            yield line
+
+    while position < len(lines):
+        raw_line = lines[position]
+        position += 1
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
@@ -67,17 +97,46 @@ def _parse_simple_yaml_mapping(text: str) -> dict[str, Any]:
         key, value = line.split(":", 1)
         key = key.strip()
         value = value.strip()
-        indent = len(raw_line) - len(raw_line.lstrip())
+        indent = _indentation(raw_line)
         while parents[-1][0] >= indent:
             parents.pop()
         mapping = parents[-1][1]
         if not value or value.startswith("#"):
-            child = {}
-            mapping[key] = child
-            parents.append((indent, child))
-            continue
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
+            start = next((index for index in range(position, len(lines))
+                          if lines[index].strip() and not lines[index].lstrip().startswith("#")), None)
+            following = "" if start is None or _indentation(lines[start]) <= indent else lines[start].strip()
+            if not following or following.startswith("- ") or MAPPING_KEY.match(re.split(r"\s#", following)[0]):
+                child = {}
+                mapping[key] = child
+                parents.append((indent, child))
+                continue
+            value = following
+            position = start + 1
+        if BLOCK_SCALAR.fullmatch(value):
+            block = list(nested(indent))
+            margin = _indentation(next((line for line in block if line.strip()), ""))
+            if any(line.strip() and _indentation(line) < margin for line in block):
+                raise ValueError(f"Unsupported YAML indentation below {raw_line!r}")
+            block = [line[margin:].rstrip() for line in block]
+            value = (_fold(block) if value[0] == ">" else "\n".join(block)).strip()
+        elif value[0] in ("'", '"'):
+            rest = "\n".join([value, *lines[position:]])
+            quoted = QUOTED_SCALAR.match(rest)
+            if not quoted:
+                raise ValueError(f"Unterminated YAML string: {raw_line!r}")
+            position += rest.count("\n", 0, quoted.end())
+            value = _fold([line.strip() for line in quoted[1][1:-1].split("\n")])
+        else:
+            parts: list[str] = []
+            for part in chain([value], nested(indent)):
+                part = part.strip()
+                content = re.split(r"(?:^|\s)#", part, maxsplit=1)[0].rstrip()
+                if value[0] in "|>" or (value[0] not in "[{" and re.search(r":(?:\s|$)", content)):
+                    raise ValueError(f"Unsupported YAML value, quote it: {part!r}")
+                parts.append(content)
+                if content != part:
+                    break
+            value = _fold(parts).strip()
         mapping[key] = value
     return result
 
@@ -154,7 +213,7 @@ def project_names(skills_root: Path) -> set[str]:
     return names
 
 
-def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
+def link_destinations(markdown: str) -> Iterator[tuple[re.Match[str], int, int]]:
     """Locate destination spans in inline links and reference definitions."""
     end = 0
     for opener in LINK_START.finditer(markdown):
@@ -185,7 +244,33 @@ def link_destinations(markdown: str) -> Iterator[tuple[int, int]]:
             while end > start and markdown[end - 1] in " \t":
                 end -= 1
         if end > start:
-            yield start, end
+            yield opener, start, end
+
+
+def hide_external_labels(markdown: str, links: list[tuple[re.Match[str], int, int]]) -> str:
+    """Blank the text of links that leave the pack. It can look like a local path."""
+    labels: list[tuple[int, int]] = []
+    names: set[str] = set()
+    for opener, start, end in links:
+        if not EXTERNAL_LINK.match(markdown, start, end):
+            continue
+        if opener["definition"]:
+            names.add(" ".join(re.search(LINK_LABEL, opener[0])[1].split()).casefold())
+            continue
+        depth = 0
+        for index in range(opener.start(), -1, -1):
+            if markdown[index] in "[]" and markdown[index - 1:index] != "\\":
+                depth += 1 if markdown[index] == "]" else -1
+                if not depth:
+                    labels.append((index, opener.start()))
+                    break
+    for reference in REFERENCE_LINK.finditer(markdown):
+        if " ".join((reference[2] or reference[1]).split()).casefold() in names:
+            labels.append(reference.span(1))
+    characters = list(markdown)
+    for start, end in labels:
+        characters[start:end] = re.sub(r"[^\n]", " ", markdown[start:end])
+    return "".join(characters)
 
 
 def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
@@ -197,13 +282,15 @@ def sibling_paths(markdown: str) -> Iterator[tuple[str | None, str, str]]:
 
 def referenced_paths(markdown: str) -> Iterator[str]:
     """Parse each destination once, keeping URL decoding out of literal paths."""
+    links = list(link_destinations(markdown))
+    prose = hide_external_labels(markdown, links)
     cursor = 0
-    for start, end in link_destinations(markdown):
-        yield from literal_paths(markdown[cursor:start])
+    for _, start, end in links:
+        yield from literal_paths(prose[cursor:start])
         cursor = end
         destination = MARKDOWN_ESCAPE.sub(r"\1", markdown[start:end])
         yield unquote(re.split(r"[?#]", destination, maxsplit=1)[0])
-    yield from literal_paths(markdown[cursor:])
+    yield from literal_paths(prose[cursor:])
 
 
 def literal_paths(markdown: str) -> Iterator[str]:

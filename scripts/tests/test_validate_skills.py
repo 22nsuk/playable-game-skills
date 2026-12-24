@@ -1,5 +1,6 @@
 """Run the standalone skill validator without optional YAML packages."""
 
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,9 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "validate_skills.py"
+SPEC = importlib.util.spec_from_file_location("validate_skills", SCRIPT)
+validator = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(validator)
 
 
 class StandaloneValidatorTests(unittest.TestCase):
@@ -65,3 +69,61 @@ class StandaloneValidatorTests(unittest.TestCase):
                 target.parent.mkdir(exist_ok=True)
                 target.touch()
                 self.validate(f"`{literal}`", success=True)
+
+    def test_multi_line_metadata_is_read_without_pyyaml(self):
+        first_keys = self.metadata.read_text(encoding="utf-8").partition("  default_prompt:")[0]
+        prompt = "Use $router: pick a game\nand play it."
+        folded = prompt.replace("\n", " ")
+        for value, expected in (
+            (">-\n    Use $router: pick a game\n    and play it.", folded),
+            ("> # folded\n    Use $router: pick a game\n    and play it.", folded),
+            ("|\n    Use $router: pick a game\n    and play it.", prompt),
+            ("|-\n    Use $router: pick a game\n\n    # and play it.", "Use $router: pick a game\n\n# and play it."),
+            ('"Use $router: pick a game\n    and play it."', folded),
+            ("'Use $router: pick a game\n\n    and play it.' # note", prompt),
+            ('"Use $router: pick a game\n  and play it."', folded),
+            ("Use $router\n    and play https://example.test", "Use $router and play https://example.test"),
+            ("Use $router # note: a comment", "Use $router"),
+            ("\n    Use $router\n    and play it. # note: a comment", "Use $router and play it."),
+            ("\n    Use $router # note: a comment", "Use $router"),
+            ("\n    'Use $router: pick a game'", "Use $router: pick a game"),
+        ):
+            with self.subTest(value=value):
+                content = f"{first_keys}  default_prompt: {value}\n  extra: kept\n"
+                interface = validator._parse_simple_yaml_mapping(content)["interface"]
+                self.assertEqual(expected, interface["default_prompt"].strip())
+                self.assertEqual("kept", interface["extra"])
+                self.metadata.write_text(content, encoding="utf-8")
+                self.validate("", success=True)
+
+    def test_multi_line_metadata_still_has_to_be_valid(self):
+        first_keys = self.metadata.read_text(encoding="utf-8").partition("  default_prompt:")[0]
+        for value, message in ((">-", "missing non-empty interface.default_prompt"),
+                               (">-\n    [TODO: write\n    a prompt]", "TODO"),
+                               ('"Use $router', "Unterminated"),
+                               ("Use $router\n    then: play it.", "Unsupported"),
+                               ("Use $router: play it.", "Unsupported"),
+                               (">-\n      Use $router\n    and play it.", "indentation")):
+            with self.subTest(value=value):
+                self.metadata.write_text(f"{first_keys}  default_prompt: {value}\n", encoding="utf-8")
+                self.assertIn(message, self.validate(""))
+
+    def test_labels_of_external_links_are_not_local_paths(self):
+        url = "https://github.com/example/game/blob/main/scripts/start.py"
+        for link in (f"[scripts/start.py]({url})", f"[`scripts/start.py`](<{url}>)",
+                     f"[references/start.md]({url} 'Source')", f"[run [scripts/start.py]](//example.test/start)",
+                     f"[scripts/start.py][source]\n\n[Source]: {url}", f"[scripts/start.py][]\n\n[scripts/start.py]: {url}",
+                     f"[scripts/start.py]\n\n[scripts/start.py]: {url}"):
+            with self.subTest(link=link):
+                self.validate(link, success=True)
+
+    def test_local_paths_beside_external_links_are_still_checked(self):
+        (self.skill / "references").mkdir()
+        (self.skill / "references/guide.md").touch()
+        for link in ("[source](https://example.test/scripts/other.py) and `scripts/start.py`",
+                     "`scripts/start.py` or [scripts/other.py](https://example.test/other.py)",
+                     "[start](scripts/start.py)", "[scripts/start.py](references/guide.md)",
+                     "[scripts/start.py](references/guide.md)\n\n[scripts/start.py]: https://example.test",
+                     "[scripts/start.py][guide]\n\n[guide]: references/guide.md"):
+            with self.subTest(link=link):
+                self.assertIn("scripts/start.py", self.validate(link))
