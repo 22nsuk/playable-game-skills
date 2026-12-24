@@ -31,6 +31,7 @@ This skill coordinates. The specialists hold the checks. Load each from beside t
 
 - **Put the skill names in the plan.** Long sessions drop skill text, including this one. At the start, enter the remaining phases in the host's plan or todo list and name the skill in each item, such as "Tune difficulty (load `game-design`)" and "Finish and hand over (load `game-director`)". Without such a list, keep the same lines in the working notes. When an item starts and its skill is no longer in view, load it again. After a compaction or handover also reload this skill. A summary keeps decisions but drops instructions.
 - Name the skills in each delegated brief. A worker's loaded skill does not reach the lead, who still judges the result.
+- Set a stopping point in each brief. Have the requested result handed over once its checks pass, and make optional extras a separate task so that integration and review do not wait.
 - Apply each workflow once. Keep one plan, one working game and one verification pass. A host's image, audio or browser skill explains its tool and does not replace the row. If a skill is missing, use the project's tools and report the gap.
 
 ## Play, improve and replay
