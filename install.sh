@@ -246,12 +246,105 @@ clear_marker() {
   fi
 }
 
-# Succeeds only when the folder is back at its path.
+# True when the first file holds the start, or all, of the second one.
+part() {
+  [[ ! -s "$1" ]] || head -c "$(($(wc -c < "$1")))" "$2" | cmp -s "$1" -
+}
+
+# A killed copy can cut a file short. Any other difference is an edit.
+not_cut() {
+  part "$1" "$2" || ! part "$2" "$1"
+}
+
+# Succeeds when the second folder has every entry of the first, and every file
+# passes the test. What cannot be read counts as present. Further arguments
+# select entries with find.
+has_all() {
+  local test="$1" a="$2" b="$3" from to
+  shift 3
+  [[ -d "$a" && ! -L "$a" && -d "$b" && ! -L "$b" ]] || return 1
+  find "$a" "$@" -print0 2>/dev/null | while IFS= read -r -d '' from; do
+    to="$b${from#"$a"}"
+    if [[ -L "$from" ]]; then
+      [[ -L "$to" && "$(readlink "$from")" == "$(readlink "$to")" ]]
+    elif [[ -d "$from" ]]; then
+      [[ -d "$to" && ! -L "$to" ]]
+    elif [[ -f "$from" ]]; then
+      [[ -f "$to" && ! -L "$to" ]] && "$test" "$from" "$to"
+    else
+      [[ -e "$to" && ! -d "$to" && ! -f "$to" ]]
+    fi || exit 1
+  done
+  return "${PIPESTATUS[1]}"
+}
+
+# The name of the staged copy tells which folder was moving: "skill" while the
+# old one leaves or returns, "new" once only the new one can arrive.
+staged_copy() {
+  local manifest="$1" entry="$2" staged
+  for staged in "${manifest%/*}"/.install.*/new "${manifest%/*}"/.install.*/skill; do
+    if has_id "$staged" "${entry##*.}"; then
+      printf '%s\n' "$staged"
+      return
+    fi
+  done
+}
+
+# Where mv has to copy, a kill or an error leaves a folder at both paths. The
+# source is deleted last, so one of them is whole. Print the path of the other.
+unfinished() {
+  local manifest="$1" entry="$2" staged
+  local dest="${manifest%/*}/${entry%.*}" previous="$manifest.previous.$entry"
+  local pending="$manifest.pending.$entry"
+  exists "$dest" || return 0
+  staged="$(staged_copy "$manifest" "$entry")"
+  if has_id "$dest" "${entry##*.}"; then
+    [[ -z "$staged" ]] || has_all not_cut "$staged" "$dest" || printf '%s\n' "$dest"
+  elif [[ "$staged" == */new ]]; then
+    if has_marker "$dest" "$pending"; then
+      printf '%s\n' "$dest"
+    elif ! has_all not_cut "$staged" "$dest" ! -name "${manifest##*/}*"; then
+      if has_all part "$dest" "$staged"; then
+        printf '%s\n' "$dest"
+      else
+        echo "An interrupted run may have left this folder incomplete. Check it: $dest" >&2
+      fi
+    fi
+  elif has_all not_cut "$previous" "$dest"; then
+    # Without a pending change, only an exact part proves to be no backup.
+    if exists "$pending" || has_all part "$previous" "$dest"; then
+      printf '%s\n' "$previous"
+    fi
+  elif exists "$previous"; then
+    if has_all part "$dest" "$previous"; then
+      printf '%s\n' "$dest"
+    elif exists "$pending"; then
+      echo "An interrupted run may have left this folder incomplete. Check it: $dest" >&2
+    fi
+  fi
+}
+
+# Does nothing while something is at the path.
 restore_previous() {
-  local manifest="$1" entry="$2"
+  local manifest="$1" entry="$2" staged
   local previous="$manifest.previous.$entry" dest="${manifest%/*}/${entry%.*}"
-  exists "$previous" && ! exists "$dest" && mv "$previous" "$dest" || return 1
-  echo "Restored previous skill: $dest" >&2
+  if exists "$previous" && ! exists "$dest"; then
+    staged="$(staged_copy "$manifest" "$entry")"
+    [[ "$staged" != */new ]] || mv "$staged" "${staged%/*}/skill" || return 1
+    mv "$previous" "$dest" || return 1
+    echo "Restored previous skill: $dest" >&2
+  fi
+}
+
+recover() {
+  local manifest="$1" entry="$2" path aside
+  path="$(unfinished "$manifest" "$entry")"
+  if [[ -n "$path" ]]; then
+    aside="$(mktemp -d "${manifest%/*}/.install.XXXXXXXX")" || return 1
+    mv "$path" "$aside/unfinished" || return 1
+    echo "Moved an unfinished copy of ${manifest%/*}/${entry%.*} to: $aside/unfinished" >&2
+  fi
+  restore_previous "$manifest" "$entry"
 }
 
 report_previous() {
@@ -267,7 +360,7 @@ finish_change() {
   local entry="${pending#"$manifest.pending."}"
   local cleanup="$manifest.cleanup.$entry" previous="$manifest.previous.$entry"
   if [[ "$phase" == pending ]]; then
-    restore_previous "$manifest" "$entry" || true
+    recover "$manifest" "$entry"
   fi
   if [[ "$phase" == pending || "$phase" == install ]]; then
     # Where mv has to copy, an interrupted original can be at both paths. Its
@@ -313,18 +406,21 @@ leave() {
   local dest="${manifest%/*}/${entry%.*}"
   set +e
   trap '' HUP INT PIPE TERM
-  if [[ -n "$entry" ]] && exists "$manifest.previous.$entry"; then
+  if [[ -n "$entry" ]]; then
     if [[ -d "$manifest.pending.$entry" ]]; then
+      # If a move fails, the next run needs the staging directory to judge it.
+      recover "$manifest" "$entry" || stage=""
       # Only this run can know that nobody has edited the new copy yet.
-      if has_id "$dest" "${entry##*.}"; then
-        mv "$dest" "$stage/unconfirmed"
+      if [[ -n "$stage" ]] && exists "$manifest.previous.$entry" && has_id "$dest" "${entry##*.}"; then
+        mv "$dest" "$stage/new" && restore_previous "$manifest" "$entry" || stage=""
       fi
-      restore_previous "$manifest" "$entry"
     fi
     report_previous "$manifest" "$entry"
   fi
-  prepare_stage_dirs "$stage"
-  rm -rf "$stage"
+  if [[ -n "$stage" ]]; then
+    prepare_stage_dirs "$stage"
+    rm -rf "$stage"
+  fi
 }
 
 install_skills() (
@@ -387,7 +483,8 @@ install_skills() (
     pending="$manifest.pending.$entry"
     dest="$target/${entry%.*}"
     if [[ "$phase" == previous ]]; then
-      if ! exists "$manifest.cleanup.$entry" && restore_previous "$manifest" "$entry"; then
+      if ! exists "$manifest.cleanup.$entry"; then
+        recover "$manifest" "$entry"
         clear_marker "$dest" "$pending"
       fi
       report_previous "$manifest" "$entry"
@@ -445,7 +542,8 @@ install_skills() (
     if [[ "$force" == "true" ]] && exists "$dest"; then
       mv "$dest" "$manifest.previous.$change"
     fi
-    mv "$stage/skill" "$dest"
+    mv "$stage/skill" "$stage/new"
+    mv "$stage/new" "$dest"
     finish_change "$stage" "$manifest" "$pending" "$dest" install
     record_id "$stage" "$manifest" "$name" "${change##*.}"
     echo "Installed $name -> $dest"

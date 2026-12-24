@@ -96,6 +96,23 @@ class StandaloneValidatorTests(unittest.TestCase):
                 self.metadata.write_text(content, encoding="utf-8")
                 self.validate("", success=True)
 
+    def test_ordinary_yaml_around_the_interface_is_accepted(self):
+        metadata = self.metadata.read_text(encoding="utf-8")
+        for content in (f"---\n{metadata}", f"# Codex\n--- # settings\n{metadata}", f"\ufeff---\n{metadata}... # done\n# end\n",
+                        f"policy:\n  products:\n    - codex\n\n# Codex\n    -\n      chat\n{metadata}",
+                        f"products:\n- codex\n{metadata}",
+                        f"dependencies:\n  tools:\n    - type: mcp\n      value: 'docs:\n        all'\n    - \"a: b\"\n{metadata}"):
+            with self.subTest(content=content):
+                self.metadata.write_text(content, encoding="utf-8")
+                self.validate("", success=True)
+        for content in (metadata.replace("  short", "---\n  short"), f"---\n---\n{metadata}", f"{metadata}...\nmore: text\n",
+                        f"{metadata}---\n", metadata.replace("  short", "- codex\n  short"),
+                        metadata.replace("  short", "  - codex\n  short"), f"products:\n  - \"codex\n{metadata}",
+                        f"tools:\n  - type: mcp\n    value: 'docs\n{metadata}"):
+            with self.subTest(content=content):
+                self.metadata.write_text(content, encoding="utf-8")
+                self.assertIn("Invalid YAML", self.validate(""))
+
     def test_multi_line_metadata_still_has_to_be_valid(self):
         first_keys = self.metadata.read_text(encoding="utf-8").partition("  default_prompt:")[0]
         for value, message in ((">-", "missing non-empty interface.default_prompt"),
