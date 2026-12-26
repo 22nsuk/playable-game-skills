@@ -11,8 +11,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5188,
     strictPort: true,
-    // Each test run copies the project into artifacts. A server in the copy must not react to later edits.
-    watch: project ? null : { ignored: ['**/artifacts/**'] },
+    // Each test run makes a copy of the project. A server in that copy must not react to later edits.
+    watch: project ? null : { ignored: ['**/.test-copy-*/**'] },
   },
   preview: {
     host: '127.0.0.1',

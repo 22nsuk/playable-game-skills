@@ -3,10 +3,12 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -337,6 +339,28 @@ class RelayTests(EvaluatorCase):
         subprocess.run([self.npm, "run", "build"], cwd=self.game, check=True, timeout=90)
         return self.game / "dist"
 
+    def write(self, path, text):
+        file = self.game / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    def read(self, path):
+        return (self.game / path).read_text(encoding="utf-8")
+
+    def run_npm(self, *command, code=0, when_copied=None, then=None):
+        """Run npm. Call `then` as soon as the copy under test holds the file `when_copied`."""
+        with subprocess.Popen([self.npm, *command], cwd=self.game, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as run:
+            while when_copied and not any(self.game.glob(f".test-copy-*/{when_copied}")):
+                if run.poll() is not None:
+                    self.fail(f"{when_copied} was never copied\n{run.stdout.read()}")
+                time.sleep(0.002)
+            if then:
+                then()
+            output, _ = run.communicate(timeout=240)
+        self.assertEqual(run.returncode, code, output)
+        return output
+
     def reject(self, *cases):
         for name, path, before, after, message in cases:
             with self.subTest(name=name):
@@ -366,23 +390,10 @@ class RelayTests(EvaluatorCase):
 
     def test_fixed_copy(self):
         """Edit the project between the desktop and mobile tests of one run."""
-        def write(path, text):
-            file = self.game / path
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(text, encoding="utf-8")
-
-        def read(path):
-            return (self.game / path).read_text(encoding="utf-8")
-
-        def npm(*command, code=0):
-            run = subprocess.run([self.npm, *command], cwd=self.game, capture_output=True,
-                                 encoding="utf-8", errors="replace", timeout=240)
-            self.assertEqual(run.returncode, code, run.stdout + run.stderr)
-            return run.stdout + run.stderr
-
+        write, read, npm = self.write, self.read, self.run_npm
         kept = [".test-copy", ".test-copy-mine"]
         for name in kept:
-            write(f"artifacts/{name}/mine.txt", "mine")
+            write(f"{name}/mine.txt", "mine")
         write("dist/older.txt", "older")
         write(".env.development", "VITE_WORD=development\n")
         write(".env.production", "VITE_WORD=production\n")
@@ -462,8 +473,67 @@ class RelayTests(EvaluatorCase):
             self.assertIn("would delete the project", npm("test", "--", "--list", f"--output={folder}", code=1))
         self.assertIn("npm test --", npm("exec", "--", "playwright", "test", "--list", code=1))
         self.assertIn("Name the test files instead", npm("test", "--", "--only-changed", code=1))
-        self.assertEqual(sorted(path.name for path in (self.game / "artifacts").iterdir()), kept)
-        self.assertTrue(all((self.game / f"artifacts/{name}/mine.txt").is_file() for name in kept))
+        self.assertEqual(sorted(path.name for path in self.game.glob(".test-copy*")), kept)
+        self.assertTrue(all((self.game / f"{name}/mine.txt").is_file() for name in kept))
+
+    def test_copy_results(self):
+        """Keep what changed in the project during a run. Write results where the settings say."""
+        self.write("tests/light.spec.ts", """
+            import { writeFileSync } from 'node:fs';
+            import { test } from '@playwright/test';
+            test('writes a file', () => writeFileSync('tests/shared.txt', 'from the run'));
+        """)
+        light = ("test", "--", "tests/light.spec.ts", "--project=desktop-chrome")
+        apart = "test-results/not-copied-back"
+
+        with self.subTest("edit while other files are still being copied"):
+            self.write("tests/shared.txt", "before")
+            for number in range(3000):
+                self.write(f"zz/{number}.txt", "")
+            self.run_npm(*light, when_copied="tests/shared.txt", then=lambda: self.write("tests/shared.txt", "mine"))
+            self.assertEqual(self.read("tests/shared.txt"), "mine")
+            self.assertEqual(self.read(f"{apart}/tests/shared.txt"), "from the run")
+        shutil.rmtree(self.game / "zz")
+
+        with self.subTest("another build during a release check"):
+            self.write("dist/index.html", "older build")
+            self.run_npm("run", "verify:release", when_copied="dist/index.html",
+                         then=lambda: self.write("dist/index.html", "newer build"))
+            self.assertEqual([path.name for path in (self.game / "dist").iterdir()], ["index.html"])
+            self.assertEqual(self.read("dist/index.html"), "newer build")
+            self.assertTrue((self.game / f"{apart}/dist/assets").is_dir())
+
+        with self.subTest("a build that fails halfway"):
+            config = self.read("vite.config.ts")
+            # Vite has already copied public/ when this plugin stops the build.
+            self.write("vite.config.ts", config.replace("defineConfig({", "defineConfig({\n  plugins: [{ name: 'stop',"
+                                                        " generateBundle() { this.error('stopped halfway'); } }],", 1))
+            self.write("public/level.json", "unfinished")
+            self.assertIn("stopped halfway", self.run_npm("run", "verify:release", code=1))
+            self.assertEqual([path.name for path in (self.game / "dist").iterdir()], ["index.html"])
+            shutil.rmtree(self.game / "public")
+
+        with self.subTest("a build in another folder"):
+            self.write("vite.config.ts", config.replace("  build: {", "  build: {\n    outDir: 'build',", 1))
+            self.assertIn("was not copied", self.run_npm("run", "verify:release"))
+            self.assertEqual(self.read("dist/index.html"), "newer build")
+            self.write("vite.config.ts", config)
+
+        with self.subTest("results in artifacts"):
+            self.run_npm(*light, "--output=artifacts")
+            self.assertTrue((self.game / "artifacts/.last-run.json").is_file())
+
+        with self.subTest("output folder from the settings"):
+            config = re.sub(r"  outputDir: .*\n", "", self.read("playwright.config.ts"))
+            self.write("playwright.config.ts",
+                       config.replace("testDir: './tests',", "testDir: './tests',\n  outputDir: './dist/evidence',"))
+            shutil.rmtree(self.game / "test-results", ignore_errors=True)
+            self.run_npm(*light)
+            self.assertTrue((self.game / "dist/evidence/.last-run.json").is_file())
+            self.assertEqual(self.read("dist/index.html"), "newer build")
+            self.assertFalse((self.game / "test-results").exists())
+
+        self.assertEqual(list(self.game.glob(".test-copy*")), [])
 
     def test_score_painting(self):
         release = self.build()

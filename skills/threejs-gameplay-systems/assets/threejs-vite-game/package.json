@@ -11,7 +11,7 @@
     "test:rules": "playwright test --config playwright.rules.config.ts",
     "record:replay": "npm run test:rules -- --grep recording --update-snapshots=all",
     "verify:visual": "node scripts/run-tests.mjs tests/visual.spec.ts tests/input-hud.spec.ts tests/game.spec.ts",
-    "verify:release": "node scripts/run-tests.mjs --config playwright.release.config.ts",
+    "verify:release": "node scripts/run-tests.mjs --build --config playwright.release.config.ts",
     "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs"
   },
   "dependencies": {

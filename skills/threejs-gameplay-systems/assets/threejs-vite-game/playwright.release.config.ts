@@ -9,11 +9,8 @@ export default defineConfig({
   testMatch: '**/release.mjs',
   use: { ...development.use, baseURL },
   webServer: {
-    command: 'npm run build && npm run preview',
+    command: 'npm run preview',
     url: baseURL,
     reuseExistingServer: false,
-    // Type errors are printed there.
-    stdout: 'pipe',
-    timeout: 180_000,
   },
 });
