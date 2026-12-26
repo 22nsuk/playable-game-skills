@@ -493,7 +493,7 @@ npm run verify:visual
 npm run verify:release
 ```
 
-`test:rules` needs no browser. `verify:visual` exercises the development server on port 5188. `verify:release` builds the game, starts a fresh Vite preview on port 4188 and checks rendering and player input in desktop and mobile Chromium. It fails if the preview port is occupied. Inspect the per-project `canvas.json`, `canvas.png` and `after-pickup.png` in `test-results/` before the next Playwright run. Adapt the sample pickup check to the game's objective. Server-backed games also need their production runtime and API checks.
+`test:rules` needs no browser. `verify:visual` copies the project when it starts and tests that copy on port 5189, so you can keep editing during a run. The development server on port 5188 can stay open. `verify:release` builds the game, starts a fresh Vite preview on port 4188 and checks rendering and player input in desktop and mobile Chromium. It fails if the preview port is occupied. Inspect the per-project `canvas.json`, `canvas.png` and `after-pickup.png` in `test-results/` before the next Playwright run. Adapt the sample pickup check to the game's objective. Server-backed games also need their production runtime and API checks.
 
 The [manifest reference](skills/threejs-game-director/references/evidence-manifest.md) documents capture paths and the state-hook contract. The [workflow evaluation scenarios](skills/threejs-game-director/references/workflow-evaluations.md) compare observable behavior with fixed prompts, seeds, environments, and model settings. Helper tests use mocked provider responses without spending credits; passing them is not a claim of improved visual quality.
 

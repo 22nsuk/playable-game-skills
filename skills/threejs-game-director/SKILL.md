@@ -5,7 +5,14 @@ description: "Build, upgrade, polish or ship a whole Three.js browser game, incl
 
 # Three.js Game Director
 
-Use this entry point for whole Three.js browser games and broad upgrades. Load `game-director` once for scope, authority, the loading table, work order and the play, improve and replay loop. If it is active, keep its plan and continue here for browser work. If it is unavailable, keep the user's decisions, play the current build or first slice, change one observed problem at a time, replay the original path and a variation, keep a checkpoint and verify the integrated result.
+Use this entry point for whole Three.js browser games and broad upgrades. **Load `game-director` now, before planning or editing.** This skill does not replace it. It holds scope, authority, the loading table, work order and the play, improve and replay loop. If it is already in view, keep its plan and continue here for browser work. If it is unavailable, keep the user's decisions, play the current build or first slice, change one observed problem at a time, replay the original path and a variation, keep a checkpoint and verify the integrated result.
+
+These rules hold even while `game-director` is out of view:
+
+- Name the skill to load in each item of the host's plan. Load it when the item starts. After a compaction or handover, load both directors and the skill of the current item again.
+- Load `game-design` before changing rules or difficulty, `game-feel` before building on a timed action, and `game-qa` before the first measurement, reviewer brief or report.
+- Run automated play tests against a fixed build or copy, so that edits can continue during the run.
+- Before the handoff, name agreed items not done, review findings left open and targets missed.
 
 ## Scope and quality
 

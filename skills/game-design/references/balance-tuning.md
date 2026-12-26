@@ -5,6 +5,7 @@ Use this when a change affects how hard, long or generous the game is, or whethe
 ## Set the target before measuring
 
 - Translate the user's words into a range. "About the same" becomes a small allowed change. "A little harder" becomes a drop with a lower and an upper limit. State which players and which part of the game must stay as they are.
+- When the request is about how often something happens, such as more ambushes or fewer blocked moves, set a range for that frequency. If the game has a difficulty to protect, set a range for it too. Check early and late content, because a rate that suits the start can dominate the end. Also check the choices that depend on it.
 - Name whose difficulty it is. Content behind a gate, such as an unlocked mode, a post-game chapter or an expert deck, is played by people who passed the gate. Set its target for a bot or player profile that clears the gate in the version players have. An average newcomer profile does not describe them.
 - Use the user's own results when they exist, or ask for them. They show which profile is closest to the real audience.
 - Measure what players notice, such as completion or win rate, attempts, time, remaining resources or hints used. Add a spread check when characters, decks, factions or routes should stay comparable.
@@ -68,4 +69,4 @@ Exit 0 means every row passed, 1 means a row failed or stayed undecided and 2 me
 - When players say the game became too easy and the bot disagrees, treat the player's report as the finding. Recheck what the bot does that people do not, such as perfect timing or ignoring an escape.
 - Look for a dominant option by comparing choices under the same conditions. Similar averages can hide one that wins everywhere or never helps.
 
-Report the old and new values side by side with the target, sample, seeds, control results and uncertainty. Say that a bot produced them. List the player groups and modes that remain unmeasured.
+Report the old and new values side by side with the target, sample, seeds, control results and uncertainty. Say that a bot produced them. Show the rate for each level, chapter or opponent beside any average, because an average hides a spike. If you left out a cue, hint or option because it would change the difficulty, say whether that was measured or assumed. List the player groups and modes that remain unmeasured.
