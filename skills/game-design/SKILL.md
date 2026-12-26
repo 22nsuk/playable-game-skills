@@ -12,7 +12,7 @@ Turn the player experience into decisions, consequences and a way to check them.
 - For design only, return the requested plan or critique. Write a document if requested. Stop before implementation, scaffolding, asset jobs or playtesting. A design can be made without choosing an engine.
 - During an authorized build, give the implementation owner the rules, observable feedback and acceptance criteria below. Continue the build under the existing project workflow. Leave input APIs, simulation, rendering and evidence collection to that workflow.
 - Reuse the current brief, rules and adopted decisions. Preserve the latest applicable constraints, numbers, negations and explicit non-goals. Label new proposals and keep deferred decisions open. Ask only about material conflicts or unresolved choices that block dependent work.
-- For a critique or one changed mechanic, isolate the affected choice, explain the consequence, propose the smallest useful change and say how to test it. Preserve unrelated systems. For a port, preserve the source loop and flag any input or presentation adaptations.
+- For a critique or one changed mechanic, isolate the affected choice, explain the consequence, propose the smallest useful change and say how to test it. Preserve unrelated systems. Before proposing a new or optional rule, name what players already rely on that it would change, such as how pieces move, what they can predict or when a turn ends. Include what AI opponents would have to learn. Lead with a version that leaves those alone, and mark any that does not. For a port, preserve the source loop and flag any input or presentation adaptations.
 
 ## Design first
 
@@ -37,7 +37,8 @@ Design feedback around the primary verb. Give immediate acknowledgement, make an
 
 ## Tune, teach and tell
 
-- **Difficulty and balance.** Read [balance tuning](references/balance-tuning.md) before changing win rates, stats, costs, AI strength or progression. Turn the request into a target first. Prove that the bot or simulation can see the change, compare with the version players have now and keep the target fixed when a result misses it. Aim content behind a gate at the players who passed the gate. A bot can rank versions. Players decide whether the challenge is right.
+- **Difficulty and balance.** Read [balance tuning](references/balance-tuning.md) before changing win rates, stats, costs, AI strength, progression or how often something happens. Turn the request into a target first. Prove that the bot or simulation can see the change, compare with the version players have now and keep the target fixed when a result misses it. Aim content behind a gate at the players who passed the gate. A bot can rank versions. Players decide whether the challenge is right.
+- **Scores, records and endless modes.** Look for a cheap way to keep scoring. Repeat the safest action, stay in the most favorable place and fail on purpose to reset the difficulty. If the score climbs without the intended skill, treat it as a rule defect. Propose the fix, and make it when changes are in scope.
 - **Tutorials and story.** Read [tutorials and story](references/tutorials-and-story.md) when players must learn an action, when scenes, dialogue or characters will grow over time, or when players hear the same hints, barks or quest text again. Advance lessons on demonstrated actions. Keep story content separate from code and give missing content a presentable fallback.
 - **Screens before every round.** When players pass a loadout, line-up, difficulty or briefing screen each time, remember the last choice and offer a direct start. Keep the full choice one step away.
 

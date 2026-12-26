@@ -14,7 +14,7 @@ Copy the packaged **real-time arena** template when useful, then adapt both obse
 
 ```bash
 cp tests/bot-playtest.template.ts tests/bot-playtest.spec.ts
-npx playwright test tests/bot-playtest.spec.ts
+npm test -- tests/bot-playtest.spec.ts
 ```
 
 Declare expected inputs, outcomes, and acceptance thresholds before running. Adapt `INPUT_SCRIPT` to controls and level layout: runners switch lanes, arena games sweep the play space, tower defense bots build and start waves, tile puzzles select and place legal tiles then attempt illegal placements. Game-specific hooks may set up later states, but separately exercise actual player controls; do not use hooks to fabricate progress. Use bounded waits for observable resolution/feedback instead of assuming a fixed sleep proves a turn completed.

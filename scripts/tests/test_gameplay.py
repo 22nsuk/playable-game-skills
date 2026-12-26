@@ -3,10 +3,12 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -337,6 +339,39 @@ class RelayTests(EvaluatorCase):
         subprocess.run([self.npm, "run", "build"], cwd=self.game, check=True, timeout=90)
         return self.game / "dist"
 
+    def write(self, path, text):
+        file = self.game / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    def read(self, path):
+        return (self.game / path).read_text(encoding="utf-8")
+
+    def run_npm(self, *command, code=0, when_copied=None, then=None):
+        """Run npm. Call `then` as soon as the copy under test holds the file `when_copied`."""
+        copied = f".test-runs/*/*/{when_copied}"
+        earlier = set(self.game.glob(copied))
+        with subprocess.Popen([self.npm, *command], cwd=self.game, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as run:
+            while when_copied and not set(self.game.glob(copied)) - earlier:
+                if run.poll() is not None:
+                    self.fail(f"{when_copied} was never copied\n{run.stdout.read()}")
+                time.sleep(0.002)
+            if then:
+                then()
+            output, _ = run.communicate(timeout=240)
+        self.assertEqual(run.returncode, code, output)
+        return output
+
+    def project_files(self):
+        """Everything in the project except installed packages and the folders of the runs."""
+        return {path.relative_to(self.game).as_posix(): path.read_bytes() for top in self.game.iterdir()
+                if top.name not in ("node_modules", ".test-runs")
+                for path in ([top] if top.is_file() else top.rglob("*")) if path.is_file()}
+
+    def last_run(self):
+        return max(self.game.glob(".test-runs/*/*"), key=lambda folder: folder.parent.name)
+
     def reject(self, *cases):
         for name, path, before, after, message in cases:
             with self.subTest(name=name):
@@ -362,9 +397,176 @@ class RelayTests(EvaluatorCase):
                      "Relay tuning panel exposed"))
 
     def test_starter_specs(self):
-        # CI makes Playwright start this game's server instead of reusing one on the same port.
-        subprocess.run([self.npm, "run", "verify:visual"], cwd=self.game, check=True, timeout=420,
-                       env={**os.environ, "CI": "1"})
+        subprocess.run([self.npm, "run", "verify:visual"], cwd=self.game, check=True, timeout=420)
+
+    def test_fixed_copy(self):
+        """Edit the project between the desktop and mobile tests of one run."""
+        write, read, npm = self.write, self.read, self.run_npm
+        write("dist/older.txt", "older")
+        write("test-results/older.txt", "older")
+        write(".env.development", "VITE_WORD=development\n")
+        write(".env.production", "VITE_WORD=production\n")
+        main = read("src/main.ts")
+        write("src/main.ts", main + "\ndocument.body.dataset.word = import.meta.env.VITE_WORD;\n")
+        project = self.project_files()
+        npm("run", "verify:release")
+        self.assertEqual(self.project_files(), project)
+        self.assertEqual(len(list(self.last_run().glob("test-results/*/canvas.json"))), 2)
+        bundle = "".join(path.read_text(encoding="utf-8") for path in self.last_run().glob("dist/assets/*.js"))
+        self.assertIn('"production"', bundle.replace("`", '"'))
+
+        config = read("vite.config.ts")
+        write("vite.config.ts", config.replace(
+            "defineConfig({", "defineConfig({\n  resolve: { alias: { '@': path.resolve('src') } },", 1))
+        inputs = {
+            ".env.development": ("VITE_WORD=before\n", "VITE_WORD=after\n"),
+            "src/word.ts": ("export const word = 'before';", "export const word = 'after';"),
+            "tests/word.json": ('"before"', '"after"'),
+            "tests/shared.txt": ("before", "after"),
+        }
+        for path, (before, _) in inputs.items():
+            write(path, before)
+        write("tests/removed.txt", "before")
+        write(".env.local", "OTHER=mine\n")
+        # Vite guards package files that only a stylesheet requests.
+        write("src/probe.css", "@font-face { src: url('three/examples/fonts/helvetiker_regular.typeface.json') }")
+        write("src/probe.ts", """
+            import css from './probe.css?inline';
+            export { word } from '@/word';
+            export const setting = import.meta.env.VITE_WORD;
+            const url = css.match(/url\\(["']?([^"')]+)/)[1];
+            export const packageFile = await (await fetch(url)).text();
+        """)
+        write("tests/copy.spec.ts", """
+            import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+            import { expect, test } from '@playwright/test';
+            test('one version', async ({ page }) => {
+              const expected = JSON.parse(readFileSync(new URL('./word.json', import.meta.url), 'utf8'));
+              await page.goto('/');
+              const { word, setting, packageFile } =
+                await page.evaluate(async (url) => ({ ...await import(url) }), '/src/probe.ts');
+              for (const [path, text] of Object.entries(EDITS)) writeFileSync(`${PROJECT}/${path}`, text);
+              rmSync('${PROJECT}/tests/removed.txt', { force: true });
+              await page.waitForTimeout(1000);
+              expect({ word, setting, expected }).toEqual({ word: 'before', setting: 'before', expected: 'before' });
+              expect(packageFile).toContain('glyphs');
+              expect(existsSync('.env.development')).toBe(false);
+              for (const path of ['tests/shared.txt', 'tests/removed.txt', '.env.local']) writeFileSync(path, 'from the run');
+              expect(word).toMatchSnapshot('word.txt');
+            });
+        """.replace("EDITS", json.dumps({path: after for path, (_, after) in inputs.items()}))
+           .replace("${PROJECT}", self.game.as_posix()))
+
+        npm("test", "--", "tests/copy.spec.ts", "--update-snapshots")
+        self.assertEqual({path: read(path) for path in inputs}, {path: after for path, (_, after) in inputs.items()})
+        self.assertFalse((self.game / "tests/removed.txt").exists())
+        self.assertEqual(read(".env.local"), "OTHER=mine\n")
+        self.assertEqual((self.last_run() / "tests/shared.txt").read_text(encoding="utf-8"), "from the run")
+        baselines = "tests/copy.spec.ts-snapshots"
+        self.assertFalse((self.game / baselines).exists())
+        shutil.copytree(self.last_run() / baselines, self.game / baselines)
+        accepted = sorted((self.game / baselines).iterdir())
+        self.assertEqual([path.read_text(encoding="utf-8") for path in accepted], ["before", "before"])
+
+        for path, (before, _) in inputs.items():
+            write(path, before)
+        accepted[0].write_text("other", encoding="utf-8")
+        npm("test", "--", "tests/copy.spec.ts", code=1)
+        self.assertEqual(accepted[0].read_text(encoding="utf-8"), "other")
+        self.assertTrue(list(self.last_run().glob("test-results/*/word-actual.txt")))
+
+        game = self.game.resolve()
+        for folder in (str(game), game.as_posix()):
+            self.assertIn("Total: 2 tests", npm("test", "--", "tests/copy.spec.ts", "--list",
+                                                "--config", f"{folder}/playwright.config.ts"))
+        for folder in (".", "..", "../..", str(game), str(game.parent)):
+            self.assertIn("must be a folder inside", npm("test", "--", "--list", f"--output={folder}", code=1))
+        self.assertIn("npm test --", npm("exec", "--", "playwright", "test", "--list", code=1))
+        for option in ("--only-changed", "--last-failed"):
+            self.assertIn("Name the test files instead", npm("test", "--", option, code=1))
+
+    def test_copy_results(self):
+        """A run changes nothing in the project. All that it used and wrote stays together in a folder of its own."""
+        self.write("tests/light.spec.ts", """
+            import { writeFileSync } from 'node:fs';
+            import { test } from '@playwright/test';
+            test('writes files', () => {
+              for (const name of ['shared', 'moved', 'removed']) writeFileSync(`tests/${name}.txt`, 'from the run');
+            });
+        """)
+        light = ("test", "--", "tests/light.spec.ts", "--project=desktop-chrome")
+        settings = self.read("playwright.config.ts")
+        self.write("playwright.config.ts",
+                   settings.replace("testDir: './tests',", "testDir: './tests',\n  outputDir: './dist/evidence',"))
+        vite = self.read("vite.config.ts")
+
+        def check(name, *command, holds, edit=None, when_copied=None, code=0):
+            """Run a command, make the user's edit meanwhile and expect only that edit in the project."""
+            expected = {}
+
+            def then():
+                if edit:
+                    edit()
+                expected.update(self.project_files())
+
+            with self.subTest(name):
+                earlier = set(self.game.glob(".test-runs/*"))
+                output = self.run_npm(*command, code=code, when_copied=when_copied, then=then)
+                self.assertEqual(self.project_files(), expected)
+                folder, = set(self.game.glob(".test-runs/*")) - earlier
+                for path in holds:
+                    self.assertTrue((folder / self.game.name / path).is_file(), f"{path} is missing\n{output}")
+                return output
+
+        for name in ("shared", "removed"):
+            self.write(f"tests/{name}.txt", "before")
+        self.write("approved.txt", "approved earlier")
+        self.write("artifacts/mine.txt", "mine")
+        self.write("dist/index.html", "older build")
+        self.write("dist/evidence/older.txt", "older evidence")
+        for number in range(3000):
+            self.write(f"zz/{number}.txt", "")
+
+        def edit_tests():
+            self.write("tests/shared.txt", "mine")
+            (self.game / "tests/removed.txt").unlink()
+            # A move keeps the older time of the file.
+            (self.game / "approved.txt").rename(self.game / "tests/moved.txt")
+
+        check("edits while files are being copied", *light, when_copied="tests/shared.txt", edit=edit_tests,
+              holds=["tests/shared.txt", "tests/moved.txt", "tests/removed.txt", "dist/evidence/.last-run.json"])
+        shutil.rmtree(self.game / "zz")
+
+        check("another build during a release check", "run", "verify:release", when_copied="dist/index.html",
+              edit=lambda: self.write("dist/index.html", "newer build"),
+              holds=["dist/index.html", "dist/evidence/.last-run.json"])
+
+        # Vite has already copied public/ when this plugin stops the build.
+        self.write("public/level.json", "unfinished")
+        self.write("vite.config.ts", vite.replace("[keepBuildWithRun]", "[keepBuildWithRun, { name: 'stop',"
+                                                  " generateBundle() { this.error('stopped halfway'); } }]", 1))
+        output = check("a build that fails halfway", "run", "verify:release", code=1, holds=["dist/level.json"])
+        self.assertIn("stopped halfway", output)
+
+        def build_to(folder, empty):
+            self.write("vite.config.ts", vite.replace("  build: {", f"  build: {{\n    outDir: '{folder}',"
+                                                                    f" emptyOutDir: {empty},", 1))
+
+        self.write("build/older.txt", "from an older build")
+        for folder in ("build", "../site"):
+            build_to(folder, "false")
+            check(f"a build in {folder}", "run", "verify:release",
+                  holds=[f"{folder}/index.html", f"{folder}/level.json", "dist/evidence/.last-run.json",
+                         "build/older.txt"])
+
+        self.write("site/mine.txt", "mine")
+        for folder in ("../../site", "../../../site", (self.game / "site").as_posix()):
+            build_to(folder, "true")
+            output = check(f"a build in {folder}", "run", "verify:release", code=1, holds=[])
+            self.assertIn("build.outDir", output)
+        self.assertFalse((self.game / ".test-runs/site").exists())
+
+        check("results in artifacts", *light, "--output=artifacts", holds=["artifacts/.last-run.json"])
 
     def test_score_painting(self):
         release = self.build()

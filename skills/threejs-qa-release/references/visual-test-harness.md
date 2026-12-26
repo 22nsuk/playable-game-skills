@@ -40,9 +40,11 @@ Before a baseline, follow the inspector's order: unpause, seed, apply and await 
 Generated games include `tests/visual-regression.template.ts`. Copy it to `tests/visual-regression.spec.ts` when the project is ready:
 
 ```bash
-npx playwright test tests/visual-regression.spec.ts --update-snapshots
-npx playwright test tests/visual-regression.spec.ts
+npm test -- tests/visual-regression.spec.ts --update-snapshots
+npm test -- tests/visual-regression.spec.ts
 ```
+
+In a scaffold with `run-tests.mjs`, the first command leaves the new images in the run's folder. Look at them and copy the ones you accept to the same place in the project before the second.
 
 Thresholds: low `maxDiffPixelRatio` for stable UI and menu states, slightly higher for WebGL antialiasing and post-processing variation, never so high that a real layout or asset failure slips through.
 

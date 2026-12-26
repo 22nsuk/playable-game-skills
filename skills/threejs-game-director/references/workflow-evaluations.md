@@ -41,6 +41,11 @@ For maintainers changing the pack, test actions and artifacts rather than instru
 | Add a practice mode, leave it midway and start ordinary play | HUD, camera, input and saves match a session that never opened practice, on short landscape screens too. |
 | Speed up a dash that was added last week, in a project with a known engine | Load `game-feel` and the engine workflow. Test the legal window at its edges after the speed change. |
 | Review a finished rules change when the brief names the project, engine and files | Start with `game-qa` and the affected specialist. Do not load `game-router`. |
+| Add several features to an existing Three.js game when the request names no skill | Load `game-director` with `threejs-game-director` before planning. Name the skill in each plan item. Load `game-qa` before the first measurement or reviewer brief. |
+| Edit the source while a browser run is in progress | The run finishes on the copy it started with. Report its result for that copy and repeat only the checks that the edit affects. |
+| Add achievements to a game whose players already have saves | Credit what old progress proves, including progress whose save was cleared. Quit right after earning one and find it kept. |
+| Make an event more frequent without making the game easier | Set a range for the frequency and for the difficulty before measuring. Report both per level. |
+| Finish the first stage of a proposal that had several items | Name the items of that stage that are not done and the review findings left open. |
 | Finish a long multi-feature upgrade after the host has dropped the director's text | The host's plan still names the skill for each remaining phase. Reload it when the phase starts and reload the director before the handoff. |
 | Critique one screenshot with `game-art-direction` | Return the critique and stop. Its closing pointer to other skills does not trigger more loading. |
 | Tune an expert mode unlocked by finishing the main game | Set the target for a profile that clears the main game in the current version. Report more than one profile along the whole curve and use the player's own results when given. |
