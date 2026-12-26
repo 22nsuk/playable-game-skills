@@ -3,5 +3,6 @@ dist/
 test-results/
 artifacts/
 .test-copy-*/
+.test-runs/
 *.log
 .DS_Store

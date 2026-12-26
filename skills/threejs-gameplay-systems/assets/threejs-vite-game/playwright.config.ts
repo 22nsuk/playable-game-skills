@@ -1,16 +1,12 @@
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // Started directly, the tests would read files that may change during the run.
-const project = process.env.GAME_TEST_PROJECT;
-if (!project || !import.meta.dirname.includes('.test-copy-')) {
+if (!import.meta.dirname.includes('.test-copy-')) {
   throw new Error('Start the browser tests with: npm test -- <test files and Playwright options>');
 }
 
 export default defineConfig({
   testDir: './tests',
-  // In the project, because the copy is removed after the run.
-  outputDir: path.join(project, 'test-results'),
   // One worker: parallel headless WebGL contexts contend for the GPU, and the
   // frame-time collapse makes game time drift from wall time, flaking timed
   // gameplay phases and screenshot baselines.

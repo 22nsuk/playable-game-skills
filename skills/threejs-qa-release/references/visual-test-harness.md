@@ -44,6 +44,8 @@ npm test -- tests/visual-regression.spec.ts --update-snapshots
 npm test -- tests/visual-regression.spec.ts
 ```
 
+In a scaffold with `run-tests.mjs`, the first command leaves the new images in the run's folder. Look at them and copy the ones you accept to the same place in the project before the second.
+
 Thresholds: low `maxDiffPixelRatio` for stable UI and menu states, slightly higher for WebGL antialiasing and post-processing variation, never so high that a real layout or asset failure slips through.
 
 The scaffold config runs WebGL suites on one worker with the GPU-backed `chromium` channel for both desktop and mobile; keep both if you change it (see `playtest-bot.md`).

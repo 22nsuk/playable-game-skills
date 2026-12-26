@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Copy this file to tests/visual-regression.spec.ts when the game is stable
 // enough for screenshot baselines. First run:
 //   npm test -- tests/visual-regression.spec.ts --update-snapshots
-// Then compare:
+// Check the images in the run's folder and copy them to the same place in the project. Then compare:
 //   npm test -- tests/visual-regression.spec.ts
 //
 // REQUIREMENT: the game must implement window.__THREE_GAME_TEST_HOOKS__

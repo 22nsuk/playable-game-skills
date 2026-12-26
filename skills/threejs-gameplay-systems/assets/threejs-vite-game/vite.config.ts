@@ -12,7 +12,7 @@ export default defineConfig({
     port: 5188,
     strictPort: true,
     // Each test run makes a copy of the project. A server in that copy must not react to later edits.
-    watch: project ? null : { ignored: ['**/.test-copy-*/**'] },
+    watch: project ? null : { ignored: ['**/.test-copy-*/**', '**/.test-runs/**'] },
   },
   preview: {
     host: '127.0.0.1',
