@@ -20,13 +20,14 @@ Other programs often use the same computer. Measure when the work reaches that s
 
 - **Serve one decision.** Before starting, name the decision, the scenarios that can settle it and the stopping point. Stop when it is settled. More scenes need a new decision.
 - **Compare in alternation.** Run old, new, new, old with the same scene, settings and tool. Reversing the second pair keeps a steadily growing load from looking like a slower build. If both versions change together, the machine changed. A gap that points the same way in both orders suggests a real difference, unless the recorded load rose and fell with it.
-- **Take turns with your own load.** Do not run your own simulation, build and timing test on top of each other. Hold the machine only while a run is going. While its owner edits or reads results, other work can use it. An independent review needs little of it and goes on throughout. Record other obvious load beside the result without stopping it.
+- **Run independent simulations together.** Some headless simulations never read the clock, so machine load cannot change their result. An AI that thinks for a set number of milliseconds does not qualify. First confirm that one part gives the same result alone and beside others. Then split the work by seed, level or version across the free cores instead of queuing it. Alternation is for measurements that depend on speed.
+- **Take turns with your own load.** Do not run a timing or rendered test on top of your own simulations or builds. Hold the machine only while a run is going. While its owner edits or reads results, other work can use it. An independent review needs little of it and goes on throughout. Record other obvious load beside the result without stopping it.
 - **Close uncertain results.** If a second round still disagrees, report the range as inconclusive, name the scene and the comparison that would settle it, then continue. Recheck only that scene the next time the build is measured anyway.
 - **Limit the claim.** A comparison supports "no slower than before here". A frame-rate promise for a particular device needs that device. Mark it NOT RUN when unavailable.
 
 Interpret automated failures before changing the game or the limit.
 
-- **Timeout.** Find the stage that stalled. Run that case once by itself and keep both results. Extend the limit when the tested route really became longer, and say so. A test that never loaded gives no verdict on the game.
+- **Timeout.** Find the stage that stalled. Run that case once by itself and keep both results. Then compare the limit with the normal duration. If the route is no slower than before but usually needs most of the limit, the wait is too tight. Set it from the measured duration with room for a busy machine, and fix it before counting how often it fails. Extend the limit when the tested route really became longer, and say so. Keep a limit that is itself a requirement. A test that never loaded gives no verdict on the game.
 - **Exit status.** Record the status of the check itself. A pipe, filter or wrapper can report success after the check failed. Read its final verdict too.
 - **Instrument.** Use a case that must fail and one that must pass. A disabled feature that still reports activity invalidates the measurement, even when the headline number looks plausible.
 

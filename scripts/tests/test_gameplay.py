@@ -362,9 +362,108 @@ class RelayTests(EvaluatorCase):
                      "Relay tuning panel exposed"))
 
     def test_starter_specs(self):
-        # CI makes Playwright start this game's server instead of reusing one on the same port.
-        subprocess.run([self.npm, "run", "verify:visual"], cwd=self.game, check=True, timeout=420,
-                       env={**os.environ, "CI": "1"})
+        subprocess.run([self.npm, "run", "verify:visual"], cwd=self.game, check=True, timeout=420)
+
+    def test_fixed_copy(self):
+        """Edit the project between the desktop and mobile tests of one run."""
+        def write(path, text):
+            file = self.game / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text, encoding="utf-8")
+
+        def read(path):
+            return (self.game / path).read_text(encoding="utf-8")
+
+        def npm(*command, code=0):
+            run = subprocess.run([self.npm, *command], cwd=self.game, capture_output=True,
+                                 encoding="utf-8", errors="replace", timeout=240)
+            self.assertEqual(run.returncode, code, run.stdout + run.stderr)
+            return run.stdout + run.stderr
+
+        kept = [".test-copy", ".test-copy-mine"]
+        for name in kept:
+            write(f"artifacts/{name}/mine.txt", "mine")
+        write("dist/older.txt", "older")
+        write(".env.development", "VITE_WORD=development\n")
+        write(".env.production", "VITE_WORD=production\n")
+        main = read("src/main.ts")
+        write("src/main.ts", main + "\ndocument.body.dataset.word = import.meta.env.VITE_WORD;\n")
+        npm("run", "verify:release")
+        self.assertFalse((self.game / "dist/older.txt").exists())
+        bundle = "".join(path.read_text(encoding="utf-8") for path in (self.game / "dist/assets").glob("*.js"))
+        self.assertIn('"production"', bundle.replace("`", '"'))
+
+        config = read("vite.config.ts")
+        write("vite.config.ts", config.replace(
+            "defineConfig({", "defineConfig({\n  resolve: { alias: { '@': path.resolve('src') } },", 1))
+        inputs = {
+            ".env.development": ("VITE_WORD=before\n", "VITE_WORD=after\n"),
+            "src/word.ts": ("export const word = 'before';", "export const word = 'after';"),
+            "tests/word.json": ('"before"', '"after"'),
+            "tests/shared.txt": ("before", "after"),
+        }
+        for path, (before, _) in inputs.items():
+            write(path, before)
+        write("tests/removed.txt", "before")
+        write(".env.local", "OTHER=mine\n")
+        # Vite guards package files that only a stylesheet requests.
+        write("src/probe.css", "@font-face { src: url('three/examples/fonts/helvetiker_regular.typeface.json') }")
+        write("src/probe.ts", """
+            import css from './probe.css?inline';
+            export { word } from '@/word';
+            export const setting = import.meta.env.VITE_WORD;
+            const url = css.match(/url\\(["']?([^"')]+)/)[1];
+            export const packageFile = await (await fetch(url)).text();
+        """)
+        write("tests/copy.spec.ts", """
+            import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+            import { expect, test } from '@playwright/test';
+            test('one version', async ({ page }) => {
+              const expected = JSON.parse(readFileSync(new URL('./word.json', import.meta.url), 'utf8'));
+              await page.goto('/');
+              const { word, setting, packageFile } =
+                await page.evaluate(async (url) => ({ ...await import(url) }), '/src/probe.ts');
+              for (const [path, text] of Object.entries(EDITS)) writeFileSync(`${PROJECT}/${path}`, text);
+              rmSync('${PROJECT}/tests/removed.txt', { force: true });
+              await page.waitForTimeout(1000);
+              expect({ word, setting, expected }).toEqual({ word: 'before', setting: 'before', expected: 'before' });
+              expect(packageFile).toContain('glyphs');
+              expect(existsSync('.env.development')).toBe(false);
+              for (const path of ['tests/shared.txt', 'tests/removed.txt', '.env.local']) writeFileSync(path, 'from the run');
+              expect(word).toMatchSnapshot('word.txt');
+            });
+        """.replace("EDITS", json.dumps({path: after for path, (_, after) in inputs.items()}))
+           .replace("${PROJECT}", self.game.as_posix()))
+
+        npm("test", "--", "tests/copy.spec.ts", "--update-snapshots")
+        self.assertEqual({path: read(path) for path in inputs}, {path: after for path, (_, after) in inputs.items()})
+        self.assertFalse((self.game / "tests/removed.txt").exists())
+        self.assertEqual(read(".env.local"), "OTHER=mine\n")
+        for name in ("shared", "removed"):
+            self.assertEqual(read(f"test-results/not-copied-back/tests/{name}.txt"), "from the run")
+        baselines = sorted((self.game / "tests/copy.spec.ts-snapshots").iterdir())
+        self.assertEqual([path.read_text(encoding="utf-8") for path in baselines], ["before", "before"])
+
+        for path, (before, _) in inputs.items():
+            write(path, before)
+        baselines[0].write_text("other", encoding="utf-8")
+        write("my-results/older.txt", "older")
+        npm("test", "--", "tests/copy.spec.ts", "--output=my-results", code=1)
+        self.assertEqual(baselines[0].read_text(encoding="utf-8"), "other")
+        self.assertTrue(list((self.game / "my-results").rglob("word-actual.txt")))
+        self.assertFalse((self.game / "my-results/older.txt").exists())
+
+        game = self.game.resolve()
+        for folder in (str(game), game.as_posix()):
+            self.assertIn("Total: 2 tests", npm("test", "--", "tests/copy.spec.ts", "--list",
+                                                "--config", f"{folder}/playwright.config.ts"))
+        self.assertIn("Total: 2 tests", npm("test", "--", "tests/copy.spec.ts", "--list", "--output="))
+        for folder in (".", ".."):
+            self.assertIn("would delete the project", npm("test", "--", "--list", f"--output={folder}", code=1))
+        self.assertIn("npm test --", npm("exec", "--", "playwright", "test", "--list", code=1))
+        self.assertIn("Name the test files instead", npm("test", "--", "--only-changed", code=1))
+        self.assertEqual(sorted(path.name for path in (self.game / "artifacts").iterdir()), kept)
+        self.assertTrue(all((self.game / f"artifacts/{name}/mine.txt").is_file() for name in kept))
 
     def test_score_painting(self):
         release = self.build()

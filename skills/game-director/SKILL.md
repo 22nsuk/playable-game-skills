@@ -23,7 +23,7 @@ This skill coordinates. The specialists hold the checks. Load each from beside t
 | Change rules, stats, difficulty, AI strength or progression, or design a tutorial or story | `game-design` |
 | Set, extend or judge the game's look | `game-art-direction` |
 | Source, generate, edit or replace an asset | `game-asset-production` |
-| Add or retime something the player does, or fix sluggish controls, unclear outcomes, or impact and feedback timing | `game-feel` |
+| Add or retime something the player does, build a mode or opponent around a timed action, or fix sluggish controls, unclear outcomes, or impact and feedback timing | `game-feel` |
 | Measure something, report that it works or brief a reviewer | `game-qa` |
 | Implement for Three.js in a browser | `threejs-game-director` |
 | Implement for Godot 4.x GDScript | `godot4-gdscript` |
@@ -49,7 +49,7 @@ Continue until the outcome is demonstrated or a real constraint stops progress. 
 ## Order the work
 
 1. Agree shared rules, data and interfaces. Build each feature to a playable state.
-2. After changing saved data or stored settings, run the save and progression tests right then.
+2. Run the existing tests that cover a changed screen, rule or file as soon as the change is in. After changing saved data or stored settings, run the save and progression tests right then. When you delegate tests, name who runs each affected one. The full run at the end is a last check, not the first.
 3. Once rules, saved data and measuring tools are settled, start any planned independent review of them. It needs little of the machine and must not wait for a long run.
 4. Tune with short runs that each serve one named decision. Then run the full verification once.
 5. After a later change, repeat only the results that depended on it.
@@ -57,5 +57,6 @@ Continue until the outcome is demonstrated or a real constraint stops progress. 
 ## Finish
 
 - Mark each required outcome PASS, FAIL or NOT RUN on its actual target. Never substitute another runtime or a static preview.
+- Compare the result with everything agreed during the job. Name each agreed item that is not done, each review finding left open and each target missed, without waiting for the user to ask. Do the same when one stage of a larger proposal ends.
 - Rebuild the file or address the user opens when delivery is in scope. Otherwise say plainly that it is out of date.
 - Hand over the playable result, launch steps, controls, observed changes and limitations. Stop when the scope is complete, a user limit is reached or no authorized action can advance it.

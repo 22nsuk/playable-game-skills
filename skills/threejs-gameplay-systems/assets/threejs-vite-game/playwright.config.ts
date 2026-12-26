@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Started directly, the tests would read files that may change during the run.
+if (!import.meta.dirname.includes('.test-copy-')) {
+  throw new Error('Start the browser tests with: npm test -- <test files and Playwright options>');
+}
+
 export default defineConfig({
   testDir: './tests',
   // One worker: parallel headless WebGL contexts contend for the GPU, and the
@@ -11,17 +16,16 @@ export default defineConfig({
     timeout: 5_000,
   },
   use: {
-    baseURL: 'http://127.0.0.1:5188',
+    baseURL: 'http://127.0.0.1:5189',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://127.0.0.1:5188',
-    // Reuse a dev server that is already running for the canvas inspector;
-    // CI always starts a fresh one.
-    reuseExistingServer: !process.env.CI,
-    timeout: 20_000,
+    command: 'npm run dev -- --port 5189',
+    url: 'http://127.0.0.1:5189',
+    // A server that is already running serves other files than this copy.
+    reuseExistingServer: false,
+    timeout: 60_000,
   },
   projects: [
     {
