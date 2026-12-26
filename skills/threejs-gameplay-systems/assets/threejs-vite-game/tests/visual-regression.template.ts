@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Copy this file to tests/visual-regression.spec.ts when the game is stable
 // enough for screenshot baselines. First run:
-//   npx playwright test tests/visual-regression.spec.ts --update-snapshots
+//   npm test -- tests/visual-regression.spec.ts --update-snapshots
 // Then compare:
-//   npx playwright test tests/visual-regression.spec.ts
+//   npm test -- tests/visual-regression.spec.ts
 //
 // REQUIREMENT: the game must implement window.__THREE_GAME_TEST_HOOKS__
 // (see src/game/Game.ts installTestHooks and src/vite-env.d.ts). Without real

@@ -7,11 +7,11 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "playwright test",
+    "test": "node scripts/run-tests.mjs",
     "test:rules": "playwright test --config playwright.rules.config.ts",
     "record:replay": "npm run test:rules -- --grep recording --update-snapshots=all",
-    "verify:visual": "playwright test tests/visual.spec.ts tests/input-hud.spec.ts tests/game.spec.ts",
-    "verify:release": "npm run build && playwright test --config playwright.release.config.ts",
+    "verify:visual": "node scripts/run-tests.mjs tests/visual.spec.ts tests/input-hud.spec.ts tests/game.spec.ts",
+    "verify:release": "node scripts/run-tests.mjs --config playwright.release.config.ts",
     "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs"
   },
   "dependencies": {
