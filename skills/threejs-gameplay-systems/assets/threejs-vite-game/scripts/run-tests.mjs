@@ -6,7 +6,7 @@
 // The project itself is never written to. Everything the run wrote, such as
 // the build, the results and new baselines, goes to a new folder in .test-runs.
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +66,24 @@ function playwrightArgs(copy) {
   return copied;
 }
 
+// Follows links. A file that disappears meanwhile, such as an editor's temporary one, is left out.
+async function copyProject(from, to) {
+  const gone = (error) => {
+    if (error.code !== 'ENOENT') throw error;
+  };
+  for (const name of await readdir(from).catch(gone) ?? []) {
+    if (interrupted) return;
+    if (isPrivate(name) || (from === project && (leftOut.has(name) || name.startsWith('.test-copy')))) continue;
+    const source = path.join(from, name);
+    const target = path.join(to, name);
+    const info = await stat(source).catch(gone);
+    if (info?.isDirectory()) {
+      await mkdir(target);
+      await copyProject(source, target);
+    } else if (info) await copyFile(source, target).catch(gone);
+  }
+}
+
 async function filesIn(root, folder = '') {
   const files = new Map();
   for (const entry of await readdir(path.join(root, folder))) {
@@ -96,15 +114,7 @@ try {
   const copy = path.join(temporary, path.basename(project));
   await mkdir(copy);
   const options = playwrightArgs(copy);
-  // Not cpSync: on Windows, Node 22 can crash on it when the path has non-ASCII characters.
-  for (const name of await readdir(project)) {
-    if (interrupted || leftOut.has(name) || name.startsWith('.test-copy')) continue;
-    await cp(path.join(project, name), path.join(copy, name), {
-      recursive: true,
-      dereference: true,
-      filter: (source) => !isPrivate(source),
-    });
-  }
+  await copyProject(project, copy);
   const before = await filesIn(copy);
 
   let code = 0;
