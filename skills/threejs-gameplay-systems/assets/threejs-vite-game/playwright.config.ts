@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Started directly, the tests would read files that may change during the run.
-if (!import.meta.dirname.includes('.test-copy-')) {
+if (!import.meta.dirname.includes('.test-runs')) {
   throw new Error('Start the browser tests with: npm test -- <test files and Playwright options>');
 }
 

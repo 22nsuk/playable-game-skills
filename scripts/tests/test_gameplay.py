@@ -349,9 +349,11 @@ class RelayTests(EvaluatorCase):
 
     def run_npm(self, *command, code=0, when_copied=None, then=None):
         """Run npm. Call `then` as soon as the copy under test holds the file `when_copied`."""
+        copied = f".test-runs/*/*/{when_copied}"
+        earlier = set(self.game.glob(copied))
         with subprocess.Popen([self.npm, *command], cwd=self.game, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as run:
-            while when_copied and not any(self.game.glob(f".test-copy-*/*/{when_copied}")):
+            while when_copied and not set(self.game.glob(copied)) - earlier:
                 if run.poll() is not None:
                     self.fail(f"{when_copied} was never copied\n{run.stdout.read()}")
                 time.sleep(0.002)
@@ -362,13 +364,13 @@ class RelayTests(EvaluatorCase):
         return output
 
     def project_files(self):
-        """Everything in the project except installed packages and the folders of finished runs."""
+        """Everything in the project except installed packages and the folders of the runs."""
         return {path.relative_to(self.game).as_posix(): path.read_bytes() for top in self.game.iterdir()
-                if top.name not in ("node_modules", ".test-runs") and not top.name.startswith(".test-copy-")
+                if top.name not in ("node_modules", ".test-runs")
                 for path in ([top] if top.is_file() else top.rglob("*")) if path.is_file()}
 
     def last_run(self):
-        return max((self.game / ".test-runs").iterdir(), key=lambda folder: folder.stat().st_mtime_ns)
+        return max(self.game.glob(".test-runs/*/*"), key=lambda folder: folder.parent.name)
 
     def reject(self, *cases):
         for name, path, before, after, message in cases:
@@ -400,9 +402,6 @@ class RelayTests(EvaluatorCase):
     def test_fixed_copy(self):
         """Edit the project between the desktop and mobile tests of one run."""
         write, read, npm = self.write, self.read, self.run_npm
-        kept = [".test-copy", ".test-copy-mine"]
-        for name in kept:
-            write(f"{name}/mine.txt", "mine")
         write("dist/older.txt", "older")
         write("test-results/older.txt", "older")
         write(".env.development", "VITE_WORD=development\n")
@@ -462,7 +461,6 @@ class RelayTests(EvaluatorCase):
         self.assertEqual({path: read(path) for path in inputs}, {path: after for path, (_, after) in inputs.items()})
         self.assertFalse((self.game / "tests/removed.txt").exists())
         self.assertEqual(read(".env.local"), "OTHER=mine\n")
-        self.assertFalse((self.last_run() / ".env.local").exists())
         self.assertEqual((self.last_run() / "tests/shared.txt").read_text(encoding="utf-8"), "from the run")
         baselines = "tests/copy.spec.ts-snapshots"
         self.assertFalse((self.game / baselines).exists())
@@ -486,11 +484,9 @@ class RelayTests(EvaluatorCase):
         self.assertIn("npm test --", npm("exec", "--", "playwright", "test", "--list", code=1))
         for option in ("--only-changed", "--last-failed"):
             self.assertIn("Name the test files instead", npm("test", "--", option, code=1))
-        self.assertEqual(sorted(path.name for path in self.game.glob(".test-copy*")), kept)
-        self.assertTrue(all((self.game / f"{name}/mine.txt").is_file() for name in kept))
 
     def test_copy_results(self):
-        """A run changes nothing in the project. What it wrote stays together in a folder of its own."""
+        """A run changes nothing in the project. All that it used and wrote stays together in a folder of its own."""
         self.write("tests/light.spec.ts", """
             import { writeFileSync } from 'node:fs';
             import { test } from '@playwright/test';
@@ -519,7 +515,8 @@ class RelayTests(EvaluatorCase):
                 self.assertEqual(self.project_files(), expected)
                 folder, = set(self.game.glob(".test-runs/*")) - earlier
                 for path in holds:
-                    self.assertTrue((folder / path).is_file(), f"{path} is missing\n{output}")
+                    self.assertTrue((folder / self.game.name / path).is_file(), f"{path} is missing\n{output}")
+                return output
 
         for name in ("shared", "removed"):
             self.write(f"tests/{name}.txt", "before")
@@ -546,17 +543,30 @@ class RelayTests(EvaluatorCase):
 
         # Vite has already copied public/ when this plugin stops the build.
         self.write("public/level.json", "unfinished")
-        self.write("vite.config.ts", vite.replace("defineConfig({", "defineConfig({\n  plugins: [{ name: 'stop',"
-                                                  " generateBundle() { this.error('stopped halfway'); } }],", 1))
-        check("a build that fails halfway", "run", "verify:release", code=1, holds=["dist/level.json"])
+        self.write("vite.config.ts", vite.replace("[keepBuildWithRun]", "[keepBuildWithRun, { name: 'stop',"
+                                                  " generateBundle() { this.error('stopped halfway'); } }]", 1))
+        output = check("a build that fails halfway", "run", "verify:release", code=1, holds=["dist/level.json"])
+        self.assertIn("stopped halfway", output)
 
-        self.write("vite.config.ts", vite.replace("  build: {", "  build: {\n    outDir: 'build',", 1))
-        self.run_npm("run", "build")
-        check("a build in another folder", "run", "verify:release",
-              holds=["build/index.html", "build/level.json", "dist/evidence/.last-run.json"])
+        def build_to(folder, empty):
+            self.write("vite.config.ts", vite.replace("  build: {", f"  build: {{\n    outDir: '{folder}',"
+                                                                    f" emptyOutDir: {empty},", 1))
+
+        self.write("build/older.txt", "from an older build")
+        for folder in ("build", "../site"):
+            build_to(folder, "false")
+            check(f"a build in {folder}", "run", "verify:release",
+                  holds=[f"{folder}/index.html", f"{folder}/level.json", "dist/evidence/.last-run.json",
+                         "build/older.txt"])
+
+        self.write("site/mine.txt", "mine")
+        for folder in ("../../site", "../../../site", (self.game / "site").as_posix()):
+            build_to(folder, "true")
+            output = check(f"a build in {folder}", "run", "verify:release", code=1, holds=[])
+            self.assertIn("build.outDir", output)
+        self.assertFalse((self.game / ".test-runs/site").exists())
 
         check("results in artifacts", *light, "--output=artifacts", holds=["artifacts/.last-run.json"])
-        self.assertEqual(list(self.game.glob(".test-copy*")), [])
 
     def test_score_painting(self):
         release = self.build()

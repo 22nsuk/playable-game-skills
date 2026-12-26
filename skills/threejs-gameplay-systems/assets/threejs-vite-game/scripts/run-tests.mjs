@@ -3,10 +3,11 @@
 // cannot change the game, the tests or their settings. Takes Playwright's own
 // files and options. With --build it builds the game in the copy first.
 //
-// The project itself is never written to. Everything the run wrote, such as
-// the build, the results and new baselines, goes to a new folder in .test-runs.
+// The copy is a new folder in .test-runs and stays there as it is. The build that
+// was tested, the results and new baselines are never picked out or moved, so
+// they stay complete and together. Nothing else in the project is written to.
 import { spawn } from 'node:child_process';
-import { copyFile, cp, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,7 +74,7 @@ async function copyProject(from, to) {
   };
   for (const name of await readdir(from).catch(gone) ?? []) {
     if (interrupted) return;
-    if (isPrivate(name) || (from === project && (leftOut.has(name) || name.startsWith('.test-copy')))) continue;
+    if (isPrivate(name) || (from === project && leftOut.has(name))) continue;
     const source = path.join(from, name);
     const target = path.join(to, name);
     const info = await stat(source).catch(gone);
@@ -84,40 +85,19 @@ async function copyProject(from, to) {
   }
 }
 
-async function filesIn(root, folder = '') {
-  const files = new Map();
-  for (const entry of await readdir(path.join(root, folder))) {
-    const name = path.join(folder, entry);
-    if (name === 'node_modules') continue;
-    const info = await stat(path.join(root, name), { bigint: true });
-    if (info.isDirectory()) for (const inner of await filesIn(root, name)) files.set(...inner);
-    // A file that a build copies again can keep its size and time, so note when it was put here too.
-    else files.set(name, `${info.ino} ${info.size} ${info.mtimeNs} ${info.ctimeNs}`);
-  }
-  return files;
-}
-
-async function keepWhatWasWritten(copy, before) {
-  const written = [...await filesIn(copy)].filter(([name, state]) => before.get(name) !== state && !isPrivate(name));
-  if (!written.length) return;
-  await mkdir(runs, { recursive: true });
-  const kept = await mkdtemp(path.join(runs, `${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}-`));
-  for (const [name] of written) await cp(path.join(copy, name), path.join(kept, name));
-  console.log(`Everything this run wrote is in ${kept}`);
-}
-
 // Inside the project, imports still find its node_modules. Vite's dependency scan skips dot folders.
-const temporary = await mkdtemp(path.join(project, '.test-copy-'));
-let safeToRemove = true;
+await mkdir(runs, { recursive: true });
+const folder = await mkdtemp(path.join(runs, `${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}-`));
+// One level down, so that an output such as '../site' stays with the run.
+const copy = path.join(folder, path.basename(project));
+let started = false;
 try {
-  // One level down, so that a setting such as '../site' does not reach the project.
-  const copy = path.join(temporary, path.basename(project));
-  await mkdir(copy);
   const options = playwrightArgs(copy);
+  await mkdir(copy);
   await copyProject(project, copy);
-  const before = await filesIn(copy);
 
   let code = 0;
+  started = !interrupted;
   if (build && !interrupted) {
     // Without input, Windows cannot stop at "Terminate batch job (Y/N)?" after Ctrl+C.
     code = await run(['npm run build'], { cwd: copy, shell: true, stdio: ['ignore', 'inherit', 'inherit'] });
@@ -126,12 +106,7 @@ try {
     code = await run([process.execPath, [cli, 'test', ...options]], { cwd: copy });
   }
   process.exitCode = interrupted ? 130 : code;
-
-  safeToRemove = false;
-  await keepWhatWasWritten(copy, before);
-  safeToRemove = true;
 } finally {
-  // Windows can hold files for a moment after the server has stopped.
-  if (safeToRemove) await rm(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  else console.error(`The results could not be moved. They are still in ${temporary}`);
+  if (started) console.log(`This run stays, as it was tested, in ${copy}`);
+  else await rm(folder, { recursive: true, force: true });
 }
