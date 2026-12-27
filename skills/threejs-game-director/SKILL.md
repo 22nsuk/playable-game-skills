@@ -9,7 +9,7 @@ Use this entry point for whole Three.js browser games and broad upgrades. **Load
 
 These rules hold even while `game-director` is out of view:
 
-- Name the skill to load in each item of the host's plan. Load it when the item starts. After a compaction or handover, load both directors and the skill of the current item again.
+- Open each item of the host's plan with the skill to load, such as "Load `game-qa`, then brief the reviewer". Always include the review and the handoff. Load the skill when the item starts. After a compaction or handover, load both directors and the skill of the current item again.
 - Load `game-design` before changing rules or difficulty, `game-feel` before building on a timed action, and `game-qa` before the first measurement, reviewer brief or report.
 - Run automated play tests in a fixed copy that holds the game, the tests and their settings, so that edits can continue during the run.
 - Before the handoff, name agreed items not done, review findings left open and targets missed.
