@@ -20,7 +20,7 @@ For each check record the target, starting state, player action, expected change
 
 - Briefly communicate intent, important changes and blockers. A status question keeps the objective.
 - The lead owns shared interfaces, integration and final checks. When delegation is supported and permitted, give independent tasks separate files, inputs, outputs and acceptance criteria, normally to at most two workers. Work directly otherwise.
-- A focused independent review suits substantial gameplay or visual changes. Give it raw captures and the rubric. Resolve concrete findings without recursive reviews.
+- A focused independent review suits substantial gameplay or visual changes. Give it raw captures and the rubric, and write the brief as `game-qa` describes. Resolve concrete findings without recursive reviews.
 - For substantial builds keep `artifacts/game-progress.md` with the play record and resume from it after interruptions. Reconcile corrections with completed assets and outstanding jobs before reissuing work.
 
 ## Compare fairly

@@ -29,9 +29,9 @@ This skill coordinates. The specialists hold the checks. Load each from beside t
 | Implement for Godot 4.x GDScript | `godot4-gdscript` |
 | Implement for another engine or native host | The project's own instructions and tools |
 
-- **Put the skill names in the plan.** Long sessions drop skill text, including this one. At the start, enter the remaining phases in the host's plan or todo list and name the skill in each item, such as "Tune difficulty (load `game-design`)" and "Finish and hand over (load `game-director`)". Without such a list, keep the same lines in the working notes. When an item starts and its skill is no longer in view, load it again. After a compaction or handover also reload this skill. A summary keeps decisions but drops instructions.
+- **Make loading the first step of each plan item.** Long sessions drop skill text, including this one. At the start, enter the remaining phases in the host's plan or todo list and open each item with the skill to load, such as "Load `game-design`, then tune difficulty". A name in brackets reads like a label and gets skipped. Always include the review and the handoff, as "Load `game-qa`, then brief the reviewer" and "Load `game-director`, then hand over". Without a reviewer, plan your own review. Add "Load `game-qa`, then run the full tests" when the job needs that run. Without such a list, keep the same lines in the working notes. When an item starts and its skill is no longer in view, load it before the first edit or command. After a compaction or handover also reload this skill. A summary keeps decisions but drops instructions.
 - Name the skills in each delegated brief. A worker's loaded skill does not reach the lead, who still judges the result.
-- Set a stopping point in each brief. Have the requested result handed over once its checks pass, and make optional extras a separate task so that integration and review do not wait.
+- Set a stopping point in each brief. Have the requested result handed over once its checks pass, and make optional extras a separate task so that integration and review do not wait. When test edits are in scope, a ban on weakening tests still allows correcting a wait that is too tight, unless the limit is itself a requirement. Say so in the brief.
 - Apply each workflow once. Keep one plan, one working game and one verification pass. A host's image, audio or browser skill explains its tool and does not replace the row. If a skill is missing, use the project's tools and report the gap.
 
 ## Play, improve and replay
@@ -51,7 +51,7 @@ Continue until the outcome is demonstrated or a real constraint stops progress. 
 1. Agree shared rules, data and interfaces. Build each feature to a playable state.
 2. Run the existing tests that cover a changed screen, rule or file as soon as the change is in. After changing saved data or stored settings, run the save and progression tests right then. When you delegate tests, name who runs each affected one. The full run at the end is a last check, not the first.
 3. Once rules, saved data and measuring tools are settled, start any planned independent review of them. It needs little of the machine and must not wait for a long run.
-4. Tune with short runs that each serve one named decision. Then run the full verification once.
+4. Tune with short runs that each serve one named decision. Before the full verification, resolve reported test problems that could spoil it, such as a wait that barely covers the normal duration. Then run it once.
 5. After a later change, repeat only the results that depended on it.
 
 ## Finish

@@ -12,6 +12,7 @@ Verify the requested claim on the actual target. Use the project's engine, versi
 - For evidence review, inspect supplied results and gaps. For a plan only, propose cases and stop. For a playtest or verification request, run the authorized checks and report findings. Preserve the game, saves and release settings. Avoid source edits, new test hooks, uploads and deployment unless requested. Use disposable profiles for destructive game actions.
 - Resolve the game and requested target before running. Separate web content from its native host, simulator from device, and development from the delivered build. If a required tool or target is unavailable, continue independent checks and report the blocker and next reproducible step.
 - For a narrow fix, cover the changed behavior and nearby regressions. For a full game, include build, launch, active play, applicable outcomes, recovery or continuation, and each supported target. For release, exercise the actual packaged output in its intended environment, including required services. A build alone covers compilation or packaging only.
+- To brief a reviewer, quote the user's request in the user's words. List what the user approved and what you decided yourself under separate headings. Ask whether each decision still serves the request and what it takes away from players, besides asking for defects.
 
 ## Exercise the loop
 
