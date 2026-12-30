@@ -8,7 +8,9 @@ Codex, Claude Code, Antigravity에서 게임을 설계하고 제작한 뒤 직�
 
 ## 설치와 업데이트
 
-**[v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0)으로 고정하려면** 릴리스의 ZIP 또는 tar.gz 파일을 풀고 해당 폴더에서 Bash로 `bash install.sh --codex`를 실행하세요. Claude Code는 `--claude`, Antigravity는 `--antigravity`를 사용합니다. 평가 도구까지 필요하면 `git clone --branch v0.2.0 --depth 1 https://github.com/22nsuk/playable-game-skills.git`으로 전체 소스를 받으세요.
+**버전 고정 설치: `v0.3.0`.** [GitHub Releases](https://github.com/22nsuk/playable-game-skills/releases)에 `v0.3.0`이 올라오면 해당 버전의 ZIP이나 tar.gz를 받으세요. 압축 파일의 SHA-256 값이 같은 릴리스의 `SHA256SUMS`에서 파일명이 일치하는 항목과 같은지 확인하세요. 압축을 풀고 해당 폴더에서 `bash install.sh --codex`를 실행하세요. Claude Code는 `--claude`, Antigravity는 `--antigravity`를 사용합니다. 평가 도구까지 필요하면 태그가 공개된 뒤 `git clone --branch v0.3.0 --depth 1 https://github.com/22nsuk/playable-game-skills.git`으로 전체 소스를 받으세요.
+
+**`v0.2.0`에서 업그레이드한다면** 이전 설치기의 `--prune-managed`는 실행하지 마세요. 옛 목록에 이름만 남아 있어도 직접 만든 폴더를 삭제할 수 있습니다. 새 설치기는 기본적으로 기존 폴더를 건너뛰고, 배포에서 빠진 스킬은 기록된 ID와 폴더의 ID가 일치할 때만 정리합니다. `--force`는 직접 만든 폴더라도 이름이 같으면 교체하므로 수정한 파일을 먼저 백업하세요.
 
 ### 기본 브랜치의 최신 버전 설치
 

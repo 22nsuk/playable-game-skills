@@ -19,7 +19,9 @@ The pack includes dedicated support for [Three.js browser games](skills/threejs-
 
 ## Install
 
-To install **[v0.2.0](https://github.com/22nsuk/playable-game-skills/releases/tag/v0.2.0)**, extract the release ZIP or tarball and run `bash install.sh --codex` from the extracted folder. Use `--claude` or `--antigravity` for the other agents. For the full source at that version, clone with `git clone --branch v0.2.0 --depth 1 https://github.com/22nsuk/playable-game-skills.git`.
+**Pinned install: `v0.3.0`.** Once `v0.3.0` appears on [GitHub Releases](https://github.com/22nsuk/playable-game-skills/releases), download its ZIP or tar.gz and compare the archive's SHA-256 digest with the matching entry in that release's `SHA256SUMS`. Extract the archive and run `bash install.sh --codex` from the extracted folder. Use `--claude` or `--antigravity` for the other agents. For the full source at that tag, use `git clone --branch v0.3.0 --depth 1 https://github.com/22nsuk/playable-game-skills.git`.
+
+**Upgrading from `v0.2.0`?** Do not run its `--prune-managed`: a name in an old list can refer to a folder you created. Use the new installer instead. It skips existing folders by default and prunes a retired skill only when the recorded ID matches the folder's ID. `--force` still replaces same-named folders, including your own; back up local edits first.
 
 ### Track the default branch
 
